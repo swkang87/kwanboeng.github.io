@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026113004"></script>
+<script src="sysbar.js?v=2026113005"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -25,8 +25,8 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <script src="letter-doc.js?v=2026111302"></script>
 <!-- 착수계(2026-11-30 관리포털에서 옮김): 계약서 PDF 읽기 · HWPX 엔진 · 서류 정의 -->
 <script src="contract-parser.js?v=2026102907"></script>
-<script src="hwpx-engine.js?v=2026111303"></script>
-<script src="doc-defs.js?v=2026113003"></script>
+<script src="hwpx-engine.js?v=2026113005"></script>
+<script src="doc-defs.js?v=2026113005"></script>
 <script src="doc-letters.js?v=2026113003"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -1880,6 +1880,40 @@ function jgMemoDates(memo) {
   while ((m = re.exec(memo || ''))) { if (!best || +m[1] > best.n) best = { n: +m[1], d: m[2] }; }
   return { contract: cd ? cd[1] : '', change: best ? best.d : '' };
 }
+// 만들기 전에 꼭 있어야 하는 칸(비면 빨간 표시 + 만들기 막음, 직접 넣으면 풀림) — 2.19.1
+const JG_REQ = [['title', '용역명'], ['amount', '계약금액'], ['contractDate', '계약일'], ['startDate', '착수일'], ['endDate', '준공일']];
+// 계약서의 발주 기관명: 조달청이 계약한 것이면 수요기관, 아니면 발주처 기관명(예: 부산광역시 사하구)
+function jgPdfOrg(r) {
+  if (!r) return '';
+  var c = String(r.client || '').trim(), d = String(r.demandOrg || '').trim();
+  return (/조달청/.test(c) && d) ? d : (c || d);
+}
+// 공정관리 발주처가 짧은 이름(「사하구」처럼 시·도 없이 한 낱말)이면 수신을 확인해야 함
+function jgShortOrg(org) {
+  var s = String(org || '').trim();
+  return !!s && !/\s/.test(s) && !/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주|한국|국토|조달)/.test(s);
+}
+// 보관된 계약서 PDF 여러 개(최초 + 변경)를 읽은 결과 합치기 — 계약일·착수일·용역명은 최초, 준공일·금액은 마지막 변경 우선
+function jgMergeParsed(list) {
+  if (!list || !list.length) return null;
+  var orig = list.filter(function(x) { return x.docType !== 'change'; })[0] || null;
+  var ch = list.filter(function(x) { return x.docType === 'change'; }).sort(function(a, b) {
+    return ((b.changeSeq || 0) - (a.changeSeq || 0)) || String(b.changeDate || '').localeCompare(String(a.changeDate || ''));
+  })[0] || null;
+  function pick(k, objs) { for (var i = 0; i < objs.length; i++) { var o = objs[i]; if (o && o[k] !== null && o[k] !== undefined && o[k] !== '') return o[k]; } return ''; }
+  var amt = pick('amount', [ch, orig]);
+  return {
+    files: list.map(function(x) { return x.file; }),
+    title: pick('title', [orig, ch]), contractDate: pick('contractDate', [orig, ch]), changeDate: ch ? (ch.changeDate || '') : '',
+    startDate: pick('startDate', [orig, ch]), endDate: pick('endDate', [ch, orig]), amount: amt === '' ? '' : String(amt),
+    org: jgPdfOrg(orig) || jgPdfOrg(ch), mgmtNo: pick('clientMgmtNo', [orig, ch]), contractDept: pick('clientDept', [orig, ch])
+  };
+}
+// 경유(착수계 발급 이력이 없을 때 — 착수계와 같은 규칙): 사업부서(기관관리번호 → 프로젝트 담당부서) + 계약서 담당 부서(재무과 등)
+function jgDefaultVias(info, p) {
+  var biz = (info && F.viaFromMgmtNo(info.mgmtNo)) || F.viaFromDept(p ? p.client_dept : '');
+  return dedupeVias([biz, info ? F.viaFromDept(info.contractDept) : '']);
+}
 
 function JungongView() {
   const def = DocDefs.get('jungonggye');
@@ -1891,6 +1925,7 @@ function JungongView() {
   const [f, setF] = useState(Object.assign({}, JG_EMPTY, { actualDate: today(), submitDate: today(), issueDate: today() }));
   const [parseMsg, setParseMsg] = useState(null);
   const [srcMsg, setSrcMsg] = useState('');          // 수신·경유를 어디서 가져왔는지
+  const [rcvWarn, setRcvWarn] = useState('');        // 수신 확인(공정관리 짧은 발주처 이름만 있을 때)
   const [deliv, setDeliv] = useState(def.presetGroups('design'));   // null = 성과품조서 없음
   const [delivSaved, setDelivSaved] = useState('');  // 이 프로젝트에 저장된 성과품 목록을 불러왔는지
   const [attach, setAttach] = useState(function() { var o = {}; def.attachments.forEach(function(a) { o[a.key] = !!a.on; }); return o; });
@@ -1935,38 +1970,52 @@ function JungongView() {
   function viaInp(vias) { return vias.map(function(v) { return { name: v.name, docNo: v.letter ? String(v.letter.seq) : (v.mode === 'manual' ? v.docNo : '자동') }; }); }
   var gwi = f.gwi || def.gwiOf(f.receiver);
 
-  // 수신·경유 기본값: 그 프로젝트(없으면 같은 용역명)의 마지막 착수계 발급 이력 → 없으면 fallback(착수계 규칙)
-  function loadFromChaksu(projectId, title, fallback) {
+  // 착수계 발급 이력: 그 프로젝트(없으면 같은 용역명)의 마지막 착수계 → { receiver, vias, at } 또는 null
+  function loadFromChaksu(projectId, title) {
     var q = sb.from('doc_issue_logs').select('id,created_at,detail,doc_numbers').eq('doc_type', 'chaksu').order('created_at', { ascending: false }).limit(1);
     q = projectId ? q.eq('project_id', projectId) : q.eq('title', title);
     return q.then(function(r) {
       var l = (r.data || [])[0], d = l && l.detail;
       var inF = d && d.input && d.input.f;
       var vias = inF && inF.vias ? inF.vias.map(function(v) { return v.name; }) : (d && d.vias) || null;
-      if (l && vias && vias.length) {
-        setSrcMsg('수신·경유를 착수계 발급 이력(' + String(l.created_at).slice(0, 10) + ')에서 가져왔어요.');
-        return { receiver: (inF && inF.receiver) || fallback.receiver, vias: dedupeVias(vias) };
-      }
-      setSrcMsg(fallback.vias.length || fallback.receiver ? '착수계 발급 이력이 없어 발주처·담당부서로 채웠어요.' : '');
-      return fallback;
-    }, function() { return fallback; });
+      if (l && vias && vias.length) return { receiver: (inF && inF.receiver) || '', vias: dedupeVias(vias), at: String(l.created_at).slice(0, 10) };
+      return null;
+    }, function() { return null; });
   }
-  // 이 프로젝트에 저장된 성과품 목록(doc_project_prefs) — 없으면 감리면 「없음」, 아니면 지금 목록 그대로
-  function loadPrefs(projectId, cm) {
-    sb.from('doc_project_prefs').select('data,updated_at').eq('project_id', projectId).eq('doc_type', def.key).maybeSingle().then(function(r) {
+  // 이 프로젝트에 저장된 성과품 목록(doc_project_prefs) — 없으면 용역명·발주처·분류로 미리 등록 목록을 고름(감리 = 없음 · 준공사진 끔)
+  function guessDeliv(title, client, category, cm) {
+    var key = def.presetFor(title, client, category);
+    setDeliv(def.presetGroups(key));
+    setAttach({ photo: !cm && key !== 'none' });
+    setDelivSaved('저장된 성과품 목록이 없어 용역명·분류로 「' + def.presetLabel(key) + '」 목록을 골랐어요. 맞는지 확인하세요.');
+  }
+  function loadPrefs(p, title) {
+    sb.from('doc_project_prefs').select('data,updated_at').eq('project_id', p.id).eq('doc_type', def.key).maybeSingle().then(function(r) {
       var d = r.data && r.data.data;
       if (d && Object.prototype.hasOwnProperty.call(d, 'deliv')) {
         setDeliv(d.deliv || null); if (d.attach) setAttach(d.attach);
         setDelivSaved('이 프로젝트에 저장된 성과품 목록을 불러왔어요(' + String(r.data.updated_at || '').slice(0, 10) + ').');
-      } else {
-        setDelivSaved('');
-        if (cm) { setDeliv(null); setAttach({ photo: false }); } else { setDeliv(function(cur) { return cur || def.presetGroups('design'); }); setAttach({ photo: true }); }
-      }
+      } else guessDeliv(title, p.client, p.category, jgIsCm(p, title));
     });
   }
-  // 1) 프로젝트에서 채우기
+  // 보관된 계약서 PDF(공정관리 계약서 보관함)를 기존 판독기로 차례로 읽어 합침 — 스캔본 등 못 읽는 파일은 건너뜀
+  function readStoredPdfs(pid, files) {
+    if (!window.ContractParser || !PDF_BUCKET) return Promise.resolve(null);
+    var out = [];
+    return files.slice(0, 8).reduce(function(pr, o) {
+      return pr.then(function() {
+        return sb.storage.from(PDF_BUCKET).download(pid + '/' + o.name).then(function(r) {
+          if (r.error || !r.data) return null;
+          return ContractParser.parseFile(r.data, { bizNo: APP_CONFIG.COMPANY_BIZ_NO }).then(function(x) {
+            if (x && x.ok) out.push(Object.assign({ file: o.name }, x));
+          }, function() {});
+        }, function() {});
+      });
+    }, Promise.resolve()).then(function() { return jgMergeParsed(out); });
+  }
+  // 1) 프로젝트에서 채우기 — 비고·contracts 로 채우고, 빈칸이 있거나 착수계 이력이 없으면 보관된 계약서 PDF 를 읽어 빈칸만 채움
   function pickProject(id) {
-    setParseMsg(null); setPdfs([]); setSrcMsg(''); setDelivSaved('');
+    setParseMsg(null); setPdfs([]); setSrcMsg(''); setDelivSaved(''); setRcvWarn('');
     var p = projects.filter(function(x) { return x.id === id; })[0];
     if (!p) { setF(Object.assign({}, JG_EMPTY, { actualDate: today(), submitDate: today(), issueDate: today() })); return; }
     var md = jgMemoDates(p.memo);
@@ -1975,35 +2024,77 @@ function JungongView() {
       actualDate: today(), submitDate: today(), issueDate: today()
     });
     setF(base);
-    loadFromChaksu(p.id, p.name, { receiver: F.receiver(p.client || ''), vias: dedupeVias([F.viaFromDept(p.client_dept)]) }).then(function(s) {
-      setF(function(cur) { return cur.project_id === p.id ? Object.assign({}, cur, { receiver: s.receiver, gwi: '', vias: s.vias.map(newVia) }) : cur; });
+    loadPrefs(p, p.name);
+    var amtP = sb.from('contracts').select('amount').eq('project_id', p.id).maybeSingle()
+      .then(function(r) { return r.data && r.data.amount ? String(r.data.amount) : ''; }, function() { return ''; });
+    var listP = PDF_BUCKET ? sb.storage.from(PDF_BUCKET).list(p.id).then(function(r) { return (r.data || []).filter(function(o) { return /\.pdf$/i.test(o.name); }); }, function() { return []; })
+      : Promise.resolve([]);
+    Promise.all([loadFromChaksu(p.id, p.name), amtP, listP]).then(function(a) {
+      var log = a[0], amount = a[1], files = a[2];
+      setPdfs(files);
+      var have = Object.assign({}, base, { amount: amount });
+      var need = !log || JG_REQ.some(function(q) { return !have[q[0]]; });
+      if (amount) setF(function(cur) { return cur.project_id === p.id && !cur.amount ? Object.assign({}, cur, { amount: amount }) : cur; });
+      if (need && files.length) {
+        setSrcMsg('보관된 계약서 PDF를 읽는 중…');
+        return readStoredPdfs(p.id, files).then(function(info) { applyFill(p, log, info, files, have); }, function() { applyFill(p, log, null, files, have); });
+      }
+      applyFill(p, log, null, files, have);
     });
-    sb.from('contracts').select('amount').eq('project_id', p.id).maybeSingle().then(function(r) {
-      if (r.data && r.data.amount) setF(function(cur) { return cur.project_id === p.id ? Object.assign({}, cur, { amount: String(r.data.amount) }) : cur; });
+  }
+  // 프로젝트 고르기 마무리: 빈칸만 PDF 값으로 · 수신·경유 = 착수계 이력 → 계약서 PDF → 공정관리 발주처·담당부서
+  function applyFill(p, log, info, files, have) {
+    var put = {}, got = [];
+    if (info) {   // 비어 있던 칸만(변경계약일 포함)
+      JG_REQ.concat([['changeDate', '변경계약일']]).forEach(function(q) { if (!have[q[0]] && info[q[0]]) { put[q[0]] = info[q[0]]; got.push(q[1]); } });
+    }
+    var receiver, vias, msg, warn = '';
+    if (log) {
+      receiver = log.receiver || F.receiver((info && info.org) || p.client || '');
+      vias = log.vias;
+      msg = '수신·경유를 착수계 발급 이력(' + log.at + ')에서 가져왔어요.';
+    } else {
+      var org = info && info.org;
+      receiver = F.receiver(org || p.client || '');
+      vias = jgDefaultVias(info, p);
+      msg = '착수계 발급 이력이 없어 ' + (org ? '계약서 PDF의 발주기관' : '공정관리 발주처') + '으로 수신을, ' +
+        (info ? '계약서의 사업부서·계약 담당 부서' : '공정관리 담당부서') + '로 경유를 채웠어요.';
+      if (!org && jgShortOrg(p.client)) warn = '수신 확인 — 공정관리 발주처가 「' + p.client + '」(짧은 이름)뿐이에요. 정식 기관명(예: 부산광역시 ' + p.client + '청장)인지 확인하세요.';
+    }
+    if (got.length) msg += ' 계약서 PDF(' + info.files.join(', ') + ')에서 ' + got.join('·') + '을(를) 채웠어요.';
+    else if (!info && files && files.length && (!log || JG_REQ.some(function(q) { return !have[q[0]]; }))) msg += ' 보관된 계약서 PDF를 읽지 못했어요(스캔본이거나 다른 양식).';
+    setF(function(cur) {
+      if (cur.project_id !== p.id) return cur;
+      var nf = Object.assign({}, cur, { receiver: receiver, gwi: '', vias: vias.map(newVia) });
+      Object.keys(put).forEach(function(k) { if (!cur[k]) nf[k] = put[k]; });   // 그사이 직접 넣은 값은 그대로
+      return nf;
     });
-    loadPrefs(p.id, jgIsCm(p, p.name));
-    if (PDF_BUCKET) sb.storage.from(PDF_BUCKET).list(p.id).then(function(r) { setPdfs((r.data || []).filter(function(o) { return /\.pdf$/i.test(o.name); })); });
+    setSrcMsg(msg);
+    setRcvWarn(warn);
   }
   // 1') 계약서 PDF(변경계약서면 변경계약일자·변경 후 총완수일)
   function applyParsed(r) {
     if (!r.ok) { setParseMsg({ cls: 'al-e', list: [r.error] }); return; }
     var norm = ContractParser.normalizeTitle(r.title);
     var proj = f.project_id || ((projects.filter(function(p) { return ContractParser.normalizeTitle(p.name) === norm; })[0] || {}).id || '');
+    var pr = projects.filter(function(p) { return p.id === proj; })[0] || null;
     var nf = Object.assign({}, f, {
       project_id: proj, title: r.title || f.title, amount: r.amount !== null && r.amount !== undefined ? String(r.amount) : f.amount, amountText: '',
       contractDate: r.contractDate || f.contractDate, changeDate: r.docType === 'change' ? (r.changeDate || f.changeDate) : f.changeDate,
       startDate: r.startDate || f.startDate, endDate: r.endDate || f.endDate
     });
-    var fb = { receiver: F.receiver(r.client || r.demandOrg || '') || f.receiver, vias: dedupeVias([F.viaFromMgmtNo(r.clientMgmtNo), F.viaFromDept(r.clientDept)]) };
-    setF(nf);
-    loadFromChaksu(proj, nf.title, fb).then(function(s) {
+    var info = jgMergeParsed([Object.assign({ file: '' }, r)]);
+    setF(nf); setRcvWarn('');
+    loadFromChaksu(proj, nf.title).then(function(log) {
+      var s = log ? { receiver: log.receiver || F.receiver(info.org) || f.receiver, vias: log.vias } : { receiver: F.receiver(info.org) || f.receiver, vias: jgDefaultVias(info, pr) };
+      setSrcMsg(log ? '수신·경유를 착수계 발급 이력(' + log.at + ')에서 가져왔어요.' : '착수계 발급 이력이 없어 계약서의 발주기관·사업부서·계약 담당 부서로 채웠어요.');
       setF(function(cur) { return Object.assign({}, cur, { receiver: s.receiver, gwi: '', vias: cur.vias.some(function(v) { return v.letter; }) ? cur.vias : s.vias.map(newVia) }); });
     });
-    if (proj && proj !== f.project_id) loadPrefs(proj, jgIsCm(projects.filter(function(p) { return p.id === proj; })[0], nf.title));
-    else if (!proj && jgIsCm(null, nf.title)) { setDeliv(null); setAttach({ photo: false }); }
-    var info = [r.formatName + (r.docType === 'change' ? ' · 변경계약(' + r.changeSeq + '차) — 변경계약일자를 넣고 준공일은 변경 후 총완수일' : '') + ' 를 읽었어요. 내용을 확인하세요.'];
-    if (r.isJoint) info.push('공동도급 계약이에요. 계약금액은 계약서 금액(전체)을 넣었어요. 필요하면 고치세요.');
-    setParseMsg({ cls: 'al-i', list: info.concat(r.warnings || []) });
+    if (pr && proj !== f.project_id) loadPrefs(pr, nf.title);
+    else if (!proj) guessDeliv(nf.title, info.org, '', jgIsCm(null, nf.title));
+    var info2 = [r.formatName + (r.docType === 'change' ? ' · 변경계약(' + r.changeSeq + '차) — 변경계약일자를 넣고 준공일은 변경 후 총완수일' : '') + ' 를 읽었어요. 내용을 확인하세요.'];
+    if (r.isJoint) info2.push('공동도급 계약이에요. 계약금액은 계약서 금액(전체)을 넣었어요. 필요하면 고치세요.');
+    setParseMsg({ cls: 'al-i', list: info2.concat(r.warnings || []) });
   }
   function parseBlob(blob) {
     if (!window.ContractParser) { setParseMsg({ cls: 'al-e', list: ['계약서 판독기를 불러오지 못했어요.'] }); return; }
@@ -2042,6 +2133,11 @@ function JungongView() {
     };
   }
   var preview = def.build(makeInp(function(id, b, path) { return path ? id : null; }));
+  // 꼭 있어야 하는 칸이 비면 빨간 표시 + 만들기 막음(금액은 금액 문구를 직접 써도 됨) — 2.19.1
+  var miss = {}; JG_REQ.forEach(function(q) { var k = q[0]; miss[k] = k === 'amount' ? (!numOf(f.amount) && !f.amountText.trim()) : !String(f[k] || '').trim(); });
+  var missList = JG_REQ.filter(function(q) { return miss[q[0]]; }).map(function(q) { return q[1]; });
+  function reqSt(k) { return miss[k] ? { borderColor: '#dc2626', background: '#fef2f2' } : undefined; }
+  function reqL(k, text) { return <label className="fl">{text}{miss[k] && <span style={{ color: '#dc2626', fontWeight: 700 }}> · 빈칸</span>}</label>; }
   var preWarn = (!tpl.has ? ['서식 파일이 없어요. 위 「서식 올리기」로 ' + def.template + ' 를 먼저 올리세요.']
     : (tpl.ver !== undefined && !tpl.ok ? ['서식이 예전 버전이에요 — 다시 올려 주세요(필요한 버전 ' + def.templateVersion + '). 그때까지 만들기를 막아 둡니다.'] : [])).concat(preview.warnings);
 
@@ -2093,7 +2189,7 @@ function JungongView() {
     }, function(ex) { setF(function(cur) { return Object.assign({}, cur, { vias: vias }); }); throw ex; });
   }
   function generate() {
-    if (!f.title.trim()) { setResult({ cls: 'al-e', list: ['용역명을 입력하세요.'] }); return; }
+    if (missList.length) { setResult({ cls: 'al-e', list: ['빈칸을 채워 주세요: ' + missList.join(' · ')] }); return; }
     if (f.vias.some(function(v) { return !v.name.trim(); })) { setResult({ cls: 'al-e', list: ['경유처 이름이 빈 줄이 있어요.'] }); return; }
     setBusy(true); setResult(null);
     ensureNumbers().then(build, function(ex) {
@@ -2152,7 +2248,7 @@ function JungongView() {
   }
   function startNew() {
     setReissue(null); setF(Object.assign({}, JG_EMPTY, { actualDate: today(), submitDate: today(), issueDate: today() }));
-    setDeliv(def.presetGroups('design')); setAttach({ photo: true }); setResult(null); setParseMsg(null); setPdfs([]); setSrcMsg(''); setDelivSaved('');
+    setDeliv(def.presetGroups('design')); setAttach({ photo: true }); setResult(null); setParseMsg(null); setPdfs([]); setSrcMsg(''); setDelivSaved(''); setRcvWarn('');
   }
   function removeVia(i) {
     var v = f.vias[i];
@@ -2268,17 +2364,17 @@ function JungongView() {
 
       <div className="card">
         <div className="st"><span className="no">2</span>내용 확인</div>
-        <div style={{ marginBottom: 10 }}><label className="fl">용역명</label><input className="fi" value={f.title} onChange={function(e) { set('title', e.target.value); }} /></div>
+        <div style={{ marginBottom: 10 }}>{reqL('title', '용역명')}<input className="fi" style={reqSt('title')} value={f.title} onChange={function(e) { set('title', e.target.value); }} /></div>
         <div className="g2" style={{ marginBottom: 10 }}>
-          <div><label className="fl">계약금액 (원)</label><input className="fi" value={f.amount} inputMode="numeric" onChange={function(e) { set('amount', e.target.value.replace(/[^0-9]/g, '')); }} />
+          <div>{reqL('amount', '계약금액 (원)')}<input className="fi" style={reqSt('amount')} value={f.amount} inputMode="numeric" onChange={function(e) { set('amount', e.target.value.replace(/[^0-9]/g, '')); }} />
             <div className="note" style={{ marginTop: 4 }}>{amountPreview || ' '}</div></div>
           <div><label className="fl">금액 문구 직접 쓰기 (선택)</label><input className="fi" value={f.amountText} placeholder="비우면 위 금액으로 만들어요" onChange={function(e) { set('amountText', e.target.value); }} /></div>
         </div>
         <div className="g4" style={{ marginBottom: 10 }}>
-          <div><label className="fl">계약일</label><input className="fi" type="date" value={f.contractDate} onChange={function(e) { set('contractDate', e.target.value); }} /></div>
+          <div>{reqL('contractDate', '계약일')}<input className="fi" type="date" style={reqSt('contractDate')} value={f.contractDate} onChange={function(e) { set('contractDate', e.target.value); }} /></div>
           <div><label className="fl">변경계약일 (없으면 비움)</label><input className="fi" type="date" value={f.changeDate} onChange={function(e) { set('changeDate', e.target.value); }} /></div>
-          <div><label className="fl">착수일</label><input className="fi" type="date" value={f.startDate} onChange={function(e) { set('startDate', e.target.value); }} /></div>
-          <div><label className="fl">준공일 (총완수일)</label><input className="fi" type="date" value={f.endDate} onChange={function(e) { set('endDate', e.target.value); }} /></div>
+          <div>{reqL('startDate', '착수일')}<input className="fi" type="date" style={reqSt('startDate')} value={f.startDate} onChange={function(e) { set('startDate', e.target.value); }} /></div>
+          <div>{reqL('endDate', '준공일 (총완수일)')}<input className="fi" type="date" style={reqSt('endDate')} value={f.endDate} onChange={function(e) { set('endDate', e.target.value); }} /></div>
         </div>
         <div className="g4" style={{ marginBottom: 10 }}>
           <div><label className="fl">실준공일</label><input className="fi" type="date" value={f.actualDate} onChange={function(e) { setActual(e.target.value); }} /></div>
@@ -2286,7 +2382,9 @@ function JungongView() {
           <div><label className="fl">공문 시행일</label><input className="fi" type="date" value={f.issueDate} onChange={function(e) { set('issueDate', e.target.value); }} /></div>
         </div>
         <div className="g4" style={{ marginBottom: 12 }}>
-          <div style={{ gridColumn: 'span 2' }}><label className="fl">수신</label><input className="fi" value={f.receiver} placeholder="예: 부산광역시 강서구청장" onChange={function(e) { set('receiver', e.target.value); }} /></div>
+          <div style={{ gridColumn: 'span 2' }}><label className="fl">수신</label><input className="fi" value={f.receiver} placeholder="예: 부산광역시 강서구청장" style={rcvWarn ? { borderColor: '#d97706', background: '#fffbeb' } : undefined}
+            onChange={function(e) { set('receiver', e.target.value); setRcvWarn(''); }} />
+            {rcvWarn && <div className="al al-w" style={{ marginTop: 6, padding: '6px 10px' }}>⚠ {rcvWarn}</div>}</div>
           <div><label className="fl">귀 (공문 「귀 ○의 무궁한 발전」)</label>
             <select className="fi" value={f.gwi} onChange={function(e) { set('gwi', e.target.value); }}>
               <option value="">자동 — {def.gwiOf(f.receiver)}</option>
@@ -2416,9 +2514,10 @@ function JungongView() {
       <div className="card">
         <div className="st"><span className="no">6</span>만들기</div>
         <Warn list={preWarn} />
+        {missList.length > 0 && <div className="al al-e" style={{ marginBottom: 10 }}>빈칸이 있어 만들 수 없어요: <b>{missList.join(' · ')}</b> — 위 「내용 확인」에서 직접 넣으면 풀려요.</div>}
         {reissue && <div className="al al-i" style={{ marginBottom: 10 }}>지금은 <b>다시 내려받기</b>예요 — 발급 이력({String(reissue.at || '').slice(0, 10)})의 번호 {(reissue.numbers || []).join(', ') || '(없음)'} 그대로 만들고 새 번호를 받지 않아요.</div>}
         <div className="row">
-          <button className="btn btn-p" onClick={generate} disabled={busy || !tpl.ok}>{busy ? '만드는 중…' : reissue ? '⬇ 다시 내려받기 (번호 그대로)'
+          <button className="btn btn-p" onClick={generate} disabled={busy || !tpl.ok || missList.length > 0}>{busy ? '만드는 중…' : reissue ? '⬇ 다시 내려받기 (번호 그대로)'
             : f.vias.some(function(v) { return !v.letter && v.mode !== 'manual'; }) ? '⬇ 번호 받고 HWPX 만들기' : '⬇ HWPX 만들기'}</button>
           {reissue && <button className="btn btn-s" disabled={busy} onClick={startNew}>＋ 새로 만들기 (새 준공계)</button>}
         </div>

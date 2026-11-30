@@ -2,6 +2,7 @@
  * SYSBAR MODULE v3.22
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.23 (2026-11-30): APP_VERSION 2.19.1 — 새 버전 자동 반영: 서버 APP_VERSION 이 새것이면 화면이 한 번 스스로 다시 불러온다(화면마다 한 번, 입력 중이면 안내 띠만, 데스크탑 앱 포함).
  * v3.22 (2026-11-30): APP_VERSION 2.18.0 — 공문 대장 엑셀(2026) 가져오기 + 서류(착수계) ↔ 공문 대장 번호 연동(docs.html · doc-letters.js). 이 파일 기능 변경 없음.
  * v3.21 (2026-11-30): 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계 하위 탭, SECTION_TABS.docs). 관리포털 「서류작성」(admin-docs.html)·
  *   업무관리 하위 「서류작성」 삭제. 서류별 권한 키 docs_letter · docs_photo · docs_chaksu · docs_contract(옛 docs 키 대체), 권한 탭 그룹 「서류작성」.
@@ -91,7 +92,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.19.0';
+  var APP_VERSION = '2.19.1';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -546,7 +547,7 @@
   //   설정 = APP_CONFIG.PWA(이름·색·아이콘·비상 스위치·푸시 공개키). manifest·아이콘은 tools/build_pwa.py 가 만든다.
   //   ① 머리 태그: 이 파일이 <head> 에서 불릴 때 manifest 링크 · theme-color · 아이폰 홈 화면 메타를 넣는다(화면 HTML 에 따로 쓰지 않음).
   //   ② 서비스워커: 화면을 다 읽은 뒤 sw.js?v=APP_VERSION 등록(버전이 바뀌면 주소가 바뀌어 바로 교체). SW_ENABLED=false 면 해제 + 저장분 삭제.
-  //   ③ 새 버전 안내: 화면을 다시 볼 때(30분에 한 번) sysbar.js 의 APP_VERSION 을 서버에서 읽어 다르면 「새 버전이 있습니다 · 새로고침」.
+  //   ③ 새 버전: sysbar.js 의 APP_VERSION 을 서버에서 읽어 새것이면 한 번 스스로 다시 불러오기(입력 중이면 안내 띠) — 2.19.1~ 데스크탑 앱 포함, 아래 ③.
   //   ④ 설치 안내: 직원(협력업체 제외) · 휴대폰(안드로이드·아이폰) · 앱으로 열지 않았을 때만. 서랍 아래 「앱 설치」 · 내 정보 · 로그인 뒤 한 번 안내 띠.
   //   ⑤ 알림: 단추를 누를 때만 권한을 묻는다. 구독은 DB push_subscriptions(push_subscribe/push_unsubscribe 함수). 발송은 DB 트리거 → Edge Function.
   //   데스크탑 앱(Tauri) 안에서는 ①~⑤ 모두 하지 않는다(앱 자체 알림이 있음 — 남은 등록이 있으면 푼다).
@@ -658,25 +659,70 @@
     }
   } catch(e) { logError(e, '서비스워커'); }
 
-  // ③ 새 버전 안내 — 화면을 다시 볼 때 확인(30분에 한 번)
-  var PWA_VER_EVERY = 30 * 60 * 1000;
-  function checkNewVersion(force) {
-    if (!swWanted() || !global.fetch) return Promise.resolve(null);
+  // ③ 새 버전 — 서버의 sysbar.js APP_VERSION 이 지금보다 새것이면(2.19.1~, 데스크탑 앱·브라우저·설치 앱 공통)
+  //    화면이 스스로 한 번 다시 불러온다. 화면(주소)마다 그 버전으로 한 번만(이 창 sessionStorage) — 다시 불러와도 옛 버전이면
+  //    더 부르지 않고 안내 띠만(무한 새로고침 방지). 입력 중(글을 쓰거나 고른 것이 있음 · 창이 열려 있음)이면 안내 띠만.
+  //    확인 시각: 화면을 열고 4초 뒤(직전 확인 2분 안이면 건너뜀) · 다시 볼 때 · 보이는 동안 15분마다.
+  var VER_EVERY_LOAD = 2 * 60 * 1000, VER_EVERY = 15 * 60 * 1000;
+  var VER_RELOAD_KEY = _prefix + '_ver_reload';   // sessionStorage {v, p:{주소:시각}} — 그 버전으로 이미 다시 불렀음
+  var _verDirty = false;
+  try {
+    var _verMark = function(e) {
+      var t = e && e.target;
+      if (!e || e.isTrusted === false || !t || !t.tagName) return;
+      if (t.closest && t.closest('#kb-desk-lock')) return;   // 앱 잠금 화면 비밀번호는 화면 입력이 아님
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) _verDirty = true;
+    };
+    document.addEventListener('input', _verMark, true);
+    document.addEventListener('change', _verMark, true);
+  } catch(e) {}
+  function _verNewer(a, b) {   // a 가 b 보다 새 버전이면 true (2.19.1 > 2.19.0)
+    var x = String(a || '').split('.'), y = String(b || '').split('.');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var p = parseInt(x[i], 10) || 0, q = parseInt(y[i], 10) || 0;
+      if (p !== q) return p > q;
+    }
+    return false;
+  }
+  function _verBusy() {
+    if (_verDirty) return true;
+    try {   // 열린 창이 있으면(앱 잠금 화면은 빼고 — 다시 불러와도 잠금은 그대로)
+      return [].some.call(document.querySelectorAll('.modal-bg, .m-sheet.open, [role="dialog"], [aria-modal="true"]'), function(el) { return !(el.closest && el.closest('#kb-desk-lock')); });
+    } catch(e) { return false; }
+  }
+  function checkNewVersion(force, every) {
+    if (!global.fetch) return Promise.resolve(null);
     var last = _ssGet(PWA_VER_KEY);
-    if (!force && last && (Date.now() - last.at) < PWA_VER_EVERY) return Promise.resolve(null);
+    if (!force && last && (Date.now() - last.at) < (every || VER_EVERY)) return Promise.resolve(null);
     _ssSet(PWA_VER_KEY, { at: Date.now() });
     return fetch('sysbar.js?vc=' + Date.now(), { cache:'no-store' }).then(function(r) { return r.ok ? r.text() : ''; }).then(function(t) {
       var m = /var APP_VERSION = '([^']+)'/.exec(t || '');
-      if (m && m[1] !== APP_VERSION) _pwaUpdateBand(m[1]);
+      if (m && _verNewer(m[1], APP_VERSION)) _verArrived(m[1]);
       return m ? m[1] : null;
     }, function() { return null; });
   }
+  function _verArrived(v) {
+    var page = global.location.pathname + global.location.search;
+    var done = _ssGet(VER_RELOAD_KEY);
+    if (!done || done.v !== v) done = { v: v, p: {} };
+    if (done.p[page] || _verBusy()) { _pwaUpdateBand(v); return; }
+    done.p[page] = Date.now();
+    _ssSet(VER_RELOAD_KEY, done);
+    // 이 화면 HTML 의 브라우저 사본을 먼저 새로 받아 둔다(옛 sysbar.js?v= 를 부르는 HTML 로 다시 열리지 않게)
+    var go = function() { try { global.location.reload(); } catch(e) {} };
+    try { fetch(page, { cache:'reload', credentials:'same-origin' }).then(go, go); } catch(e) { go(); }
+  }
+  try {
+    var _verStart = function() { setTimeout(function() { if (document.visibilityState !== 'hidden') checkNewVersion(false, VER_EVERY_LOAD); }, 4000); };
+    if (document.readyState === 'complete') _verStart(); else global.addEventListener('load', _verStart);
+    setInterval(function() { if (document.visibilityState === 'visible') checkNewVersion(); }, VER_EVERY);
+  } catch(e) {}
   function _pwaUpdateBand(v) {
     if (document.getElementById('sys-pwa-update') || !document.body) return;
     _pwaCss();
     var el = document.createElement('div');
     el.id = 'sys-pwa-update'; el.className = 'sys-pwa-band no-print'; el.setAttribute('role', 'status');
-    el.innerHTML = '<span>새 버전이 있습니다</span><button type="button" class="sys-pwa-b on">새로고침</button><button type="button" class="sys-pwa-x" aria-label="닫기">✕</button>';
+    el.innerHTML = '<span>새 버전(' + String(v || '').replace(/[^0-9.]/g, '') + ')이 있습니다' + (_verDirty ? ' — 입력을 마친 뒤 새로고침해 주세요' : '') + '</span><button type="button" class="sys-pwa-b on">새로고침</button><button type="button" class="sys-pwa-x" aria-label="닫기">✕</button>';
     el.querySelector('.on').addEventListener('click', function() { global.location.reload(); });
     el.querySelector('.sys-pwa-x').addEventListener('click', function() { el.parentNode && el.parentNode.removeChild(el); });
     document.body.appendChild(el);

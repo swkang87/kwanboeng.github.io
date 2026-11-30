@@ -416,6 +416,20 @@
     docNoPrefix: '관보',
     deliverPresets: DELIV_PRESETS,
     presetGroups: function (key) { var p = DELIV_PRESETS.filter(function (x) { return x.key === key; })[0]; return p ? cloneGroups(p.groups) : null; },
+    presetLabel: function (key) { var p = DELIV_PRESETS.filter(function (x) { return x.key === key; })[0]; return p ? p.label : ''; },
+    // 저장된 성과품 목록이 없을 때 용역명·발주처·프로젝트 분류로 고르는 미리 등록 목록 키(2.19.1)
+    presetFor: function (title, client, category) {
+      var t = String(title || ''), c = String(client || '');
+      if (category === '감리' || /감리|건설사업관리/.test(t)) return 'none';
+      if (/UIS|지하시설물/i.test(t)) return 'uis';
+      if (/정밀안전(점검|진단)/.test(t)) return 'precise';
+      if (/안전점검/.test(t)) return 'safety';
+      if (/전수조사/.test(t)) return 'river';
+      if (/인허가|기본조사/.test(t)) return 'permit';
+      // 교육청·학교 발주 설계: 발주처·용역명에 교육청·학교, 또는 「덕상초 …」처럼 학교 약칭(기초·최초는 빼고)
+      if (/교육청|교육지원청|학교|유치원/.test(t + ' ' + c) || /[가-힣]초(\s|\(|$)/.test(t.replace(/기초|최초/g, ''))) return 'school';
+      return 'design';
+    },
     delivRows: delivRows,
     gwiOf: gwiOf,
     // 따로 붙이는 서류(붙임 목록에만): 준공사진(감리는 기본 끔)
