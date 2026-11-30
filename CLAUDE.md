@@ -136,13 +136,22 @@
 
 ### 배포 절차 — 착수계 서식 자동 업로드 (2026-11-30~)
 - **착수계 `templateVersion`(doc-defs.js)이 바뀌는 작업이면, 배포 단계에서 Claude Code 가 서식을 직접 올린다**(승우에게 「서식 올리기」를 맡기지 않음).
-- 방법: 이 PC 에 **이미 로그인된 Supabase CLI(또는 MCP)** 로 버킷 `doc-templates` 의 `chaksu.hwpx` 를 `docs-work\올릴서식\chaksu.hwpx` 로 덮어쓰기(contentType `application/hwp+zip`, 캐시 0).
-  **직원·관리자 계정 비밀번호, 브라우저에 저장된 로그인, service_role 키 등 비밀값은 쓰지 않는다.**
-- 올린 뒤 확인: ① `storage.objects` 메타데이터의 크기·`updated_at` 이 올릴 파일과 맞는지(파일 내용 조회는 하지 않음) ② 올릴 파일 `content.hpf` 의 `kbsys-template` 표시 = doc-defs `templateVersion`
-  ③ 서류작성 화면 서식 줄에 새 버전이 뜨는지(로그인 필요하면 보고서 「승우 확인 필요」에).
-- **CLI 로 올릴 수 없으면** 그 이유를 보고서 맨 위(결과 한 줄 바로 아래)에 쓰고 지금처럼 승우에게 화면 「서식 올리기」를 요청한다.
-- 현재 상태(2026-11-30 확인): **이 PC 에 Supabase CLI 미설치 · 로그인 토큰 없음**, Supabase MCP 에는 Storage 파일 올리기 도구가 없다(SQL 로는 파일 내용을 넣을 수 없음)
-  → 지금은 올릴 수 없다. 쓰려면 승우가 한 번 `npm i -g supabase` + `supabase login`(브라우저 인증, 토큰은 이 PC 에만) 을 해 두면 된다.
+- 방법: 이 PC 에 **이미 로그인된 Supabase CLI** 로 버킷 `doc-templates` 의 `chaksu.hwpx` 를 `docs-work/올릴서식/chaksu.hwpx` 로 바꾼다(contentType `application/hwp+zip`, cache-control `max-age=0`).
+  **직원·관리자 계정 비밀번호, 브라우저에 저장된 로그인은 쓰지 않는다.**
+- **CLI 위치** = 저장소 밖 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/`(npm 로컬 설치 `supabase@3.1.0` 고정, 실행 = `node_modules/.bin/supabase.cmd`). 로그인 토큰은 Windows 자격 증명 관리자 `Supabase CLI:supabase`(이미 있음).
+  프로젝트는 `--remote=<프로젝트 ref>`(config.js `SUPABASE_URL` 의 ref), Storage 명령은 `--experimental`. **에이전트 실행이면 변경 명령에 `--yes` 가 필요하다 — 이 절이 승우의 승인이다**(서식 올리기에만).
+  로컬 경로는 상대 경로로 넘길 것(`C:\…` 절대 경로는 「Unsupported operation」 오류). 확인용 명령: `storage ls ss:///doc-templates/` · 내려받기 `storage cp ss:///doc-templates/chaksu.hwpx ./x.hwpx`.
+- ⚠ **`storage cp` 는 이미 있는 파일을 덮어쓰지 않는다**(409 Duplicate — 3.1.0 · 3.4.0 모두 덮어쓰기 옵션 없음, 2026-11-30 확인). 덮어쓰는 방법은 **승우 결정 대기** —
+  결정 전까지는 보고서 맨 위에 이유를 쓰고 승우에게 화면 「서식 올리기」를 요청한다.
+- 올린 뒤 확인: ① `storage.objects` 메타데이터(크기·`updated_at`·mimetype) ② 다시 내려받아 SHA256 이 올릴 파일과 같은지 ③ 올릴 파일 `content.hpf` 의 `kbsys-template` 표시 = doc-defs `templateVersion`
+  ④ 서류작성 화면 서식 줄에 새 버전이 뜨는지(로그인 필요하면 보고서 「승우 확인 필요」에).
+- **CLI 로 올릴 수 없으면** 그 이유를 보고서 맨 위(결과 한 줄 바로 아래)에 쓰고 승우에게 화면 「서식 올리기」를 요청한다.
+
+### 파일에 경로·역슬래시 쓰기 (2026-11-30~)
+- **스크립트로 파일에 글을 쓸 때 Windows 경로는 `/` 로 쓴다**(`security-fix/report_latest.md`). 역슬래시가 꼭 필요하면 Python 은 raw 문자열(`r'…'`) 또는 `chr(92)`, PowerShell 은 **작은따옴표 here-string `@'…'@`**(큰따옴표 `@"…"@` 는 백틱 `` `b `` `` `t `` `` `n `` 이 제어 문자가 된다).
+  Bash 도구 heredoc 으로 Python 을 넘기면 역슬래시가 반으로 줄어드는 일이 있었다(`'\\r'` → CR) — 문자열 안에 역슬래시를 쓰지 말 것.
+- 실제 사례: 보고서의 `\b`ackup·`\t`emplateVersion(PowerShell 백틱), CLAUDE.md 의 `security-fix` + CR/LF + `eport_…`(2곳).
+- **쓴 뒤 검사**: 0x00~0x1F 중 줄 끝 `\r\n`·`\n` 이 아닌 문자(줄 가운데 CR·탭 포함)가 없는지 Python 바이트로 센다. 글을 고칠 때는 가능하면 Edit 도구를 쓴다(이스케이프 없음).
 
 ### 산출물 위치
 **보안 작업 산출물은 저장소 밖** `C:\Users\kwanb\Desktop\kbsys\security-fix\` 에 둔다.
@@ -207,7 +216,7 @@
     만든 뒤·발급 이력 「다시 내려받기」·대장 「착수계 ↗」(주소 `docs.html#chaksu/log/<id>`) = **번호 그대로**(새로 안 받음, 이력에 `reissue_of`), 「＋ 새로 만들기」 = 새 착수계. 예전 이력(`detail.input` 없음)은 안내만.
     서류 공문 줄은 공문 작성 화면에서 고치지 않음(PDF·HWPX·고치기·복사 없음 — 취소·비고만).
   - **새 서류 붙이기**: ① doc-defs.js 그 서류 정의에 `letter: { docType, label, titleOf(title, via) }` ② DB `doc_letter_perm()` 에 서류 키 → 권한 키 한 줄(스냅샷·롤백·시험) ③ 화면은 착수계처럼 `DocLetters` 함수만(경유 줄·실패 창·다시 내려받기는 착수계 코드를 본뜸).
-- 시험: DB 역할 시험 22/22(적용 전·후, 롤백) · 동시 발급 psql 두 개(줄 섬, 겹침 없음) · 헤드리스(가짜 DB) 30/30 — 저장소 밖 `security-fix\doc_letters_test\`. 보고서 `security-fixeport_latest.md`. 백업 `backup/*_20261130_3.*`.
+- 시험: DB 역할 시험 22/22(적용 전·후, 롤백) · 동시 발급 psql 두 개(줄 섬, 겹침 없음) · 헤드리스(가짜 DB) 30/30 — 저장소 밖 `security-fix\doc_letters_test\`. 보고서 `security-fix\report_latest.md`. 백업 `backup/*_20261130_3.*`.
 - DB 변경은 psql 로 적용해 MCP 이주 목록에는 없다(파일은 security-fix).
 
 ### 상위 메뉴 「서류작성」 + 서류별 권한 (2026-11-30, v2.17.0, sysbar.js `?v=2026113002`)
@@ -458,8 +467,7 @@
 - 설정 `files.hiddenShares`(기본 docker — 회사 NAS 트리에서 숨김, 직접 이동은 막지 않음) · `files.tools.thumbs.noCachePaths`(회사 = 관리부 공유 — 그 아래 썸네일은 디스크 캐시에 안 남김, 드라이브 문자·subst·IP 를 풀어 비교).
   탐색기 설정 창 「썸네일 캐시 지우기」, 읽기 전용 사본은 앱 시작(24시간 넘은 것)·정상 종료 때 정리. 날짜 붙여 복사 = 같은 폴더 숨김 `~kbcopy_*.tmp` 로 복사 → 덮어쓰지 않는 이름 바꾸기(%TEMP% 를 거치지 않는 이유 = NAS 큰 파일 두 번 복사 방지),
   남은 임시 파일은 숨기고 24시간 넘으면 알리기만. 이름 일괄 바꾸기 자릿수 기본값 3. 한글(HWP) 잠금은 견본이 없어 보류 그대로.
-  상세 = desktop-app README 「1.4.4」, 보고서 = 저장소 밖 `security-fix
-eport_desktop.md` 「4단계」.
+  상세 = desktop-app README 「1.4.4」, 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「4단계」.
 - 웹 쪽은 `desktop/1.4.4/` · `desktop/latest.json` 만(npm run release). 백업 `backup/CLAUDE_20261124_4.md`.
 
 ### 데스크탑 앱 1.4.3 — 탐색기(시험판) 도구 묶음 3단계: Office 잠금 표시 · 압축 풀기 · 보내기용 압축 · 두 폴더 비교 (2026-11-24, 웹 코드 변경 없음)
