@@ -1,7 +1,8 @@
 /**
- * SYSBAR MODULE v3.22
+ * SYSBAR MODULE v3.24
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.24 (2026-11-30): APP_VERSION 2.20.0 — 권한 키 letter_delete(공문 대장 삭제, 기본 admin + 관리팀) 추가. 화면 = docs.html 공문 대장 「삭제」.
  * v3.23 (2026-11-30): APP_VERSION 2.19.1 — 새 버전 자동 반영: 서버 APP_VERSION 이 새것이면 화면이 한 번 스스로 다시 불러온다(화면마다 한 번, 입력 중이면 안내 띠만, 데스크탑 앱 포함).
  * v3.22 (2026-11-30): APP_VERSION 2.18.0 — 공문 대장 엑셀(2026) 가져오기 + 서류(착수계) ↔ 공문 대장 번호 연동(docs.html · doc-letters.js). 이 파일 기능 변경 없음.
  * v3.21 (2026-11-30): 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계 하위 탭, SECTION_TABS.docs). 관리포털 「서류작성」(admin-docs.html)·
@@ -92,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.19.1';
+  var APP_VERSION = '2.20.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -226,6 +227,7 @@
     // 서류작성(2026-11-30): 기본값 = 공문·준공사진 관리팀 + config DOCS.WRITER_TEAMS(없으면 TEAMS 전체) / 착수계·계약서류 관리팀 (DB perm_default_for)
     { key:'docs_letter',     group:'서류작성', label:'공문',               desc:'서류작성 → 공문: 공문 작성·번호 받기·공문 대장 보기 (본인 공문 고치기 포함)',               pages:['docs.html#letter'] },
     { key:'letter_admin',    group:'서류작성', label:'공문 대장 관리',      desc:'서류작성 → 공문: 다른 사람 공문 고치기·취소, 대장 비고 고치기 (공문 권한도 있어야 함)',      pages:['docs.html#letter'] },
+    { key:'letter_delete',   group:'서류작성', label:'공문 대장 삭제',      desc:'서류작성 → 공문 대장: 줄 삭제(되돌릴 수 없음 — 지운 줄 전체 값은 감사 로그에 남음, 마지막 번호를 지우면 그 번호가 다시 나옴)', pages:['docs.html#letter'] },
     { key:'docs_photo',      group:'서류작성', label:'준공사진',           desc:'서류작성 → 준공사진 생성기',                                                           pages:['docs.html#jungong'] },
     { key:'docs_chaksu',     group:'서류작성', label:'착수계·준공계',       desc:'서류작성 → 착수계·준공계: 착수계·준공계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기', pages:['docs.html#chaksu', 'docs.html#jungonggye'] },
     { key:'docs_contract',   group:'서류작성', label:'계약서류',           desc:'서류작성 → 계약서류 (화면 준비 중 — 권한만 미리 둠)',                                    pages:[] },

@@ -5,6 +5,8 @@
  *   2) 직접 입력 번호는 classify() 로 나눈다: 대장에 있음(연결) / 다른 공문·서류가 씀(경고, 연결 안 함) / 대장에 없음(새 줄 만들기 물음) / 아직 안 받은 번호(멈춤)
  *   3) 번호 받기 → 서류 만들기 → 발급 이력(doc_issue_logs) 저장 → link() 로 대장 줄에 이력 연결
  *   4) 만들기에 실패하면 받은 번호를 그대로 두고 다시 시도(같은 번호) 하거나 cancel() 로 취소
+ *   5) 공문 대장에서 줄을 「삭제」(권한 letter_delete, DB official_letter_delete)하면 발급 이력은 그대로 두고 지운 번호는 official_letter_deletions 에 남는다
+ *      → removed() 로 이력별 지운 번호를 읽어 「번호 삭제됨」 표시, 다시 내려받기 때 그 경유는 새 번호(자동 발급)·직접 입력으로(예전 번호를 다시 쓰지 않음)
  *
  * 새 서류를 붙이는 법: doc-defs.js 그 서류 정의에
  *     letter: { docType: '<서류 키>', label: '<대장 표시>', titleOf: function (title, via) { return …; } }
@@ -63,6 +65,38 @@
     return sb.rpc('doc_letters_cancel', { p_doc: cfg(def).docType, p_ids: ids, p_reason: reason }).then(err);
   }
 
+  // 발급 이력별 대장에서 지운 번호 → { 이력 id: [{letter_id, year, seq, doc_no, doc_log_id, deleted_at, deleted_by_name}] }
+  //  되살린 줄(같은 id 가 대장에 다시 있음)은 지운 것으로 보지 않는다. 읽기 실패 = 빈 결과(화면은 예전처럼)
+  function removed(sb, def, logIds) {
+    var ids = (logIds || []).filter(function (x, i, a) { return x != null && a.indexOf(x) === i; });
+    if (!ids.length) return Promise.resolve({});
+    return sb.from('official_letter_deletions').select('letter_id,year,seq,doc_no,doc_log_id,deleted_at,deleted_by_name').in('doc_log_id', ids).order('deleted_at')
+      .then(function (r) {
+        var rows = err(r) || [];
+        if (!rows.length) return {};
+        var byYear = {};
+        rows.forEach(function (d) { if (d.seq != null) { var a = byYear[d.year] = byYear[d.year] || []; if (a.indexOf(d.seq) < 0) a.push(d.seq); } });
+        return Promise.all(Object.keys(byYear).map(function (y) {
+          return lookup(sb, def, Number(y), byYear[y].slice(0, 20)).then(function (look) { return look.rows || []; }, function () { return []; });
+        })).then(function (lists) {
+          var alive = {}; lists.forEach(function (l) { l.forEach(function (x) { alive[x.id] = 1; }); });
+          var out = {};
+          rows.forEach(function (d) { if (!alive[d.letter_id]) (out[d.doc_log_id] = out[d.doc_log_id] || []).push(d); });
+          return out;
+        });
+      }).catch(function () { return {}; });
+  }
+  // 이력(과 그 원래 이력)에서 지운 번호 목록 — rm = removed() 결과
+  function goneFor(rm, log) {
+    var root = log && log.detail && log.detail.reissue_of;
+    return ((rm && rm[log && log.id]) || []).concat(root && rm ? rm[root] || [] : []);
+  }
+  // 다시 내려받기 안내 문구(착수계·준공계 공용)
+  function goneText(nos) {
+    return '공문 대장에서 삭제된 번호: ' + nos.join(', ') + ' — 그 경유는 「자동 발급」(새 번호)으로 바꿔 두었어요. 이미 받아 둔 번호가 있으면 「직접 입력」으로 바꾸세요. 예전 번호는 다시 쓰지 않아요.';
+  }
+  function isGone(gone, letter) { return !!letter && (gone || []).some(function (d) { return d.doc_no === letter.doc_no; }); }
+
   // 직접 입력 번호 나누기. items = [{key, seq}] , look = lookup() 결과
   //  → [{key, seq, state, row}] state: 'link'(대장에 있고 연결 가능) · 'used'(다른 공문·서류가 씀/취소됨 — 연결 안 함)
   //                                    · 'missing'(대장에 없음 — 새 줄 만들기 물음) · 'future'(아직 안 받은 번호 — 멈춤)
@@ -83,5 +117,5 @@
   }
 
   root.DocLetters = { yearOf: yearOf, parseNo: parseNo, titleOf: titleOf, issue: issue, lookup: lookup, register: register,
-    link: link, cancel: cancel, classify: classify, describe: describe };
+    link: link, cancel: cancel, classify: classify, describe: describe, removed: removed, goneFor: goneFor, isGone: isGone, goneText: goneText };
 })(typeof window !== 'undefined' ? window : this);

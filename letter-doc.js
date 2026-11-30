@@ -651,8 +651,11 @@
 
   /* ================= 대장 엑셀(기존 대장 열 그대로) ================= */
   // rows: official_letters 행 → [[접수번호, 접수년월일, 수신처, 제목, 작성자, 비고]]
+  // 번호 없는 줄이 실제로는 다른 줄과 같은 번호로 나간 경우(겹친 번호) opts.dup_of = 그 번호 — 대장·엑셀에 그 번호로 나란히(유일 제약 seq 는 비워 둠)
+  function dupOf(r) { var d = r && r.seq == null && r.opts && r.opts.dup_of; d = Number(d); return d > 0 ? d : null; }
   function ledgerNo(r) {
     if (r.seq != null) return r.seq;
+    if (dupOf(r)) return dupOf(r);
     var m = /-(\d+)$/.exec(String(r.doc_no || ''));
     return m ? Number(m[1]) : '';
   }
@@ -671,7 +674,7 @@
     todayIso: todayIso, docNo: docNo, fmtDate: fmtDate, ledgerDate: ledgerDate, fileName: fileName,
     guessHonorific: guessHonorific, greeting: greeting, labelFor: labelFor, composeParas: composeParas, attachLines: attachLines,
     makeMeasure: makeMeasure, wrap: wrap, layout: layout, pageSvg: pageSvg, buildPdf: buildPdf, buildHwpx: buildHwpx,
-    pngSize: pngSize, ledgerNo: ledgerNo, ledgerAoa: ledgerAoa,
+    pngSize: pngSize, ledgerNo: ledgerNo, ledgerAoa: ledgerAoa, dupOf: dupOf,
     isAgencyHead: isAgencyHead, signLinesOf: signLinesOf, SIGN_MAX: SIGN_MAX
   };
   root.LetterDoc = API;

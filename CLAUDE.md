@@ -13,12 +13,13 @@
   화면 `Sysbar.can('payroll')`, DB `payroll_is_admin()` = `has_perm('payroll')` — 같은 판정(아래 기능 권한 표).
   송금내역·계좌는 `payroll` + `payroll_bank` 둘 다 있어야 한다.
   **급여 열람 기록 조회만 admin 전용**(고정 규칙, 2026-10-27 작업지시서 결정) — 아래 「급여 열람 기록」.
-- **기능 권한 표(2026-10-22~)** — 키 22개. 권한 탭에서 화면 그룹(`Sysbar.PERM_GROUPS`)별로 묶어 보인다.
+- **기능 권한 표(2026-10-22~)** — 키 23개. 권한 탭에서 화면 그룹(`Sysbar.PERM_GROUPS`)별로 묶어 보인다.
   - 1차(관리포털 + 세금계산서): `worklog_admin` · `perf` · `tax` · `payroll` · `payroll_bank` · `staff` · `account` · `system`  (옛 `docs`(관리포털 서류작성, 2026-10-29)는 2026-11-30 `docs_chaksu` 로 대체·삭제)
   - 2차(공정관리·연차·업무일지·메인메뉴): `project_admin`(공정관리 관리 탭) · `project_manage`(프로젝트·주간보고·주요공정 삭제, 수정 로그,
     계약·계약서 PDF) · `leave_approve`(연차 최종 승인) · `leave_admin`(연차 통계·감사 로그) · `worklog_all`(다른 사람 업무일지 보기) ·
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
+  - 5차(2026-11-30): `letter_delete`(공문 대장 줄 삭제 — 기본 admin + 관리팀, DB `official_letter_delete` 와 화면 「삭제」 단추가 같은 키)
   - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
     `docs_chaksu`(착수계 + 준공계(2.19.0~) — 기술자 명부·회사 도장·장비·서식·발급 이력·프로젝트별 서류 기본값, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
   - 판정 순서(DB `has_perm('키')`): 고정 규칙(비활성·협력업체 → false, admin → true) → 사람 예외 → 부서 예외(`perm_overrides`)
@@ -97,6 +98,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.20.0 · 2026-11-30 · 공문 대장 「삭제」(권한 키 letter_delete, 관리팀 기본 — 감사 로그에 전체 값, 서류 연결 줄은 발급 이력에 「번호 삭제됨」 · 다시 내려받기 때 그 경유는 새 번호/직접 입력) · 겹친 번호 줄(opts.dup_of) = 그 번호 + 「중복」으로 나란히(엑셀도) · 관보26-246·247(준공계 시험) 삭제
   - 2.19.1 · 2026-11-30 · 준공계 실사용 점검 — 새 버전 자동 반영(APP_VERSION 이 새것이면 화면이 한 번 스스로 다시 불러옴, 데스크탑 앱 포함) · 성과품 목록 용역명·분류로 자동 선택 · 빈칸이면 보관된 계약서 PDF 로 채우고 그래도 비면 빨간 표시 + 만들기 막음 · 수신·경유 = 착수계 이력 → 계약서 PDF → 공정관리(짧은 발주처면 노란 「수신 확인」) · doc-defs·hwpx-engine 캐시 값 올림
   - 2.19.0 · 2026-11-30 · 서류작성 「준공계」(docs.html#jungonggye — 공문(경유처마다) · 준공계 · 준공검사원 · 성과품조서, 서식 jungong.hwpx 2.19.0) · 성과품 목록 프로젝트별 저장(doc_project_prefs) · 수신·경유 = 착수계 발급 이력 · 공문 대장 번호 연동 · 엔진 pageFit.cells(표 칸 안 글 쪽 맞추기) · 서식 올리기 스크립트 일반화(upload-template.js, 허용 chaksu·jungong)
   - 2.18.0 · 2026-11-30 · 공문 대장 엑셀(2026) 가져오기(5행 추가 — 241~245) · 서류 ↔ 공문 대장 번호 연동(공통 구조 doc-letters.js, 첫 서류 착수계 — 경유처마다 자동 발급/직접 입력, 실패 창, 다시 내려받기) · 대장 「엑셀」·「착수계」 표시
@@ -204,6 +206,21 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 공문 대장 「삭제」 + 겹친 번호(중복) 표시 (2026-11-30, v2.20.0, sysbar.js `?v=2026113006`)
+- **삭제 = DB 함수 `official_letter_delete(p_id)` 하나로만**(SECURITY DEFINER, `has_perm('letter_delete')`). 표 `official_letters` 에는 여전히 DELETE 권한·정책이 없다(직접 삭제 불가).
+  순서 = 번호 발급과 같은 연도 잠금(`pg_advisory_xact_lock(hashtext('official_letters_seq'), year)`) → `audit_logs`(action **`공문삭제`**, target_id = 줄 id, detail = 그 줄 전체 JSON — 되살리기는 `jsonb_populate_record`)
+  → **`official_letter_deletions`**(지운 번호 기록: letter_id·연도·번호·문서번호·서류·`doc_log_id`·누가·언제, 보기 = `docs_letter` 또는 `doc_letter_can(doc_type)`, 쓰기 없음) → 삭제. 돌려주는 값에 그해 `max`.
+  다음 번호 = 지금처럼 `max(seq)+1` — 마지막 번호를 지우면 그 번호가 다시 나오고, 중간 번호는 빈 번호로 남는다(다시 채우지 않음).
+- **서류와 연결된 줄**(착수계·준공계): 발급 이력(`doc_issue_logs`)은 그대로 「추가만」(고치지 않음). 화면은 `DocLetters.removed(sb, def, 이력 id들)`(지운 번호 기록 − 대장에 같은 id 가 되살아난 것)로
+  발급 이력 표에 「번호 삭제됨: …」, 다시 내려받기 때 그 경유는 번호를 비우고 「자동 발급」(새 번호)으로 — 「직접 입력」으로 바꿀 수 있음, 예전 번호는 다시 쓰지 않음. 나머지 경유 번호는 그대로.
+  새 번호는 새 발급 이력(`reissue_of` = 원래 이력)에 연결된다. 새 서류도 `DocLetters.removed`·`goneFor`·`isGone` 을 같은 방식으로 쓸 것.
+- 화면(docs.html 공문 대장): `Sysbar.can('letter_delete')` 이면 줄마다 빨간 「삭제」 → 확인 창(번호·날짜·수신·제목, 「삭제하면 되돌릴 수 없어요」, 마지막/중간 번호 안내, 서류 연결 안내, 처음 포커스 = 닫기). 「취소」는 그대로.
+- **겹친 번호(같은 번호로 두 번 나간 공문)**: (year, seq) 유일 제약은 그대로 두고, 둘째 줄은 `seq`·`doc_no` 를 비운 채 **`opts.dup_of = 번호`**. `LetterDoc.dupOf(r)`·`ledgerNo(r)` 가 그 번호를 쓰므로
+  대장 표시 = 「관보26-240」 + 노란 「중복」, 같은 번호끼리 날짜가 빠른 줄이 위(화면은 번호 내림차순·묶음 안 날짜 오름차순), 「번호 없음」 맨 위 묶음에서 빠짐, 엑셀(예전 대장 모양)도 그 번호로 두 줄.
+  마지막 번호 표시·다음 번호(DB max(seq))에는 영향 없음. 첫 사례 = 사상구 「모덕초 청구서(재무과)」(엑셀 240번 줄, 188 로 넣음). 다른 겹친 번호도 opts.dup_of 만 넣으면 같게 보인다(대장 메뉴는 아직 없음).
+- DB(저장소 밖 `security-fix/197~202_letter*`, psql): 197 스냅샷 · 198 적용 · 199 롤백(함수·키만, 기록 표는 남김) · 200 시험 15/15(적용 전·후, 전부 되돌림) · 201 246·247 삭제(같은 함수, 작성자 계정으로) · 202 되살리기.
+  헤드리스(가짜 DB) 23/23 — `security-fix/letter_delete_test/`. 기존 doc_letters 30/30 · jungong 26/26 · jungong2 30/30. 보고서 `security-fix/report_latest.md`. 백업 `backup/*_20261130_4.*`(CLAUDE `_7`).
 
 ### 서류작성 「준공계」 (2026-11-30, v2.19.0 · v2.19.1, sysbar.js `?v=2026113005`, 서식 jungong.hwpx 2.19.0)
 - **우리 회사 전용(화이트라벨 아님)** — 착수계와 같은 엔진(hwpx-engine.js)·서류 정의(doc-defs.js `JUNGONG`, 서류 키 **`jungonggye`** — 준공사진 탭 키 `jungong` 과 다름)·회사 값 고정 서식.
@@ -369,7 +386,7 @@
   A4 미리보기 = PDF 와 같은 배치, [저장 · 번호 받기] → PDF·HWPX 내려받기 `관보26-239(제목).pdf/.hwpx`, 대장에서 고치기(같은 번호)·복사(새 번호))
   ② 번호만 받기(여러 줄 연속 번호, 큰 글씨 + 복사) ③ 공문 대장(연도·찾기, 다시 내려받기, 취소 = 사유 필수·줄 긋기·되돌리기, 비고 바로 고치기, 엑셀 = 예전 대장 열 그대로).
 - **번호는 DB `issue_letter_numbers(p_year, p_rows)` 로만** 받는다(SECURITY DEFINER, 연도별 `pg_advisory_xact_lock`, 올해·작년만, 1~20건, + (year, seq) 부분 유니크).
-  표 `official_letters`(삭제 없음 — 취소 = status canceled) · `letter_recipients`(수신처록, 저장 때 트리거가 등록·횟수, 가져온 행은 제외) · `letter_depts`(결재 부서, 관리부 = 이름 고정).
+  표 `official_letters`(삭제 없음 — 취소 = status canceled. 2.20.0 부터 `letter_delete` 권한자만 함수로 삭제 — 위 항목) · `letter_recipients`(수신처록, 저장 때 트리거가 등록·횟수, 가져온 행은 제외) · `letter_depts`(결재 부서, 관리부 = 이름 고정).
   수정 지킴이 트리거가 번호·연도·종류·작성자·가져옴을 바꾸지 못하게 하고 취소 사유를 요구한다. RLS: 보기 = `is_internal_staff`, 고치기 = 작성자 또는 `has_perm('letter_admin')`.
   산출물은 저장소 밖 `security-fix\159~164_letters_*`(테스트 44건 PASS + psql 두 개로 동시 발급 줄 서기 확인).
 - **PDF**: pdf-lib 1.17.1 + @pdf-lib/fontkit 1.1.1(SRI), 나눔고딕(`tools/jungong/fonts/`). ⚠️ fontkit 부분 글꼴(subset)은 한글 겹친 글리프를 빠뜨려 **글꼴 통째로 넣는다**(약 820KB),
