@@ -13,15 +13,18 @@
   화면 `Sysbar.can('payroll')`, DB `payroll_is_admin()` = `has_perm('payroll')` — 같은 판정(아래 기능 권한 표).
   송금내역·계좌는 `payroll` + `payroll_bank` 둘 다 있어야 한다.
   **급여 열람 기록 조회만 admin 전용**(고정 규칙, 2026-10-27 작업지시서 결정) — 아래 「급여 열람 기록」.
-- **기능 권한 표(2026-10-22~)** — 키 19개. 권한 탭에서 화면 그룹(`Sysbar.PERM_GROUPS`)별로 묶어 보인다.
-  - 1차(관리포털 + 세금계산서): `worklog_admin` · `perf` · `tax` · `payroll` · `payroll_bank` · `staff` · `account` · `system` · `docs`(서류작성, 2026-10-29)
+- **기능 권한 표(2026-10-22~)** — 키 22개. 권한 탭에서 화면 그룹(`Sysbar.PERM_GROUPS`)별로 묶어 보인다.
+  - 1차(관리포털 + 세금계산서): `worklog_admin` · `perf` · `tax` · `payroll` · `payroll_bank` · `staff` · `account` · `system`  (옛 `docs`(관리포털 서류작성, 2026-10-29)는 2026-11-30 `docs_chaksu` 로 대체·삭제)
   - 2차(공정관리·연차·업무일지·메인메뉴): `project_admin`(공정관리 관리 탭) · `project_manage`(프로젝트·주간보고·주요공정 삭제, 수정 로그,
     계약·계약서 PDF) · `leave_approve`(연차 최종 승인) · `leave_admin`(연차 통계·감사 로그) · `worklog_all`(다른 사람 업무일지 보기) ·
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
-  - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 번호 받기·보기·본인 공문은 직원 누구나)
+  - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
+  - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
+    `docs_chaksu`(착수계 — 기술자 명부·회사 도장·장비·서식·발급 이력, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
   - 판정 순서(DB `has_perm('키')`): 고정 규칙(비활성·협력업체 → false, admin → true) → 사람 예외 → 부서 예외(`perm_overrides`)
     → 기본값 `perm_default_for` (= 도입 전 규칙): `tax`·`worklog_all` = admin + 팀장(role manager) /
-    `project_admin`·`leave_approve`·`leave_admin`·`worklog_history`·`notice` = admin 만 / 나머지 = admin + 관리팀.
+    `project_admin`·`leave_approve`·`leave_admin`·`worklog_history`·`notice` = admin 만 /
+    `docs_letter`·`docs_photo` = admin + 관리팀 + `app_settings.doc_writer_teams`(= config `DOCS.WRITER_TEAMS`, null 이면 `TEAMS` 전체 — `Sysbar.syncAppSettings` 가 복사) / 나머지 = admin + 관리팀.
   - **역할로 남긴 것(권한 키 아님)**: 연차 팀장 「팀원 결재」(결재 흐름) · 공정관리 PM·참여자 기반 접근(`my_project_ids` 등, 주간보고 입력·
     프로젝트 수정 버튼) · 본인 데이터 · 관리자 고정 규칙(계정 초기화, 권한 변경, `users`/`teams`/`app_settings` 쓰기 — 연차 팀 관리·직원 관리 탭은
     admin + `leave_admin`) · 업무일지 전체 보기의 **보이는 사람 범위**(관리자 = 전체, 그 외 `worklog_all` = 팀장 범위).
@@ -94,6 +97,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.17.0 · 2026-11-30 · 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계) 신설 · 관리포털·업무관리에서 서류작성 삭제(옛 주소는 새 탭으로) · 서류별 권한 키 docs_letter·docs_photo·docs_chaksu·docs_contract(옛 docs 대체) · 권한 탭 「서류작성」 그룹
   - 2.16.0 · 2026-11-30 · 연차관리 직원 관리 — 퇴사일 칸(관리자 + staff 권한) · 연차 대상(외부인원) 분리(users.leave_eligible) · 퇴사자/외부인원 보기 토글 · 대시보드·통계·팀 인원·결재 숫자·겹침 알림에서 제외(지난 기록은 그대로)
   - 2.15.0 · 2026-11-18 · (keep-login 후속) 데스크탑 앱 비활동 화면 잠금 — 앱 안에서 비활동 N분(`app.config.json lockIdleMinutes`, 기본 60, desk_config 로 전달, 0=끔)이면 「지금 잠그기」와 같은 잠금 화면을 띄운다(로그아웃 아님, 잠금 중에도 결재 알림 감시는 그대로). 잠금은 웹(sysbar.js)에 있어 기존 설치 앱에도 새 sysbar.js 로 적용 · 데스크탑 앱 1.4.0 은 시간 설정만 더함
   - 2.14.0 · 2026-11-18 · 설치한 휴대폰 앱 로그인 유지(APP_KEEP_LOGIN) — 설치 앱(standalone/TWA)에서만 직접 로그아웃 전까지 유지(세션 사본 `_keep_session` localStorage, 1시간 비활동·만료 로그아웃 면제, 화면 복귀 시 토큰 갱신) · PC·휴대폰 브라우저·데스크탑 앱(Tauri)은 기존 정책 그대로 · 급여명세서 비밀번호 재확인 유지 · 비활성(관리자 초기화 must_change) 계정은 복원/복귀 때 로그인 화면으로
@@ -175,6 +179,21 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 상위 메뉴 「서류작성」 + 서류별 권한 (2026-11-30, v2.17.0, sysbar.js `?v=2026113002`)
+- **메뉴**: `SYS_MENUS` 에 `docs`(업무관리와 내 정보관리 사이, `hideEmpty` — 볼 수 있는 하위 탭이 없으면 메뉴 자체를 숨김, 협력업체도 숨김). 하위 탭 = **`SECTION_TABS.docs`**
+  (공문 `letter` → 준공사진 `jungong` → 착수계 `chaksu`, 계약서류는 화면이 생기면 여기 추가). 관리포털 `PORTAL_PAGES` 의 `dc` · 업무관리 하위 `docs` 는 삭제.
+  비회원 둘러보기는 `GUEST.HIDDEN_MENUS` 에 `docs`(회사 전용 서류라 숨김 — 예전 `guest:false` 결정 유지).
+- **화면 = docs.html 하나**. 탭 주소 `#letter` · `#jungong` · `#chaksu`(착수계 안 탭 `#chaksu/eng` · `/seal` · `/eq`). 권한을 다시 읽은 뒤(permsReady) 주소를 검사 —
+  볼 수 없는 탭 → 볼 수 있는 첫 탭, 하나도 없으면 `HOME_URL`. 휴대폰은 서랍 + 「서류 종류」 줄(`.dc-kinds.sys-mobile-only`), PC 는 왼쪽 메뉴만. SysBar `activeKey="docs"`.
+- **착수계 코드 = 옛 admin-docs.html 을 그대로 옮김**: docs.html 첫 babel 블록 `window.makeChaksuDoc(React, sb)` 함수 안(이름이 공문·준공사진 코드와 겹치지 않게). CSS 는 `.ck` 안으로 한정.
+  바뀐 것은 탭 주소(#chaksu/…)와 제목(「착수계」)뿐. **admin-docs.html 은 이제 옛 주소 전달 파일**(→ docs.html#chaksu[/eng|seal|eq]), worklog.html#docs → docs.html.
+- **권한**: 위 「기능 권한 표」 4차. DB(저장소 밖 `security-fix\176~179_docs_perm_*`): `perm_keys` 에서 `docs` 삭제 + 4키, `perm_default_for` 공문·준공사진 = 관리팀 + `app_settings.doc_writer_teams`(새 칸,
+  함수·정책에 팀명 리터럴 없음), 착수계 정책 16개(doc_* 표 + storage doc_files_*) = `has_perm('docs_chaksu')`, 공문(official_letters select·update · letter_recipients · letter_depts ·
+  `issue_letter_numbers` · `letter_seal_path`) = `has_perm('docs_letter')`(예전 `is_internal_staff`). 준공사진은 DB 없음(화면 탭만).
+  적용 전 전 계정 동치 검사: 착수계 = 예전 docs, 공문 = 예전 직원 전체 — **바뀐 사람 0명**(내부 직원이 모두 관리·설계1·설계2·지반팀). 역할 시험 6/6 PASS.
+- 헤드리스(가짜 DB) 45/45 PASS — 저장소 밖 `security-fix\docs_menu_test\`. 보고서 `security-fix\report_latest.md`. 백업 `backup/*_20261130_2.*`.
+- ⚠ 아래 「업무관리 「서류작성」」(2.8.0)·「관리포털 「서류작성」」(2.3.0) 항목의 메뉴 위치·권한 설명은 이 항목으로 바뀌었다(기능 설명은 그대로 유효).
 
 ### 연차관리 직원 관리 — 퇴사일 + 외부인원(연차 대상 아님) 분리 (2026-11-30, v2.16.0, sysbar.js `?v=2026113001`)
 - **퇴사일 = 기존 `users.leave_date`**(새 컬럼 없음, 비우면 재직). **퇴사 판정 = `leave_date < 오늘(KST)`** — DB `is_active_user()` 와 같은 기준(퇴사일 당일까지 재직). 별도 「퇴사 처리」 버튼 없음.

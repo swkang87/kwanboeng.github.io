@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026113001"></script>
+<script src="sysbar.js?v=2026113002"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -2098,6 +2098,7 @@ function App() {
   // 탭 주소 맞추기 — 그 직급에 없는 탭이면 기본 탭(내 업무일지), 주소는 지금 탭으로
   useEffect(() => {
     if (!user || user.role === 'contractor' || !permsReady) return;
+    if (view === 'docs') { location.replace('docs.html'); return; }   // 옛 주소 worklog.html#docs → 상위 메뉴 「서류작성」(2026-11-30)
     const tb = worklogTabs(user).find(t => t.id === view);
     if (tb && tb.url) { location.replace(tb.url); return; }   // 다른 화면 하위 항목(서류작성 = docs.html)
     if (!tb) { setView(VIEWS.MY_LOG); return; }

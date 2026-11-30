@@ -76,7 +76,7 @@ var APP_CONFIG = {
     DEFAULT_STATUS:   '진행중',        // 계약서로 등록할 때의 상태
   },
 
-  // ── 서류작성 (관리포털 admin-docs.html — 착수계 등 HWPX 자동 작성) ──────
+  // ── 서류작성 (상위 메뉴 docs.html — 공문 · 준공사진 · 착수계, 2026-11-30) ──────
   // 서식 HWPX 는 저장소에 두지 않고 TEMPLATE_BUCKET 에 올린다. 착수계는 우리 회사 전용 서류라 회사명·주소·연락처·결재란·대표이사는
   // 서식 HWPX 안에 글자로 들어 있다(여기 두지 않음). 보유 면허 목록·문서번호 접두어는 doc-defs.js.
   DOCS: {
@@ -86,9 +86,13 @@ var APP_CONFIG = {
     SIGNED_URL_SECONDS: 60,             // 이미지 미리보기 주소 유효 시간(초)
     IMAGE_MAX_MB:    5,                 // 올릴 수 있는 이미지 크기(PNG·JPG)
     EQUIPMENT_UNIT:  '대',               // 장비 수량 단위 기본값
+    // 공문·준공사진 기본 허용 팀(권한 키 docs_letter · docs_photo 의 부서 기본값). null = TEAMS 전체. 관리팀(ADMIN_TEAM_NAME)은 늘 포함.
+    //   착수계·계약서류(docs_chaksu · docs_contract)는 관리팀만. 관리자가 직원관리 화면을 열면 DB(app_settings.doc_writer_teams)로 복사된다.
+    //   사람·부서별 예외는 시스템 → 권한 탭에서.
+    WRITER_TEAMS:    null,
   },
 
-  // ── 업무관리 → 서류작성(docs.html) · 준공사진 생성기 (2026-11-09) ──────
+  // ── 서류작성(docs.html) → 준공사진 생성기 (2026-11-09) ──────
   // 처음 열 때(최근 입력값이 없을 때)의 기본값만. 엔진(tools/jungong/engine.py)은 고치지 않는다.
   // DEFAULT_DATE 를 비우면 이번 달(예: 2026. 11.)
   JUNGONG: {
@@ -155,7 +159,7 @@ var APP_CONFIG = {
   // 홈페이지 로그인 창의 둘러보기 카드 → 메뉴 구조만 보여 준다. 어떤 메뉴를 눌러도 권한 없음 안내(데이터·서버 호출 없음).
   GUEST: {
     ENABLED: true,             // false = 로그인 창에 둘러보기 카드 대신 보안 안내를 그리고, guest.html 은 홈페이지로 보낸다
-    HIDDEN_MENUS: ['admin'],   // 비회원에게 숨길 상위 메뉴 key (sysbar.js SYS_MENUS 의 key)
+    HIDDEN_MENUS: ['admin', 'docs'],   // 비회원에게 숨길 상위 메뉴 key (sysbar.js SYS_MENUS 의 key). 서류작성은 회사 전용 서류라 숨김
     // 홈페이지 로그인 창 「둘러보기」 카드의 칩·설명 문구 (2026-10-26). key = sysbar.js SYS_MENUS 의 key — HIDDEN_MENUS 에 든 메뉴는 빠진다.
     //   index.html 은 sysbar.js 를 불러오지 않으므로(공개 홈페이지에 시스템 화면 CSS·스크립트를 넣지 않음) 여기 둔다. 메뉴를 바꾸면 sysbar.js 와 함께.
     //   label = 칩 글자, desc = 설명 문구에 쓸 이름(없으면 label). 칩은 장식이라 눌러도 개별 이동 없음(카드 전체가 guest.html 링크)

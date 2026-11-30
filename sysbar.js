@@ -1,7 +1,10 @@
 /**
- * SYSBAR MODULE v3.20
+ * SYSBAR MODULE v3.21
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.21 (2026-11-30): 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계 하위 탭, SECTION_TABS.docs). 관리포털 「서류작성」(admin-docs.html)·
+ *   업무관리 하위 「서류작성」 삭제. 서류별 권한 키 docs_letter · docs_photo · docs_chaksu · docs_contract(옛 docs 키 대체), 권한 탭 그룹 「서류작성」.
+ *   볼 수 있는 하위 탭이 없으면(협력업체 등) 메뉴 자체를 숨긴다. syncAppSettings 가 doc_writer_teams 도 복사. APP_VERSION 2.17.0
  * v3.20 (2026-11-16): 휴대폰 앱(PWA) — manifest·홈 화면 메타 넣기 · 서비스워커(sw.js) 등록·비상 해제 · 새 버전 안내 ·
  *   설치 안내(서랍 「앱 설치」 · 안내 띠 · 설치 창) · 연차 결재 알림 켜기/끄기(웹 푸시) · 앱 아이콘 숫자. Sysbar.Pwa. APP_VERSION 2.11.0
  * v3.18 (2026-11-11): checkUpload 가 BMP 도 받을 수 있다(kinds 에 'bmp' — 받은 화면이 PNG 로 바꿔 올림). APP_VERSION 2.8.1
@@ -87,7 +90,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.16.0';
+  var APP_VERSION = '2.17.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -95,6 +98,8 @@
     { key:'project', icon:'📊', svg:'project', label:'공정관리', url:'project.html' },
     { key:'leave',   icon:'📅', svg:'cal',     label:'연차관리', url:'leave.html'   },
     { key:'worklog', icon:'📝', svg:'note',    label:'업무관리', url:'worklog.html' },
+    // 서류작성(2026-11-30): 하위 = SECTION_TABS.docs(서류별 권한 키). 볼 수 있는 하위 탭이 하나도 없으면 메뉴 자체를 숨긴다(hideEmpty)
+    { key:'docs',    icon:'📄', svg:'doc',     label:'서류작성', url:'docs.html', hideEmpty:true },
     // 내 정보관리: 하위가 화면이 아니라 고정 링크다(subs). 급여명세서 화면에서도 이 메뉴가 펼쳐진다(activeKey 'me', activeSub 'payslip')
     { key:'me',      icon:'👤', svg:'user',    label:'내 정보관리', url:'me.html', subs:[
       { key:'info',    svg:'user', label:'내 정보',   href:'me.html' },
@@ -147,8 +152,13 @@
       { key:'history',  label:'내 기록',       short:'기록',    icon:'📅', svg:'cal' },
       { key:'supply',   label:'비품관리',      short:'비품',    icon:'🧾', svg:'box' },
       { key:'logs',     label:'작성이력',      short:'이력',    icon:'🗒️', svg:'list', show:function(c) { return c.can('worklog_history'); } },
-      // 서류작성(2026-11-09): 직원 전체(협력업체 제외), 권한 키 없음. 서류 종류 목록은 docs.html DOC_TYPES
-      { key:'docs',     label:'서류작성',      short:'서류',    icon:'📄', svg:'doc', url:'docs.html', guest:false, show:function(c) { return !c.contractor; } },
+    ],
+    // 서류작성(2026-11-30 상위 메뉴): 탭 키 = docs.html#키. 서류별 권한 키(DB has_perm 과 같은 키). 협력업체는 has_perm 이 늘 false.
+    //   순서 = 공문 → 준공사진 → 착수계 → (계약서류 — 화면이 생기면 여기 추가, 권한 키 docs_contract 는 이미 있음)
+    docs: [
+      { key:'letter',  label:'공문',     icon:'✉️', svg:'doc',    show:function(c) { return c.can('docs_letter'); } },
+      { key:'jungong', label:'준공사진', icon:'📷', svg:'folder', show:function(c) { return c.can('docs_photo'); } },
+      { key:'chaksu',  label:'착수계',   icon:'📑', svg:'list',   show:function(c) { return c.can('docs_chaksu'); } },
     ],
   };
   // section = 'project' | 'leave' | 'worklog', user = 로그인 사용자(없으면 이 창 세션)
@@ -193,7 +203,7 @@
   //   기본값(= 이전 규칙)·예외(부서/사람) 판정은 DB has_perm() 이 하고, 화면은 my_perms() 결과만 쓴다.
   //   pages = 이 권한으로 열리는 화면(권한 탭 안내용), group = 권한 탭에서 묶어 보이는 단위(PERM_GROUPS 순서)
   //   2차(2026-10-22): 공정관리·연차·업무일지·메인메뉴. 기본값은 DB perm_default_for (= 그 전 규칙)
-  var PERM_GROUPS = ['관리포털', '공정관리', '연차', '업무관리', '메인메뉴'];
+  var PERM_GROUPS = ['관리포털', '공정관리', '연차', '업무관리', '서류작성', '메인메뉴'];
   var PERM_DEFS = [
     { key:'worklog_admin', group:'관리포털', label:((global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || '관리포털') + ' 업무일지', desc:'관리포털 업무일지 화면',                        pages:['admin-worklog.html'] },
     { key:'perf',          group:'관리포털', label:'수금관리',        desc:'수금·계약/잔금·예상수금',                        pages:['admin-perf.html'] },
@@ -203,7 +213,6 @@
     { key:'staff',         group:'관리포털', label:'직원관리',        desc:'직원 정보 조회·수정 · 연차관리 직원 관리(퇴사일·연차 대상)', pages:['admin-staff.html', 'leave.html#admin_users'] },
     { key:'account',       group:'관리포털', label:'계정관리',        desc:'계정(장부) 보기·입력',                           pages:['admin-account.html'] },
     { key:'system',        group:'관리포털', label:'시스템',          desc:'사용량·백업 상태, 권한 표 보기',                 pages:['admin-system.html'] },
-    { key:'docs',          group:'관리포털', label:'서류작성',        desc:'착수계 등 공문서 만들기, 기술자 명부·회사 도장·장비 관리', pages:['admin-docs.html'] },
     { key:'project_admin',   group:'공정관리', label:'관리 탭',           desc:'공정관리 「관리」 탭(프로젝트 등록·수정, 직원 목록)',                                  pages:['project.html#admin'] },
     { key:'project_manage',  group:'공정관리', label:'삭제·수정 로그·계약', desc:'프로젝트·주간보고·주요공정 삭제, 수정 로그 보기, 계약금액·계약서 PDF 저장 (관리 탭 안 기능은 관리 탭 권한도 있어야 함)', pages:['project.html#admin'] },
     { key:'leave_approve',   group:'연차',     label:'최종 승인',          desc:'연차 「승인 관리」 탭(최종 승인·반려·취소 승인). 팀장 「팀원 결재」는 직급 규칙 그대로',  pages:['leave.html#admin_approve'] },
@@ -211,7 +220,12 @@
     { key:'worklog_all',     group:'업무관리', label:'다른 사람 일지 보기',  desc:'전체 업무일지에서 다른 사람이 쓴 내용 보기',                                          pages:['worklog.html#all_logs'] },
     { key:'worklog_history', group:'업무관리', label:'작성이력',           desc:'업무일지 「작성이력」 탭(전 직원 수정 기록)',                                         pages:['worklog.html#logs'] },
     { key:'supply_admin',    group:'업무관리', label:'비품 전체 수정',      desc:'비품관리에서 다른 사람 기록 수정·삭제 (본인 기록은 누구나)',                            pages:['worklog.html#supply'] },
-    { key:'letter_admin',    group:'업무관리', label:'공문 대장 관리',      desc:'서류작성 → 공문: 다른 사람 공문 고치기·취소, 대장 비고 고치기 (번호 받기·보기·본인 공문은 직원 누구나)', pages:['docs.html#letter'] },
+    // 서류작성(2026-11-30): 기본값 = 공문·준공사진 관리팀 + config DOCS.WRITER_TEAMS(없으면 TEAMS 전체) / 착수계·계약서류 관리팀 (DB perm_default_for)
+    { key:'docs_letter',     group:'서류작성', label:'공문',               desc:'서류작성 → 공문: 공문 작성·번호 받기·공문 대장 보기 (본인 공문 고치기 포함)',               pages:['docs.html#letter'] },
+    { key:'letter_admin',    group:'서류작성', label:'공문 대장 관리',      desc:'서류작성 → 공문: 다른 사람 공문 고치기·취소, 대장 비고 고치기 (공문 권한도 있어야 함)',      pages:['docs.html#letter'] },
+    { key:'docs_photo',      group:'서류작성', label:'준공사진',           desc:'서류작성 → 준공사진 생성기',                                                           pages:['docs.html#jungong'] },
+    { key:'docs_chaksu',     group:'서류작성', label:'착수계',             desc:'서류작성 → 착수계: 착수계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기',            pages:['docs.html#chaksu'] },
+    { key:'docs_contract',   group:'서류작성', label:'계약서류',           desc:'서류작성 → 계약서류 (화면 준비 중 — 권한만 미리 둠)',                                    pages:[] },
     { key:'notice',          group:'메인메뉴', label:'공지 작성',          desc:'메인메뉴 공지 작성, 다른 사람 공지 수정·삭제 (본인 공지는 작성자도 가능)',               pages:['home.html'] },
     { key:'company_events',  group:'메인메뉴', label:'회사 일정',          desc:'메인메뉴 회사 일정 등록·수정·삭제',                                                    pages:['home.html'] },
   ];
@@ -231,7 +245,6 @@
     { key:'py', svg:'wallet', label:'급여관리', tabLabel:'💼 급여관리', href:'admin-payroll.html', need:'payroll'       },
     { key:'ab', svg:'key',    label:'계정관리', tabLabel:'🔑 계정관리', href:'admin-account.html', need:'account'       },
     { key:'st', svg:'people', label:'직원관리', tabLabel:'👥 직원관리', href:'admin-staff.html',   need:'staff'         },
-    { key:'dc', svg:'doc',    label:'서류작성', tabLabel:'📄 서류작성', href:'admin-docs.html',    need:'docs'          },
     { key:'sy', svg:'gear',   label:'시스템',   tabLabel:'⚙️ 시스템',   href:'admin-system.html',  need:'system'        },
   ];
 
@@ -2772,6 +2785,8 @@
       var sideItems = [];
       SYS_MENUS.forEach(function(m) {
         if (m.adminOnly && !canAdmin) return;
+        // 하위 탭이 하나도 없으면 메뉴 자체를 숨김(서류작성 — 협력업체·권한 없는 사람). 권한을 다시 읽기 전에도 이 창 캐시로 판정
+        if (m.hideEmpty && (!user || contractor || !sectionTabs(m.key, user).length)) return;
         var isCur = m.key === activeKey;
         var kind = m.key === 'admin' ? 'admin' : m.subs ? 'fixed' : SECTION_TABS[m.key] ? 'section' : null;
         var inner = [sideIcon(React, m.svg), e('span', {key:'l'}, m.label)];
@@ -3304,13 +3319,20 @@
 
   // config.js ADMIN_TEAM_NAME 을 DB(app_settings)로 복사 — DB 의 관리 권한 판정(is_admin_team)이 같은 팀명을 쓰도록.
   // admin 만 저장된다(RLS). 그 외 역할이면 조용히 건너뛴다. 반환: Promise<{ synced, changed, error }>
+  //   + 서류작성 공문·준공사진 기본 허용 팀(doc_writer_teams, 2026-11-30) = config DOCS.WRITER_TEAMS(없으면 TEAMS 전체 이름). DB perm_default_for 가 읽는다
+  function docWriterTeams() {
+    var c = global.APP_CONFIG || {};
+    var w = c.DOCS && Array.isArray(c.DOCS.WRITER_TEAMS) ? c.DOCS.WRITER_TEAMS : (Array.isArray(c.TEAM_NAMES) ? c.TEAM_NAMES : []);
+    return w.filter(function(x) { return typeof x === 'string' && x; });
+  }
   function syncAppSettings(sbClient, userId) {
     var name = (global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || null;
-    var row = { id: 1, admin_team_name: name, synced_at: new Date().toISOString(), synced_by: userId || null };
+    var row = { id: 1, admin_team_name: name, doc_writer_teams: docWriterTeams(), synced_at: new Date().toISOString(), synced_by: userId || null };
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
-      if (cur && cur.admin_team_name === row.admin_team_name) return { synced: true, changed: false, error: null };
+      if (cur && cur.admin_team_name === row.admin_team_name
+          && JSON.stringify(cur.doc_writer_teams || []) === JSON.stringify(row.doc_writer_teams)) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {
