@@ -87,7 +87,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.15.0';
+  var APP_VERSION = '2.16.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -126,6 +126,7 @@
       { key:'admin',    label:'관리',          icon:'⚙',  svg:'gear', show:function(c) { return c.can('project_admin'); } },
     ],
     // 연차: 승인 관리 = leave_approve, 통계·감사 로그 = leave_admin. 팀 관리·직원 관리는 관리자 고정 규칙이라 관리자 + leave_admin.
+    //   직원 관리는 staff 권한(기본 관리팀)에게도 열림 — 퇴사일·연차 대상만 고침(2026-11-30, DB users_set_leave_status)
     //   팀원 결재는 팀장 직급(결재 흐름). 관리자는 신청·내역 없음
     leave: [
       { key:'calendar',      label:'캘린더',    icon:'📅', svg:'cal' },
@@ -136,7 +137,7 @@
       { key:'plan',          label:'휴가 계획', icon:'🗓️', svg:'flag',   show:function(c) { return !c.admin; } },   // 정식 신청 전 예정 공유(2026-10-23) — 신청 탭과 같은 사람
       { key:'admin_approve', label:'승인 관리', icon:'✅', svg:'check',  show:function(c) { return c.can('leave_approve'); } },
       { key:'admin_teams',   label:'팀 관리',   icon:'🏢', svg:'admin',  show:function(c) { return c.admin && c.can('leave_admin'); } },
-      { key:'admin_users',   label:'직원 관리', icon:'👥', svg:'people', show:function(c) { return c.admin && c.can('leave_admin'); } },
+      { key:'admin_users',   label:'직원 관리', icon:'👥', svg:'people', show:function(c) { return (c.admin && c.can('leave_admin')) || c.can('staff'); } },
       { key:'admin_stats',   label:'통계',      icon:'📈', svg:'chart',  show:function(c) { return c.can('leave_admin'); } },
       { key:'admin_audit',   label:'감사 로그', icon:'📋', svg:'list',   show:function(c) { return c.can('leave_admin'); } },
     ],
@@ -199,7 +200,7 @@
     { key:'tax',           group:'관리포털', label:'세금계산서',      desc:'수금관리 안 세금계산서·매칭확인 탭',             pages:['admin-perf.html'] },
     { key:'payroll',       group:'관리포털', label:'급여 작성·명세서', desc:'급여관리 화면(명세서 작성·확정·메일)',          pages:['admin-payroll.html'] },
     { key:'payroll_bank',  group:'관리포털', label:'송금·계좌',       desc:'송금내역 엑셀·송금 계좌·추가 송금 (급여 권한도 있어야 함)', pages:['admin-payroll.html'] },
-    { key:'staff',         group:'관리포털', label:'직원관리',        desc:'직원 정보 조회·수정',                            pages:['admin-staff.html'] },
+    { key:'staff',         group:'관리포털', label:'직원관리',        desc:'직원 정보 조회·수정 · 연차관리 직원 관리(퇴사일·연차 대상)', pages:['admin-staff.html', 'leave.html#admin_users'] },
     { key:'account',       group:'관리포털', label:'계정관리',        desc:'계정(장부) 보기·입력',                           pages:['admin-account.html'] },
     { key:'system',        group:'관리포털', label:'시스템',          desc:'사용량·백업 상태, 권한 표 보기',                 pages:['admin-system.html'] },
     { key:'docs',          group:'관리포털', label:'서류작성',        desc:'착수계 등 공문서 만들기, 기술자 명부·회사 도장·장비 관리', pages:['admin-docs.html'] },
@@ -3325,7 +3326,7 @@
   //                    (DB 함수 users_private_list — admin·관리팀만. 그 외에는 민감 컬럼 없이 그대로)
   // select('*') 나 민감 컬럼 직접 지정은 권한 회수 후 42501 로 실패하므로 쓰지 않는다.
   var USER_PUBLIC_COLS = 'id,name,role,team_id,join_date,total_days,used_days,created_at,position,'
-                       + 'auth_id,hire_date,leave_date,must_change_pw,must_change_id';
+                       + 'auth_id,hire_date,leave_date,leave_eligible,must_change_pw,must_change_id';
   var USER_PRIVATE_COLS = ['phone', 'email', 'birth_date', 'username'];
 
   // 반환: Promise<{ data: 프로필|null, error }>

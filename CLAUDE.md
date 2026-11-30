@@ -94,6 +94,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.16.0 · 2026-11-30 · 연차관리 직원 관리 — 퇴사일 칸(관리자 + staff 권한) · 연차 대상(외부인원) 분리(users.leave_eligible) · 퇴사자/외부인원 보기 토글 · 대시보드·통계·팀 인원·결재 숫자·겹침 알림에서 제외(지난 기록은 그대로)
   - 2.15.0 · 2026-11-18 · (keep-login 후속) 데스크탑 앱 비활동 화면 잠금 — 앱 안에서 비활동 N분(`app.config.json lockIdleMinutes`, 기본 60, desk_config 로 전달, 0=끔)이면 「지금 잠그기」와 같은 잠금 화면을 띄운다(로그아웃 아님, 잠금 중에도 결재 알림 감시는 그대로). 잠금은 웹(sysbar.js)에 있어 기존 설치 앱에도 새 sysbar.js 로 적용 · 데스크탑 앱 1.4.0 은 시간 설정만 더함
   - 2.14.0 · 2026-11-18 · 설치한 휴대폰 앱 로그인 유지(APP_KEEP_LOGIN) — 설치 앱(standalone/TWA)에서만 직접 로그아웃 전까지 유지(세션 사본 `_keep_session` localStorage, 1시간 비활동·만료 로그아웃 면제, 화면 복귀 시 토큰 갱신) · PC·휴대폰 브라우저·데스크탑 앱(Tauri)은 기존 정책 그대로 · 급여명세서 비밀번호 재확인 유지 · 비활성(관리자 초기화 must_change) 계정은 복원/복귀 때 로그인 화면으로
   - 2.13.0 · 2026-11-18 · 안드로이드 앱(TWA) APK — PWA 를 Bubblewrap 으로 감싼 내부 배포 APK(`com.kwanboeng.app` v1.0.0, versionCode 1, minSdk24·targetSdk36) · 서랍 「앱 설치」가 안드로이드에서 `PWA.INSTALL_PAGE`(app/) 로 감(앱 안은 standalone 이라 자동 숨김) · `.well-known/assetlinks.json` 지문 = APK 서명 인증서 · `app/app-release-signed.apk` · 서명키 저장소 밖 `.kbsys-android-keys`
@@ -174,6 +175,20 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 연차관리 직원 관리 — 퇴사일 + 외부인원(연차 대상 아님) 분리 (2026-11-30, v2.16.0, sysbar.js `?v=2026113001`)
+- **퇴사일 = 기존 `users.leave_date`**(새 컬럼 없음, 비우면 재직). **퇴사 판정 = `leave_date < 오늘(KST)`** — DB `is_active_user()` 와 같은 기준(퇴사일 당일까지 재직). 별도 「퇴사 처리」 버튼 없음.
+- **연차 대상 = 새 컬럼 `users.leave_eligible boolean not null default true`**(false = 외부인원, 행은 남김). 협력업체(`role contractor`)는 값과 상관없이 늘 외부인원으로 본다(화면·DB 둘 다). 적용 때 contractor 7명 false.
+  화면 판정은 leave.html `isRetired` · `isExternal` · `isLeaveMember`(관리자 아님 + 재직 + 연차 대상) 세 개뿐 — 새 화면도 이것을 쓸 것(팀명으로 외부인원을 판정하지 말 것).
+- **퇴사일·연차 대상 바꾸기 = DB 함수 `users_set_leave_status(p_user, p_leave_date, p_leave_eligible)`**(SECURITY DEFINER, `is_active_user() and has_perm('staff')`, 관리자 아니면 관리자 계정·본인 계정은 거부).
+  다른 칸(이름·전화·직급·팀·연차 일수)은 지금처럼 관리자만(`users` RLS update = admin). 화면: 연차관리 「직원 관리」 탭을 **staff 권한에도 연다**(`SECTION_TABS.leave.admin_users` = `(admin && leave_admin) || staff`) —
+  관리팀은 그 두 칸만 바꾸고 나머지 칸은 잠김, 직원 추가·일괄 등록 버튼 없음. 관리자는 기존 `users` update + 두 칸이 바뀐 경우에만 이 함수.
+- **변경 기록 = 트리거 `users_leave_status_log_trg`**(AFTER UPDATE OF leave_date, leave_eligible) → `audit_logs`(「퇴사일변경」·「연차대상변경」, 이전값 → 새값, 행위자 `get_my_user_id()`). 직원관리(admin-staff) 직접 수정도 기록됨. 퇴사일이 지나면 기존 `users_revoke_on_leave_trg` 가 세션을 끊는다(그대로).
+- **결재 판정 `leave_approval_kind`**: 신청자가 퇴사·연차 대상 아님·협력업체면 결재 대상 아님 → `my_pending_approvals` 숫자·푸시 대상 모두 제외(같은 함수). 승인 관리·팀원 결재 탭 **목록**에는 그대로 보인다(관리자 대시보드 「최종승인 대기」 숫자는 제외).
+  연차 신청 때 팀장 판정에서 퇴사한 팀장 제외.
+- 목록: 기본 = 재직 + 연차 대상. 「퇴사자 보기」 = 회색 + 「퇴사 26.09.23」, 사용·잔여는 **퇴사한 해의 퇴사일까지**로 멈춤(참고용). 「외부인원 보기」 = 별도 묶음, 총·사용·잔여 「—」. 퇴사일 뒤 연차 신청(대기·승인)이 있으면 목록·수정 창에 경고만(자동 취소 없음).
+  대시보드 인원·통계 직원별 현황·팀 관리 인원(+ 「외부인원 N명 · 퇴사 N명」)·휴가 계획 겹침 알림에서 제외. 캘린더·신청 내역·통계 월별 사용은 지난 기록 그대로.
+- DB 산출물 저장소 밖 `security-fix\172~175_leave_status_*`(테스트 18건 PASS, 롤백 확인), 헤드리스 `security-fix\leave_status_test\`(24건 PASS). 보고서 `security-fix\report_latest.md`. 백업 `backup/*_20261130_1.*`.
 
 ### 설치한 휴대폰 앱 로그인 유지 (2026-11-18, v2.14.0, sysbar.js `?v=2026111802`)
 - **설치한 휴대폰 앱(안드로이드 APK/TWA · PWA 홈 화면 앱, standalone)에서만** 직접 로그아웃 전까지 로그인을 유지한다. PC·휴대폰 브라우저(설치 안 함)·데스크탑 앱(Tauri)은 **기존 정책 그대로**.

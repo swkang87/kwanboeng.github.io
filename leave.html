@@ -19,7 +19,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026111803"></script>
+<script src="sysbar.js?v=2026113001"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha384-tMH8h3BGESGckSAVGZ82T9n90ztNXxvdwvdM6UoR56cYcf+0iGXBliJ29D+wZ/x8" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha384-bm7MnzvK++ykSwVJ2tynSE5TRdN+xL418osEVF2DE/L/gfWHj91J2Sphe582B1Bh" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
@@ -118,6 +118,12 @@ const COLORS=['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 function localDateStr(d){var y=d.getFullYear();var m=String(d.getMonth()+1).padStart(2,'0');var dd=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+dd;}
 const thisYear=()=>new Date().getFullYear();
+// 퇴사 = 퇴사일이 지남(DB is_active_user 와 같은 기준 — 퇴사일 당일까지 재직). 외부인원 = 연차 대상 아님(users.leave_eligible false) 또는 협력업체.
+// 연차 인원(목록·통계·대시보드·팀 인원수·겹침 알림) = 관리자 아님 + 재직 + 연차 대상. 지난 연차 기록(캘린더·이력)은 그대로 보인다.
+const isRetired=u=>!!(u&&u.leave_date&&u.leave_date<today());
+const isExternal=u=>!!(u&&(u.leave_eligible===false||u.role==='contractor'));
+const isLeaveMember=u=>!!u&&u.role!=='admin'&&!isRetired(u)&&!isExternal(u);
+const fmtYMD2=ds=>ds?`${ds.slice(2,4)}.${ds.slice(5,7)}.${ds.slice(8,10)}`:'';
 const isHol=d=>!!HOLIDAYS[d];
 const isSub=d=>!!SUBSTITUTE[d];
 const isRed=d=>isHol(d)||isSub(d)||new Date(d+'T12:00:00').getDay()===0;
@@ -520,7 +526,7 @@ function ApplyView({user,users,leaves,onRefresh,onNav,prefill,onApplied}){
 
   const getStatus=()=>{
     if(user.role==='manager')return'manager_approved';
-    const mgr=users.find(u=>u.role==='manager'&&u.team_id===user.team_id);
+    const mgr=users.find(u=>u.role==='manager'&&u.team_id===user.team_id&&!isRetired(u));   // 퇴사한 팀장은 결재할 수 없다(DB leave_approval_kind)
     if(!mgr)return'manager_approved';
     const mgrLeave=leaves.some(l=>l.user_id===mgr.id&&l.status==='approved'&&l.start_date<=today()&&(l.end_date||l.start_date)>=today());
     return mgrLeave?'manager_approved':'pending';
@@ -647,11 +653,11 @@ function planOverlap(s,e,me,users,teams,leaves,plans,excludeId){
     const items=[];
     leaves.forEach(l=>{
       if(l.status!=='approved'||l.user_id===me.id)return;
-      if(l.start_date<=ds&&(l.end_date||l.start_date)>=ds){const u=userById.get(l.user_id);if(u&&u.team_id)items.push({u,kind:typeLabel(l.type,l.days)});}
+      if(l.start_date<=ds&&(l.end_date||l.start_date)>=ds){const u=userById.get(l.user_id);if(u&&u.team_id&&!isRetired(u)&&!isExternal(u))items.push({u,kind:typeLabel(l.type,l.days)});}
     });
     plans.forEach(p=>{
       if(p.user_id===me.id||p.id===excludeId||!isActivePlan(p))return;
-      if(p.start_date<=ds&&p.end_date>=ds){const u=userById.get(p.user_id);if(u)items.push({u,kind:'계획',plan:true});}
+      if(p.start_date<=ds&&p.end_date>=ds){const u=userById.get(p.user_id);if(u&&!isRetired(u)&&!isExternal(u))items.push({u,kind:'계획',plan:true});}
     });
     if(!items.length)continue;
     const groups=new Map();
@@ -1252,10 +1258,10 @@ function AdminTeams({user,teams,users,onRefresh}){
   return(
     <div>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}><p style={{fontSize:16,fontWeight:700,color:'#0f172a',margin:0}}>팀 관리</p><button onClick={()=>setShowAdd(true)} style={btn('primary')}>+ 팀 추가</button></div>
-      {teams.map(t=>{const members=users.filter(u=>u.team_id===t.id),mgr=members.find(u=>u.role==='manager');return(
+      {teams.map(t=>{const all=users.filter(u=>u.team_id===t.id),members=all.filter(isLeaveMember),mgr=members.find(u=>u.role==='manager'),nRet=all.filter(u=>isRetired(u)&&!isExternal(u)).length,nExt=all.filter(isExternal).length;return(
         <div key={t.id} style={card}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:7}}><b style={{fontSize:14}}>{t.name}</b><button onClick={()=>del(t)} style={{...btn('danger'),padding:'4px 9px',fontSize:11}}>삭제</button></div>
-          <p style={{margin:'0 0 7px',fontSize:12,color:'#64748b'}}>팀장: <b style={{color:'#1e40af'}}>{mgr?.name||'미지정'}</b> · 팀원 {members.length}명</p>
+          <p style={{margin:'0 0 7px',fontSize:12,color:'#64748b'}}>팀장: <b style={{color:'#1e40af'}}>{mgr?.name||'미지정'}</b> · 팀원 {members.length}명{(nRet>0||nExt>0)&&<span style={{color:'#94a3b8'}}>{nExt>0?` · 외부인원 ${nExt}명`:''}{nRet>0?` · 퇴사 ${nRet}명`:''}</span>}</p>
           <div style={{display:'flex',flexWrap:'wrap',gap:5}}>{[...members].sort((a,b)=>a.role==='manager'?-1:b.role==='manager'?1:0).map(m=><span key={m.id} style={{background:m.role==='manager'?'#eff6ff':'#f8fafc',color:m.role==='manager'?'#1e40af':'#374151',border:`1px solid ${m.role==='manager'?'#bfdbfe':'#e2e8f0'}`,borderRadius:20,padding:'3px 10px',fontSize:12,fontWeight:m.role==='manager'?700:400}}>{m.name}{m.role==='manager'?' (팀장)':''}</span>)}</div>
         </div>
       );})}
@@ -1268,7 +1274,21 @@ function AdminTeams({user,teams,users,onRefresh}){
 function AdminUsers({user:adm,users,teams,leaves,onRefresh}){
   const [showAdd,setShowAdd]=useState(false),[showBulk,setShowBulk]=useState(false),[editU,setEditU]=useState(null),[bulk,setBulk]=useState('');
   const [form,setForm]=useState({name:'',phone:'',role:'employee',team_id:'',join_date:today(),total_days:15});
-  const getUsed=uid=>leaves.filter(l=>l.user_id===uid&&l.status==='approved'&&l.type==='연차'&&l.start_date?.startsWith(String(thisYear()))).reduce((s,l)=>s+Number(l.days),0);
+  // 관리자만 이름·전화·직급·팀·연차 일수를 고친다(DB users 수정 = 관리자). 관리팀(staff 권한)은 퇴사일·연차 대상만(DB users_set_leave_status)
+  const isAdm=adm.role==='admin';
+  const [showRet,setShowRet]=useState(false),[showExt,setShowExt]=useState(false);
+  const [saving,setSaving]=useState(false);
+  // 사용 = 올해 승인된 연차. 퇴사자는 퇴사한 해의 퇴사일까지로 멈춤(퇴사 정산 참고용)
+  const getUsed=u=>{
+    const ret=isRetired(u),yr=ret?u.leave_date.slice(0,4):String(thisYear());
+    return leaves.filter(l=>l.user_id===u.id&&l.status==='approved'&&l.type==='연차'&&l.start_date&&l.start_date.startsWith(yr)&&(!ret||l.start_date<=u.leave_date)).reduce((s,l)=>s+Number(l.days),0);
+  };
+  // 퇴사일 뒤 날짜의 연차 신청(대기·승인) — 경고만(자동 취소 안 함)
+  const afterLeave=(u,ld)=>{
+    const d=ld===undefined?u.leave_date:ld;
+    if(!d)return[];
+    return leaves.filter(l=>l.user_id===u.id&&['pending','manager_approved','approved','cancel_pending'].includes(l.status)&&(l.end_date||l.start_date)>d);
+  };
   const addUser=async()=>{
     if(!form.name||!form.phone){alert('이름과 전화번호를 입력해 주세요.');return;}
     const ph=form.phone.replace(/\D/g,'');
@@ -1284,11 +1304,27 @@ function AdminUsers({user:adm,users,teams,leaves,onRefresh}){
     alert(`✅ ${form.name} 등록 완료\n초기 비밀번호: ${cuData.init_pw}`);
   };
   const updateUser=async()=>{
-    // H-1: 전화번호를 받지 못한 경우(권한 없음) 빈 값으로 덮어쓰지 않도록 phone 은 값이 있을 때만 보낸다.
-    const upd={name:editU.name,role:editU.role,team_id:editU.team_id||null,total_days:Number(editU.total_days),join_date:editU.join_date};
-    if(editU.phone!=null)upd.phone=String(editU.phone).replace(/\D/g,'');
-    await sb.from('users').update(upd).eq('id',editU.id);
-    await audit(adm.id,'직원수정',editU.id,editU.name);setEditU(null);onRefresh();
+    if(saving)return;
+    const orig=users.find(u=>u.id===editU.id)||{};
+    const ld=editU.leave_date||null,el=editU.leave_eligible!==false;
+    const stChanged=ld!==(orig.leave_date||null)||el!==(orig.leave_eligible!==false);
+    setSaving(true);
+    try{
+      if(isAdm){
+        // H-1: 전화번호를 받지 못한 경우(권한 없음) 빈 값으로 덮어쓰지 않도록 phone 은 값이 있을 때만 보낸다.
+        const upd={name:editU.name,role:editU.role,team_id:editU.team_id||null,total_days:Number(editU.total_days),join_date:editU.join_date};
+        if(editU.phone!=null)upd.phone=String(editU.phone).replace(/\D/g,'');
+        const r=await sb.from('users').update(upd).eq('id',editU.id).select('id');
+        if(Sysbar.writeFailed(r,'직원 수정',{expectRows:true}))return;
+      }
+      if(stChanged){
+        // 퇴사일·연차 대상 — 변경 기록은 DB 트리거가 감사 로그에 남긴다(누가·언제·이전값 → 새값)
+        const r=await sb.rpc('users_set_leave_status',{p_user:editU.id,p_leave_date:ld,p_leave_eligible:el});
+        if(Sysbar.writeFailed(r,'퇴사일·연차 대상 저장'))return;
+      }
+      if(isAdm)await audit(adm.id,'직원수정',editU.id,editU.name);
+      setEditU(null);onRefresh();
+    }finally{setSaving(false);}
   };
 
   const processBulk=async()=>{
@@ -1313,7 +1349,7 @@ function AdminUsers({user:adm,users,teams,leaves,onRefresh}){
     setBulk('');setShowBulk(false);onRefresh();
   };
   const TEAM_ORDER=(_LC&&_LC.TEAM_NAMES)||['설계1팀','설계2팀','지반팀','관리팀'];
-  const emp=[...users.filter(u=>u.role!=='admin')].sort((a,b)=>{
+  const sortEmp=arr=>[...arr].sort((a,b)=>{
     const ta=teams.find(t=>t.id===a.team_id)?.name||'zzz';
     const tb=teams.find(t=>t.id===b.team_id)?.name||'zzz';
     const toa=TEAM_ORDER.indexOf(ta)<0?99:TEAM_ORDER.indexOf(ta);
@@ -1323,28 +1359,63 @@ function AdminUsers({user:adm,users,teams,leaves,onRefresh}){
     if(b.role==='manager'&&a.role!=='manager')return 1;
     return 0;
   });
+  // 기본 = 재직 + 연차 대상. 퇴사자·외부인원은 켜야 보인다(행은 지우지 않는다)
+  const staffAll=users.filter(u=>u.role!=='admin');
+  const emp=sortEmp(staffAll.filter(isLeaveMember));
+  const retired=sortEmp(staffAll.filter(u=>isRetired(u)&&!isExternal(u))).sort((a,b)=>String(b.leave_date).localeCompare(String(a.leave_date)));
+  const external=sortEmp(staffAll.filter(isExternal));
+  const COLS='1.2fr 0.8fr 0.8fr 44px 44px 44px 80px';
+  const head=label=>(
+    <div style={{display:'grid',gridTemplateColumns:COLS,padding:'7px 12px',background:'#f8fafc',fontSize:10,fontWeight:700,color:'#94a3b8',gap:5,borderBottom:'1px solid #f1f5f9',minWidth:520}}>
+      <span>{label}</span><span>팀</span><span>전화</span><span style={{textAlign:'center'}}>총</span><span style={{textAlign:'center'}}>사용</span><span style={{textAlign:'center'}}>잔여</span><span style={{textAlign:'center'}}>관리</span>
+    </div>
+  );
+  // kind: 'active' | 'retired'(회색, 퇴사일 기준으로 멈춘 잔여) | 'external'(총·사용·잔여 「—」)
+  const row=(u,kind)=>{
+    const ext=kind==='external',ret=kind==='retired'||(ext&&isRetired(u));
+    const used=ext?0:getUsed(u),total=Number(u.total_days||0),rem=Math.round((total-used)*100)/100,team=teams.find(t=>t.id===u.team_id);
+    const warn=afterLeave(u);
+    const dim=kind==='retired';
+    return(
+      <div key={u.id} style={{display:'grid',gridTemplateColumns:COLS,padding:'9px 12px',borderBottom:'1px solid #f8fafc',gap:5,alignItems:'center',minWidth:520,background:dim?'#f8fafc':undefined}}>
+        <div>
+          <p style={{margin:0,fontWeight:600,fontSize:12,color:dim?'#94a3b8':'#0f172a'}}>{u.name} {u.role==='manager'&&<span style={{fontSize:9,color:dim?'#94a3b8':'#1e40af'}}>(팀장)</span>}
+            {ret&&<span style={{fontSize:9,color:'#64748b',background:'#e2e8f0',borderRadius:4,padding:'1px 5px',marginLeft:4,fontWeight:600}}>퇴사 {fmtYMD2(u.leave_date)}</span>}
+            {!ret&&u.leave_date&&<span style={{fontSize:9,color:'#b45309',background:'#fef3c7',borderRadius:4,padding:'1px 5px',marginLeft:4,fontWeight:600}}>퇴사 예정 {fmtYMD2(u.leave_date)}</span>}
+          </p>
+          {warn.length>0&&<p style={{margin:'2px 0 0',fontSize:10,color:'#b45309'}}>⚠ 퇴사일 뒤 연차 신청 {warn.length}건</p>}
+        </div>
+        <span style={{fontSize:11,color:dim?'#94a3b8':'#374151'}}>{team?.name||'미배정'}</span>
+        <span style={{fontSize:10,color:'#94a3b8'}}>{fmtPhone(u.phone)}</span>
+        <span style={{textAlign:'center',fontSize:12,fontWeight:600,color:dim||ext?'#94a3b8':undefined}}>{ext?'—':total}</span>
+        <span style={{textAlign:'center',fontSize:12,color:dim||ext?'#94a3b8':'#b45309',fontWeight:600}}>{ext?'—':used}</span>
+        <span title={dim?'퇴사일 기준(참고용 — 퇴사 정산 확인)':undefined} style={{textAlign:'center',fontSize:12,color:ext?'#94a3b8':dim?'#64748b':rem>5?'#15803d':rem>0?'#b45309':'#dc2626',fontWeight:700}}>{ext?'—':rem}</span>
+        <div style={{display:'flex',gap:3,justifyContent:'center'}}><button onClick={()=>setEditU({...u})} style={{...btn(),padding:'3px 6px',fontSize:10}}>수정</button></div>
+      </div>
+    );
+  };
+  const tog=(on,set,label,n)=>(
+    <label style={{display:'inline-flex',alignItems:'center',gap:5,fontSize:12,color:'#374151',cursor:'pointer',userSelect:'none'}}>
+      <input type="checkbox" checked={on} onChange={e=>set(e.target.checked)} style={{width:15,height:15,margin:0}}/>{label} <span style={{color:'#94a3b8'}}>({n})</span>
+    </label>
+  );
   return(
     <div>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12,flexWrap:'wrap',gap:6}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10,flexWrap:'wrap',gap:6}}>
         <p style={{fontSize:16,fontWeight:700,color:'#0f172a',margin:0}}>직원 관리</p>
-        <div style={{display:'flex',gap:6}}><button onClick={()=>setShowBulk(true)} style={btn()}>엑셀 일괄 등록</button><button onClick={()=>setShowAdd(true)} style={btn('primary')}>+ 직원 추가</button></div>
+        {isAdm&&<div style={{display:'flex',gap:6}}><button onClick={()=>setShowBulk(true)} style={btn()}>엑셀 일괄 등록</button><button onClick={()=>setShowAdd(true)} style={btn('primary')}>+ 직원 추가</button></div>}
+      </div>
+      <div style={{display:'flex',gap:14,flexWrap:'wrap',alignItems:'center',marginBottom:10}}>
+        {tog(showRet,setShowRet,'퇴사자 보기',retired.length)}
+        {tog(showExt,setShowExt,'외부인원 보기',external.length)}
+        {!isAdm&&<span style={{fontSize:11,color:'#94a3b8'}}>퇴사일·연차 대상만 고칠 수 있어요(그 밖의 칸은 관리자)</span>}
       </div>
       <div style={{...card,padding:0,overflow:'hidden'}}>
         <div style={{overflowX:'auto'}}>
-        <div style={{display:'grid',gridTemplateColumns:'1.2fr 0.8fr 0.8fr 44px 44px 44px 80px',padding:'7px 12px',background:'#f8fafc',fontSize:10,fontWeight:700,color:'#94a3b8',gap:5,borderBottom:'1px solid #f1f5f9',minWidth:520}}>
-          <span>직원</span><span>팀</span><span>전화</span><span style={{textAlign:'center'}}>총</span><span style={{textAlign:'center'}}>사용</span><span style={{textAlign:'center'}}>잔여</span><span style={{textAlign:'center'}}>관리</span>
-        </div>
-        {emp.map(u=>{const used=getUsed(u.id),total=Number(u.total_days||0),rem=total-used,team=teams.find(t=>t.id===u.team_id);return(
-          <div key={u.id} style={{display:'grid',gridTemplateColumns:'1.2fr 0.8fr 0.8fr 44px 44px 44px 80px',padding:'9px 12px',borderBottom:'1px solid #f8fafc',gap:5,alignItems:'center',minWidth:520}}>
-            <div><p style={{margin:0,fontWeight:600,fontSize:12,color:'#0f172a'}}>{u.name} {u.role==='manager'&&<span style={{fontSize:9,color:'#1e40af'}}>(팀장)</span>}</p></div>
-            <span style={{fontSize:11,color:'#374151'}}>{team?.name||'미배정'}</span>
-            <span style={{fontSize:10,color:'#64748b'}}>{fmtPhone(u.phone)}</span>
-            <span style={{textAlign:'center',fontSize:12,fontWeight:600}}>{total}</span>
-            <span style={{textAlign:'center',fontSize:12,color:'#b45309',fontWeight:600}}>{used}</span>
-            <span style={{textAlign:'center',fontSize:12,color:rem>5?'#15803d':rem>0?'#b45309':'#dc2626',fontWeight:700}}>{rem}</span>
-            <div style={{display:'flex',gap:3,justifyContent:'center'}}><button onClick={()=>setEditU({...u})} style={{...btn(),padding:'3px 6px',fontSize:10}}>수정</button></div>
-          </div>
-        );})}
+        {head('직원')}
+        {emp.map(u=>row(u,'active'))}
+        {showRet&&<>{head(`퇴사자 ${retired.length}명`)}{retired.length?retired.map(u=>row(u,'retired')):<p style={{margin:0,padding:'10px 12px',fontSize:12,color:'#94a3b8'}}>퇴사자가 없습니다</p>}</>}
+        {showExt&&<>{head(`외부인원(연차 대상 아님) ${external.length}명`)}{external.length?external.map(u=>row(u,'external')):<p style={{margin:0,padding:'10px 12px',fontSize:12,color:'#94a3b8'}}>외부인원이 없습니다</p>}</>}
         </div>
       </div>
       {showAdd&&<Modal title="직원 추가" onClose={()=>setShowAdd(false)}>
@@ -1353,12 +1424,39 @@ function AdminUsers({user:adm,users,teams,leaves,onRefresh}){
         <div style={{marginBottom:14}}><label style={lbl}>소속 팀</label><select value={form.team_id} onChange={e=>setForm(p=>({...p,team_id:e.target.value}))} style={inp}><option value="">팀 선택</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
         <div style={{display:'flex',gap:8}}><button onClick={()=>setShowAdd(false)} style={{...btn(),flex:1}}>취소</button><button onClick={addUser} style={{...btn('primary'),flex:1}}>추가</button></div>
       </Modal>}
-      {editU&&<Modal title="직원 수정" onClose={()=>setEditU(null)}>
-        {[{l:'이름',k:'name'},{l:'전화번호',k:'phone'},{l:'입사일',k:'join_date',type:'date'},{l:'연차 일수',k:'total_days',type:'number'}].map(f=><div key={f.k} style={{marginBottom:10}}><label style={lbl}>{f.l}</label><input type={f.type||'text'} value={editU[f.k]||''} onChange={e=>setEditU(p=>({...p,[f.k]:e.target.value}))} style={inp}/></div>)}
-        <div style={{marginBottom:10}}><label style={lbl}>직급</label><select value={editU.role} onChange={e=>setEditU(p=>({...p,role:e.target.value}))} style={inp}><option value="employee">팀원</option><option value="manager">팀장</option></select></div>
-        <div style={{marginBottom:14}}><label style={lbl}>소속 팀</label><select value={editU.team_id||''} onChange={e=>setEditU(p=>({...p,team_id:e.target.value}))} style={inp}><option value="">팀 선택</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-        <div style={{display:'flex',gap:8}}><button onClick={()=>setEditU(null)} style={{...btn(),flex:1}}>취소</button><button onClick={updateUser} style={{...btn('primary'),flex:1}}>저장</button></div>
-      </Modal>}
+      {editU&&(()=>{
+        const ro=!isAdm;   // 관리팀: 퇴사일·연차 대상 말고는 읽기만
+        const roS=ro?{...inp,background:'#f1f5f9',color:'#64748b'}:inp;
+        const stLock=!isAdm&&editU.id===adm.id;   // 본인 퇴사일은 관리자만(DB 도 거부)
+        const isCon=editU.role==='contractor';
+        const ld=editU.leave_date||'';
+        const willRetire=!!ld&&ld<today();
+        const warn=afterLeave(editU,ld||null);
+        return(
+        <Modal title="직원 수정" onClose={()=>setEditU(null)}>
+          {[{l:'이름',k:'name'},{l:'전화번호',k:'phone'},{l:'입사일',k:'join_date',type:'date'},{l:'연차 일수',k:'total_days',type:'number'}].map(f=><div key={f.k} style={{marginBottom:10}}><label style={lbl}>{f.l}</label><input type={f.type||'text'} value={editU[f.k]||''} disabled={ro} onChange={e=>setEditU(p=>({...p,[f.k]:e.target.value}))} style={roS}/></div>)}
+          <div style={{marginBottom:10}}><label style={lbl}>직급</label><select value={editU.role} disabled={ro||isCon} onChange={e=>setEditU(p=>({...p,role:e.target.value}))} style={ro||isCon?roS:inp}><option value="employee">팀원</option><option value="manager">팀장</option>{isCon&&<option value="contractor">협력업체</option>}</select></div>
+          <div style={{marginBottom:12}}><label style={lbl}>소속 팀</label><select value={editU.team_id||''} disabled={ro} onChange={e=>setEditU(p=>({...p,team_id:e.target.value}))} style={roS}><option value="">팀 선택</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+          <div style={{borderTop:'1px solid #f1f5f9',paddingTop:12,marginBottom:10}}>
+            <label style={lbl}>퇴사일 <span style={{fontWeight:400,color:'#94a3b8'}}>(비우면 재직)</span></label>
+            <div style={{display:'flex',gap:6}}>
+              <input type="date" value={ld} disabled={stLock} onChange={e=>setEditU(p=>({...p,leave_date:e.target.value||null}))} style={{...(stLock?roS:inp),flex:1,minWidth:0}}/>
+              {ld&&!stLock&&<button onClick={()=>setEditU(p=>({...p,leave_date:null}))} style={{...btn(),padding:'4px 10px',fontSize:12}}>비우기</button>}
+            </div>
+            {stLock&&<p style={{margin:'4px 0 0',fontSize:11,color:'#94a3b8'}}>본인 계정의 퇴사일은 관리자만 바꿀 수 있어요.</p>}
+            {willRetire&&<p style={{margin:'4px 0 0',fontSize:11,color:'#64748b',lineHeight:1.5}}>퇴사일이 지난 계정은 급여명세서만 볼 수 있고 로그인 중인 기기는 로그아웃됩니다. 지난 연차 기록은 그대로 남아요.</p>}
+            {warn.length>0&&<div style={{margin:'6px 0 0',fontSize:11,color:'#b45309',background:'#fffbeb',border:'1px solid #fde68a',borderRadius:6,padding:'6px 8px',lineHeight:1.6}}>⚠ 퇴사일 뒤 날짜의 연차 신청이 {warn.length}건 있어요(자동으로 취소하지 않습니다).<br/>{warn.slice(0,5).map(l=><span key={l.id} style={{display:'block'}}>· {fmtFull(l.start_date)}{l.end_date&&l.end_date!==l.start_date?` ~ ${fmtFull(l.end_date)}`:''} {typeLabel(l.type,l.days)} <Badge s={l.status}/></span>)}</div>}
+          </div>
+          <div style={{marginBottom:14}}>
+            <label style={{display:'flex',alignItems:'center',gap:8,fontSize:13,color:'#0f172a',cursor:isCon||stLock?'default':'pointer'}}>
+              <input type="checkbox" checked={!isCon&&editU.leave_eligible!==false} disabled={isCon||stLock} onChange={e=>setEditU(p=>({...p,leave_eligible:e.target.checked}))} style={{width:16,height:16,margin:0}}/>
+              연차 대상
+            </label>
+            <p style={{margin:'3px 0 0 24px',fontSize:11,color:'#94a3b8'}}>{isCon?'협력업체 계정은 늘 연차 대상이 아니에요.':'끄면 외부인원 — 연차 목록·통계·결재에서 빠집니다(계정·기록은 그대로).'}</p>
+          </div>
+          <div style={{display:'flex',gap:8}}><button onClick={()=>setEditU(null)} style={{...btn(),flex:1}}>취소</button><button onClick={updateUser} disabled={saving} style={{...btn('primary'),flex:1,opacity:saving?0.6:1}}>{saving?'저장 중…':'저장'}</button></div>
+        </Modal>);
+      })()}
       {showBulk&&<Modal title="엑셀 일괄 등록" onClose={()=>setShowBulk(false)}>
         <div style={{background:'#f8fafc',borderRadius:7,padding:'9px 11px',marginBottom:10,fontSize:11,color:'#64748b',lineHeight:1.8}}><b>엑셀에서 복사 후 붙여넣기</b><br/>순서: 이름 | 전화번호 | 팀이름 | 직급(팀장/팀원) | 입사일 | 연차일수</div>
         <textarea value={bulk} onChange={e=>setBulk(e.target.value)} placeholder="엑셀 내용 붙여넣기" rows={5} style={{...inp,resize:'none',marginBottom:12,fontFamily:'monospace',fontSize:12}}/>
@@ -1382,7 +1480,7 @@ function AdminStats({users,teams,leaves}){
     if(b.role==='manager'&&a.role!=='manager')return 1;
     return 0;
   });
-  const emp=sortEmp(users.filter(u=>u.role!=='admin'));
+  const emp=sortEmp(users.filter(isLeaveMember));   // 직원별 현황 = 재직 + 연차 대상. 월별 사용(아래)은 퇴사자의 지난 기록도 그대로 센다
   const getUsed=uid=>leaves.filter(l=>l.user_id===uid&&l.status==='approved'&&l.type==='연차'&&l.start_date?.startsWith(String(yr))).reduce((s,l)=>s+Number(l.days),0);
   const monthly=Array.from({length:12},(_,i)=>{const mo=String(i+1).padStart(2,'0'),d=leaves.filter(l=>l.status==='approved'&&l.type==='연차'&&l.start_date?.startsWith(`${yr}-${mo}`)).reduce((s,l)=>s+Number(l.days),0);return{m:`${i+1}월`,d};});
   const maxD=Math.max(...monthly.map(x=>x.d),1);
@@ -1424,10 +1522,11 @@ function AdminAudit({user,users,auditLogs,onRefresh}){
 // ── Admin Dashboard ───────────────────────────────────────
 function AdminDash({user,users,teams,leaves,onNav}){
   const yr=thisYear(),td=today();
-  const pending=leaves.filter(l=>['manager_approved','cancel_pending'].includes(l.status));
+  // 최종승인 대기 = 결재 숫자(DB my_pending_approvals)와 같게 퇴사자·외부인원 신청은 빼고 센다(승인 관리 탭 목록에는 그대로 있음)
+  const pending=leaves.filter(l=>{if(!['manager_approved','cancel_pending'].includes(l.status))return false;const u=users.find(x=>x.id===l.user_id);return !isRetired(u)&&!isExternal(u);});
   const todayLeaves=leaves.filter(l=>l.status==='approved'&&l.start_date<=td&&(l.end_date||l.start_date)>=td);
   const totalUsed=leaves.filter(l=>l.status==='approved'&&l.type==='연차'&&l.start_date?.startsWith(String(yr))).reduce((s,l)=>s+Number(l.days),0);
-  const empCount=users.filter(u=>u.role!=='admin').length;
+  const empCount=users.filter(isLeaveMember).length;   // 퇴사자·외부인원 제외
   const getU=id=>users.find(u=>u.id===id);
   return(
     <div>
