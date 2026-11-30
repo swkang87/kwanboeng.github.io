@@ -136,16 +136,17 @@
 
 ### 배포 절차 — 착수계 서식 자동 업로드 (2026-11-30~)
 - **착수계 `templateVersion`(doc-defs.js)이 바뀌는 작업이면, 배포 단계에서 Claude Code 가 서식을 직접 올린다**(승우에게 「서식 올리기」를 맡기지 않음).
-- 방법: 이 PC 에 **이미 로그인된 Supabase CLI** 로 버킷 `doc-templates` 의 `chaksu.hwpx` 를 `docs-work/올릴서식/chaksu.hwpx` 로 바꾼다(contentType `application/hwp+zip`, cache-control `max-age=0`).
-  **직원·관리자 계정 비밀번호, 브라우저에 저장된 로그인은 쓰지 않는다.**
-- **CLI 위치** = 저장소 밖 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/`(npm 로컬 설치 `supabase@3.1.0` 고정, 실행 = `node_modules/.bin/supabase.cmd`). 로그인 토큰은 Windows 자격 증명 관리자 `Supabase CLI:supabase`(이미 있음).
-  프로젝트는 `--remote=<프로젝트 ref>`(config.js `SUPABASE_URL` 의 ref), Storage 명령은 `--experimental`. **에이전트 실행이면 변경 명령에 `--yes` 가 필요하다 — 이 절이 승우의 승인이다**(서식 올리기에만).
-  로컬 경로는 상대 경로로 넘길 것(`C:\…` 절대 경로는 「Unsupported operation」 오류). 확인용 명령: `storage ls ss:///doc-templates/` · 내려받기 `storage cp ss:///doc-templates/chaksu.hwpx ./x.hwpx`.
-- ⚠ **`storage cp` 는 이미 있는 파일을 덮어쓰지 않는다**(409 Duplicate — 3.1.0 · 3.4.0 모두 덮어쓰기 옵션 없음, 2026-11-30 확인). 덮어쓰는 방법은 **승우 결정 대기** —
-  결정 전까지는 보고서 맨 위에 이유를 쓰고 승우에게 화면 「서식 올리기」를 요청한다.
-- 올린 뒤 확인: ① `storage.objects` 메타데이터(크기·`updated_at`·mimetype) ② 다시 내려받아 SHA256 이 올릴 파일과 같은지 ③ 올릴 파일 `content.hpf` 의 `kbsys-template` 표시 = doc-defs `templateVersion`
-  ④ 서류작성 화면 서식 줄에 새 버전이 뜨는지(로그인 필요하면 보고서 「승우 확인 필요」에).
-- **CLI 로 올릴 수 없으면** 그 이유를 보고서 맨 위(결과 한 줄 바로 아래)에 쓰고 승우에게 화면 「서식 올리기」를 요청한다.
+- **방법 = 저장소 밖 스크립트 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/upload-chaksu-template.js` 하나**(2026-11-30 승우 결정 A안). 그 폴더에서 `node upload-chaksu-template.js`
+  (`--check` = 올리지 않고 확인만). 서식 파일을 먼저 `docs-work/올릴서식/chaksu.hwpx` 에 둔다.
+  - 대상은 **`doc-templates/chaksu.hwpx` 한 경로만** — 스크립트 상수로 고정(인자로 못 바꿈), 삭제 기능 없음. 덮어쓰기 = Storage API `POST` + `x-upsert: true`(contentType `application/hwp+zip`, cache-control `max-age=0`).
+  - 키 = 이 PC 에 로그인된 Supabase CLI 로 그 자리에서 받는 서버용 키(`projects api-keys --reveal`, 새 secret 키는 `apikey` 헤더만). **메모리에서만 쓰고 화면·파일·로그·커밋에 남기지 않는다**(출력·오류 문구에서 가림, 가려진 값이면 중단).
+    **직원·관리자 계정 비밀번호, 브라우저에 저장된 로그인은 쓰지 않는다.** 스크립트를 고칠 때도 키를 출력하는 줄을 넣지 말 것.
+  - 스크립트 순서: ① 올릴 파일 `content.hpf` 의 `kbsys-template` = doc-defs `templateVersion` — **다르면 키를 받기 전에 중단** ② 올리기 ③ 다시 내려받아 SHA256 = 올릴 파일
+    ④ 화면 서식 줄과 같은 판정(목록 search + 내려받은 내용의 버전 표시 = templateVersion → 「만들기 열림」). 하나라도 틀리면 종료 코드 1·2.
+- **CLI 위치** = 저장소 밖 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/`(npm 로컬 `supabase@3.1.0` · `jszip@3.10.1` 고정, 실행 = `node_modules/.bin/supabase.cmd`). 로그인 토큰은 Windows 자격 증명 관리자 `Supabase CLI:supabase`.
+  CLI 의 `storage cp` 는 이미 있는 파일을 덮어쓰지 않아(409 Duplicate) 쓰지 않는다. 확인용으로는 `storage ls ss:///doc-templates/ --remote=<ref> --experimental`(로컬 경로는 상대 경로로).
+- 올린 뒤 보고서에: 스크립트 출력(크기·SHA256·버전·올린 시각), `storage.objects` 메타데이터, 그리고 「서류작성 → 착수계 서식 줄 새 버전」 화면 확인은 로그인이 필요하므로 「승우 확인 필요」에.
+- **스크립트로 올릴 수 없으면**(CLI 로그아웃·키 받기 실패 등) 그 이유를 보고서 맨 위(결과 한 줄 바로 아래)에 쓰고 승우에게 화면 「서식 올리기」를 요청한다.
 
 ### 파일에 경로·역슬래시 쓰기 (2026-11-30~)
 - **스크립트로 파일에 글을 쓸 때 Windows 경로는 `/` 로 쓴다**(`security-fix/report_latest.md`). 역슬래시가 꼭 필요하면 Python 은 raw 문자열(`r'…'`) 또는 `chr(92)`, PowerShell 은 **작은따옴표 here-string `@'…'@`**(큰따옴표 `@"…"@` 는 백틱 `` `b `` `` `t `` `` `n `` 이 제어 문자가 된다).
