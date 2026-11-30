@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026113002"></script>
+<script src="sysbar.js?v=2026113003"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -26,7 +26,8 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <!-- 착수계(2026-11-30 관리포털에서 옮김): 계약서 PDF 읽기 · HWPX 엔진 · 서류 정의 -->
 <script src="contract-parser.js?v=2026102907"></script>
 <script src="hwpx-engine.js?v=2026111303"></script>
-<script src="doc-defs.js?v=2026111303"></script>
+<script src="doc-defs.js?v=2026113003"></script>
+<script src="doc-letters.js?v=2026113003"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
@@ -145,6 +146,10 @@ body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
 .lt-badge{display:inline-block;font-size:10.5px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:4px;vertical-align:1px;}
 .lt-badge.l{background:#dbeafe;color:#1e40af;}
 .lt-badge.c{background:#fee2e2;color:#991b1b;}
+.lt-badge.x{background:#f1f5f9;color:#475569;}
+.lt-badge.d{background:#ede9fe;color:#5b21b6;}
+a.lt-badge.d{text-decoration:none;cursor:pointer;}
+a.lt-badge.d:hover{background:#ddd6fe;}
 @media (max-width:1100px){ .lt-wrap{grid-template-columns:minmax(0,1fr);} .lt-right{position:static;} }
 @media (max-width:1180px){ .jg-wrap{grid-template-columns:360px minmax(0,1fr);} }
 /* ── 착수계(옛 관리포털 admin-docs.html, 2026-11-30 이곳으로 옮김) — 그 화면 CSS 를 .ck 안으로 한정 ── */
@@ -178,6 +183,7 @@ body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
 .ck .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
 .ck .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
 .ck .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.ck .via-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px;padding:6px;border:1px solid #eef2f7;border-radius:8px;}
 .ck .tbl-wrap{overflow-x:auto;border-radius:8px;border:1px solid #e2e8f0;}
 .ck .tb{width:100%;border-collapse:collapse;font-size:12.5px;}
 .ck .tb th{background:#f8fafc;font-size:11px;font-weight:700;color:#475569;padding:8px 6px;border-bottom:1px solid #e2e8f0;white-space:nowrap;text-align:left;}
@@ -1158,32 +1164,49 @@ function ChaksuView() {
   const [logs, setLogs] = useState([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  // 공문 대장 연동(doc-letters.js): 다시 내려받기 = 그 발급 이력의 번호 그대로 / 번호 확인 창 / 만들기 실패 창 / 묻는 창
+  const [reissue, setReissue] = useState(null);    // { id(원래 발급 이력), at, title, numbers }
+  const [numDlg, setNumDlg] = useState(null);      // { items:[{key, via, seq, state, row, create}], done(list|null) }
+  const [failDlg, setFailDlg] = useState(null);    // { msg, letters:[{doc_no}], keep(), drop() }
+  const [ask, setAsk] = useState(null);            // { title, text, buttons:[{label, value, primary}], done(value) }
+  const loadRef = useRef({ eq: null, seals: null });
+  function askBox(o) { return new Promise(function(res) { setAsk(Object.assign({}, o, { done: function(v) { setAsk(null); res(v); } })); }); }
 
   function reloadLogs() {
-    sb.from('doc_issue_logs').select('id,created_at,created_by_name,doc_type,title,doc_numbers').order('created_at', { ascending: false }).limit(30)
+    sb.from('doc_issue_logs').select('id,created_at,created_by_name,doc_type,title,doc_numbers,detail').order('created_at', { ascending: false }).limit(30)
       .then(function(r) { setLogs(r.data || []); });
   }
   useEffect(function() {
     sb.from('projects').select('id,name,client,client_dept,start_date,end_date,memo,status').order('created_at', { ascending: false }).then(function(r) { setProjects(r.data || []); });
     loadEngineers().then(function(l) { setEngs(l.filter(function(e) { return e.active; })); });
-    sb.from('doc_equipment').select('*').eq('active', true).order('sort_order').then(function(r) {
+    loadRef.current.eq = sb.from('doc_equipment').select('*').eq('active', true).order('sort_order').then(function(r) {
       setEquip((r.data || []).map(function(e) { return Object.assign({}, e, { on: !!e.default_on }); }));
     });
-    sb.from('doc_company_seals').select('*').eq('active', true).order('sort_order').then(function(r) {
+    loadRef.current.seals = sb.from('doc_company_seals').select('*').eq('active', true).order('sort_order').then(function(r) {
       var l = r.data || []; setSeals(l);
       var d = pickSeal(l, SEAL_FOR_DOC), dl = pickSeal(l, SEAL_FOR_LETTER);
       if (d) setSealId(d.id);
       if (dl) setLsealId(dl.id);
     });
     reloadLogs();
+    var hp = (Sysbar.hashTab() || '').split('/');
+    if (hp[1] === 'log' && /^\d+$/.test(hp[2] || '')) {
+      try { history.replaceState(history.state, '', '#chaksu'); } catch (e) {}
+      loadLog(Number(hp[2]));
+    }
   }, []);
 
   var last = lastDocNumber(logs);
   function set(k, v) { setF(Object.assign({}, f, { [k]: v })); }
-  function nextNos(n) { var base = last ? last.n : 0; var out = []; for (var i = 1; i <= n; i++) out.push(base ? String(base + i) : ''); return out; }
-  function withVias(base, names) {
-    var nos = nextNos(names.length);
-    return Object.assign({}, base, { vias: names.map(function(n, i) { return { name: n, docNo: nos[i] }; }) });
+  // 경유 = { name, mode:'auto'(만들 때 대장에서 받음)|'manual'(직접 입력), docNo(직접 입력 글자), title, titleAuto,
+  //         letter: null | { id, seq, doc_no, link(대장 줄에 연결할 것), created(이번에 받은·만든 번호 — 실패 때 취소 가능), fixed(발급 이력에 들어간 번호) } }
+  function newVia(name) { return { name: name || '', mode: 'auto', docNo: '', title: '', titleAuto: true, letter: null }; }
+  function withVias(base, names) { return Object.assign({}, base, { vias: names.map(newVia) }); }
+  function viaTitle(v, title) { return v.titleAuto ? DocLetters.titleOf(def, title === undefined ? f.title : title, v.name) : v.title; }
+  function setVia(i, patch) { set('vias', f.vias.map(function(x, j) { return j === i ? Object.assign({}, x, patch) : x; })); }
+  // 서류에 넣을 번호: 받은 번호 → 직접 입력 글자 → (자동, 아직 안 받음) 미리 보기용 표시
+  function viaInp(vias) {
+    return vias.map(function(v) { return { name: v.name, docNo: v.letter ? String(v.letter.seq) : (v.mode === 'manual' ? v.docNo : '자동') }; });
   }
 
   // 1) 프로젝트에서 채우기
@@ -1253,7 +1276,7 @@ function ChaksuView() {
   var seal = seals.filter(function(s) { return s.id === sealId; })[0];
   var lseal = seals.filter(function(s) { return s.id === lsealId; })[0];
   // 화면 입력 → 서류 정의 입력. want(그림 id, 버킷, 경로) 는 그림을 받을 목록에 올리고 id 를 돌려준다(미리 보기에서는 있는지만)
-  function makeInp(want) {
+  function makeInp(want, vias) {
     function person(id, isLead) {
       var e = byId[id]; if (!e) return null;
       var q = qualOf(e);
@@ -1268,7 +1291,7 @@ function ChaksuView() {
     return {
       title: f.title.trim(), amount: numOf(f.amount), amountText: f.amountText.trim() || '',
       contractDate: f.contractDate, startDate: f.startDate, endDate: f.endDate, receiver: f.receiver.trim(),
-      vias: f.vias, issueDate: f.issueDate || f.startDate, submitDate: f.submitDate || f.startDate,
+      vias: viaInp(vias || f.vias), issueDate: f.issueDate || f.startDate, submitDate: f.submitDate || f.startDate,
       lead: person(lead, true),
       licenses: lics.map(function(l) {
         return { name: l.name, lead: person(surveyOnly ? lead : l.lead), members: l.members.map(function(id) { return person(id); }).filter(Boolean) };
@@ -1284,11 +1307,139 @@ function ChaksuView() {
   var preWarn = (!tpl.has ? ['서식 파일이 없어요. 위 「서식 올리기」로 ' + def.template + ' 를 먼저 올리세요.']
     : (tpl.ver !== undefined && !tpl.ok ? ['서식이 예전 버전이에요 — 다시 올려 주세요(필요한 버전 ' + def.templateVersion + '). 그때까지 만들기를 막아 둡니다.'] : [])).concat(preview.warnings);
 
-  // 7) 만들기
+  // 7) 만들기: ① 경유처마다 번호(자동 발급 / 직접 입력 확인) ② 서류 만들기 ③ 발급 이력 저장 ④ 대장 줄에 이력 연결
+  //    다시 내려받기(reissue)는 번호를 새로 받지 않는다(그 이력의 번호 그대로)
+  function errText(ex) { return ex && ex.message ? ex.message : String(ex); }
+  function ensureNumbers() {
+    if (reissue) return Promise.resolve(f.vias);
+    var year = DocLetters.yearOf(f.issueDate || f.startDate);
+    var vias = f.vias.map(function(v) { return Object.assign({}, v); });
+    var base = { recipient: f.receiver.trim(), issued_date: f.issueDate || f.startDate || '', project_id: f.project_id || '' };
+    var manual = [];
+    for (var i = 0; i < vias.length; i++) {
+      var v = vias[i];
+      if (v.letter || v.mode !== 'manual') continue;
+      var seq = DocLetters.parseNo(v.docNo);
+      if (!seq) return Promise.reject(new Error('경유 「' + (v.name || '(이름 없음)') + '」: 직접 입력 번호를 적어 주세요(또는 「자동 발급」으로).'));
+      manual.push({ key: i, seq: seq });
+    }
+    var step = manual.length ? DocLetters.lookup(sb, def, year, manual.map(function(m) { return m.seq; })).then(function(look) {
+      var cls = DocLetters.classify(manual, look);
+      var fut = cls.filter(function(c) { return c.state === 'future'; });
+      if (fut.length) throw new Error(fut.map(function(c) { return LetterDoc.docNo(year, c.seq); }).join(', ') + ' 은 아직 대장에서 받지 않은 번호예요(마지막 번호 ' +
+        LetterDoc.docNo(year, look.max || 0) + '). 「자동 발급」으로 바꾸거나 번호를 확인하세요.');
+      var items = cls.map(function(c) { return Object.assign({}, c, { via: vias[c.key].name, create: true }); });
+      return new Promise(function(res, rej) { setNumDlg({ items: items, done: function(list) { setNumDlg(null); if (list) res(list); else rej('cancel'); } }); });
+    }) : Promise.resolve([]);
+    return step.then(function(list) {
+      var chain = Promise.resolve();
+      list.forEach(function(c) {
+        var v = vias[c.key], dn = LetterDoc.docNo(year, c.seq);
+        if (c.state === 'link') { v.letter = { id: c.row.id, seq: c.seq, doc_no: dn, link: true }; return; }
+        if (c.state === 'used' || !c.create) { v.letter = { id: null, seq: c.seq, doc_no: dn }; return; }
+        chain = chain.then(function() {
+          return DocLetters.register(sb, def, year, c.seq, Object.assign({}, base, { title: viaTitle(v), via: v.name })).then(function(row) {
+            v.letter = { id: row.id, seq: row.seq, doc_no: row.doc_no, link: true, created: true };
+          });
+        });
+      });
+      return chain;
+    }).then(function() {
+      var autos = vias.filter(function(v) { return !v.letter && v.mode !== 'manual'; });
+      if (!autos.length) return;
+      return DocLetters.issue(sb, def, year, autos.map(function(v) { return Object.assign({}, base, { title: viaTitle(v), via: v.name }); })).then(function(rows) {
+        rows.forEach(function(row, k) { autos[k].letter = { id: row.id, seq: row.seq, doc_no: row.doc_no, link: true, created: true }; });
+      });
+    }).then(function() {
+      setF(function(cur) { return Object.assign({}, cur, { vias: vias }); });
+      return vias;
+    }, function(ex) {
+      // 일부 번호를 받은 뒤 실패해도 받은 번호는 화면에 남긴다(다시 누르면 그 번호를 그대로 쓴다)
+      setF(function(cur) { return Object.assign({}, cur, { vias: vias }); });
+      throw ex;
+    });
+  }
   function generate() {
     if (!f.title.trim()) { setResult({ cls: 'al-e', list: ['용역명을 입력하세요.'] }); return; }
     if (!lead) { setResult({ cls: 'al-e', list: ['사업책임기술자를 고르세요.'] }); return; }
+    if (f.vias.some(function(v) { return !v.name.trim(); })) { setResult({ cls: 'al-e', list: ['경유처 이름이 빈 줄이 있어요.'] }); return; }
     setBusy(true); setResult(null);
+    ensureNumbers().then(build, function(ex) {
+      setBusy(false);
+      if (ex === 'cancel') { setResult({ cls: 'al-i', list: ['번호를 받지 않았어요. 고친 뒤 다시 만드세요.'] }); return; }
+      setResult({ cls: 'al-e', list: ['공문 번호를 받지 못했어요: ' + errText(ex)] });
+    });
+  }
+  // 만들기 실패·취소 → 이번에 받은 번호를 어떻게 할지 묻는다(기본 = 그대로 두고 다시 시도 때 같은 번호)
+  function failed(vias, msg) {
+    setBusy(false);
+    var mine = vias.filter(function(v) { return v.letter && v.letter.created && !v.letter.fixed; });
+    var head = msg ? [msg] : ['내려받지 않았어요.'];
+    if (!mine.length) { setResult({ cls: msg ? 'al-e' : 'al-i', list: head.concat(msg ? [] : ['고친 뒤 다시 만드세요.']) }); return; }
+    setFailDlg({
+      msg: msg, letters: mine.map(function(v) { return v.letter; }),
+      keep: function() {
+        setFailDlg(null);
+        setResult({ cls: msg ? 'al-e' : 'al-i', list: head.concat(['받은 번호(' + mine.map(function(v) { return v.letter.doc_no; }).join(', ') + ')는 그대로 두었어요. 고친 뒤 다시 만들면 같은 번호로 만들어요.']) });
+      },
+      drop: function() {
+        setFailDlg(null);
+        var ids = mine.map(function(v) { return v.letter.id; });
+        DocLetters.cancel(sb, def, ids, '서류 만들기 ' + (msg ? '실패' : '취소') + ' — 번호 취소').then(function() {
+          setF(function(cur) { return Object.assign({}, cur, { vias: cur.vias.map(function(v) { return v.letter && ids.indexOf(v.letter.id) >= 0 ? Object.assign({}, v, { letter: null }) : v; }) }); });
+          setResult({ cls: 'al-i', list: head.concat(['받은 번호를 대장에서 취소했어요(번호는 「취소」로 남아요).']) });
+        }, function(ex) { setResult({ cls: 'al-e', list: head.concat(['번호를 취소하지 못했어요: ' + errText(ex) + ' — 공문 대장에서 취소하세요.']) }); });
+      }
+    });
+  }
+  // 다시 내려받기에 쓸 입력 전부(발급 이력 detail.input)
+  function snapshot(vias) {
+    return {
+      f: Object.assign({}, f, { vias: vias.map(function(v) { return { name: v.name, mode: v.mode, docNo: v.docNo, title: viaTitle(v), titleAuto: v.titleAuto,
+        letter: v.letter ? { seq: v.letter.seq, doc_no: v.letter.doc_no } : null }; }) }),
+      lead: lead, lics: lics, qualPick: qualPick, plan: plan, attach: attach,
+      equip: equip.filter(function(q) { return q.on; }).map(function(q) { return q.id; }),
+      sealId: sealId, lsealId: lsealId, certSep: certSep, certJoin: certJoin
+    };
+  }
+  // 발급 이력 불러오기(다시 내려받기) — 번호는 그 이력 그대로, 새로 받지 않는다
+  function loadLog(id) {
+    setResult({ cls: 'al-i', list: ['발급 이력을 불러오는 중…'] });
+    var wait = Promise.all([loadRef.current.eq, loadRef.current.seals]).catch(function() {});
+    Promise.all([sb.from('doc_issue_logs').select('*').eq('id', id).maybeSingle(), wait]).then(function(res) {
+      var r = res[0], l = r.data;
+      if (r.error || !l) { setResult({ cls: 'al-e', list: ['발급 이력을 찾지 못했어요' + (r.error ? ': ' + r.error.message : '.')] }); return; }
+      var inp = l.detail && l.detail.input;
+      if (!inp) { setResult({ cls: 'al-w', list: ['이 발급 이력(' + String(l.created_at).slice(0, 10) + ' · ' + (l.title || '') + ')은 예전 방식이라 다시 내려받기 정보가 없어요. 문서번호: ' + ((l.doc_numbers || []).join(', ') || '없음')] }); return; }
+      var ff = Object.assign({}, EMPTY_FORM, inp.f, { vias: (inp.f.vias || []).map(function(v) {
+        return Object.assign(newVia(v.name), { mode: v.mode || 'manual', docNo: v.docNo || '', title: v.title || '', titleAuto: !!v.titleAuto,
+          letter: v.letter ? { id: null, seq: v.letter.seq, doc_no: v.letter.doc_no, fixed: true } : null });
+      }) });
+      setF(ff); setLead(inp.lead || ''); setLics(inp.lics || []); setQualPick(inp.qualPick || {}); setPlan(!!inp.plan);
+      if (inp.attach) setAttach(inp.attach);
+      setEquip(function(cur) { return cur.map(function(q) { return Object.assign({}, q, { on: (inp.equip || []).indexOf(q.id) >= 0 }); }); });
+      if (inp.sealId) setSealId(inp.sealId); if (inp.lsealId) setLsealId(inp.lsealId);
+      setCertSep(!!inp.certSep); setCertJoin(!!inp.certJoin);
+      setReissue({ id: (l.detail && l.detail.reissue_of) || l.id, at: l.created_at, title: l.title, numbers: l.doc_numbers || [] });
+      setResult({ cls: 'al-i', list: ['발급 이력(' + String(l.created_at).slice(0, 16).replace('T', ' ') + ')을 불러왔어요. 아래 「다시 내려받기」는 번호를 새로 받지 않고 ' + ((l.doc_numbers || []).join(', ') || '같은 번호') + ' 그대로 만들어요.'] });
+      try { window.scrollTo(0, 0); } catch (e) {}
+    });
+  }
+  function startNew() {
+    setReissue(null); setF(Object.assign({}, EMPTY_FORM)); setLead(''); setLics([]); setQualPick({}); setResult(null); setParseMsg(null); setPdfs([]);
+  }
+  function removeVia(i) {
+    var v = f.vias[i];
+    if (!(v.letter && v.letter.created && !v.letter.fixed)) { set('vias', f.vias.filter(function(x, j) { return j !== i; })); return; }
+    askBox({ title: '경유 삭제', text: v.letter.doc_no + ' 은 이 경유로 대장에서 받아 둔 번호예요. 경유를 지우면 번호를 「취소」로 남겨요.',
+      buttons: [{ label: '번호 취소하고 삭제', value: true, primary: true }, { label: '닫기', value: false }] }).then(function(ok) {
+      if (!ok) return;
+      DocLetters.cancel(sb, def, [v.letter.id], '경유 삭제 — 번호 취소').then(function() {
+        setF(function(cur) { return Object.assign({}, cur, { vias: cur.vias.filter(function(x) { return x !== v && !(x.letter && x.letter.id === v.letter.id); }) }); });
+      }, function(ex) { setResult({ cls: 'al-e', list: ['번호를 취소하지 못했어요: ' + errText(ex)] }); });
+    });
+  }
+  function build(vias) {
     var images = {}, jobs = [], asked = {}, small = [], smallCert = [], prepFail = [];
     // 그림 이름(알림용): 's'+기술자 id → 성명, 'c'+id → 성명, seal/lseal → 도장 이름
     function labelOf(id) {
@@ -1312,7 +1463,7 @@ function ChaksuView() {
       if (!asked[id]) { asked[id] = true; jobs.push(downloadBytes(bucket, path).then(function(b) { return prep(id, b); }).then(function(img) { images[id] = img; })); }
       return id;
     }
-    var inp = makeInp(want);
+    var inp = makeInp(want, vias);
     var data = def.build(inp);
     var fname = def.fileName(data.vars);
     var docNos = data.blocks['공문'].map(function(b) { return b['문서번호']; }).filter(Boolean);
@@ -1333,12 +1484,9 @@ function ChaksuView() {
       if (prepFail.length) warns.push('도장 그림을 손질하지 못해 원래 그림을 넣었어요: ' + prepFail.join(', '));
       if (r.out.leftovers && r.out.leftovers.length) warns.unshift('채우지 못한 표시가 남았어요: ' + r.out.leftovers.join(', ') + ' — 서식을 확인하세요.');
       // 확인할 것이 있으면 내려받기 전에 확인 창(그래도 내려받기 / 취소)
-      if (warns.length) setConfirm({ list: warns, go: function() { finish(r, warns); } });
+      if (warns.length) setConfirm({ list: warns, go: function() { finish(r, warns); }, stop: function() { failed(vias, null); } });
       else finish(r, warns);
-    }).catch(function(ex) {
-      setBusy(false);
-      setResult({ cls: 'al-e', list: ['만들지 못했어요: ' + (ex && ex.message ? ex.message : ex)] });
-    });
+    }).catch(function(ex) { failed(vias, '만들지 못했어요: ' + (ex && ex.message ? ex.message : ex)); });
     function finish(r, warns) {
       saveBlob(r.blob, fname);
       function idn(p) { return p ? { id: p.id, name: p.name } : null; }
@@ -1348,14 +1496,27 @@ function ChaksuView() {
         survey_only: data.surveyOnly, plan: plan, attach: data.attachList, cert_join: certJoin, cert_separate: certSep,
         equipment: inp.equipment.map(function(q) { return q.name; }),
         seal: seal ? seal.id : null, letter_seal: lseal ? lseal.id : null,
-        seal_names: { doc: seal ? sealLabel(seal) : null, letter: lseal ? sealLabel(lseal) : null }, vias: f.vias.map(function(v) { return v.name; }), file: fname
+        seal_names: { doc: seal ? sealLabel(seal) : null, letter: lseal ? sealLabel(lseal) : null }, vias: vias.map(function(v) { return v.name; }), file: fname,
+        letters: vias.map(function(v) { return v.letter ? { via: v.name, seq: v.letter.seq, doc_no: v.letter.doc_no, ledger: !!(v.letter.link || v.letter.fixed) } : { via: v.name, seq: null }; }),
+        input: snapshot(vias)
       };
-      return sb.from('doc_issue_logs').insert({ doc_type: def.key, project_id: f.project_id || null, title: f.title.trim(), doc_numbers: docNos, detail: detail })
+      if (reissue) detail.reissue_of = reissue.id;
+      return sb.from('doc_issue_logs').insert({ doc_type: def.key, project_id: f.project_id || null, title: f.title.trim(), doc_numbers: docNos, detail: detail }).select('id').single()
         .then(function(lr) {
-          if (lr.error) warns.push('발급 이력을 저장하지 못했어요: ' + lr.error.message);
+          if (lr.error) { warns.push('발급 이력을 저장하지 못했어요: ' + lr.error.message + (reissue ? '' : ' — 받은 번호는 대장에 남아 있어요. 다시 만들면 같은 번호로 만들어요.')); return null; }
+          var ids = reissue ? [] : vias.filter(function(v) { return v.letter && v.letter.link && v.letter.id; }).map(function(v) { return v.letter.id; });
+          return DocLetters.link(sb, def, lr.data.id, ids).then(function() { return lr.data.id; },
+            function(ex) { warns.push('공문 대장에 이 착수계를 연결하지 못했어요: ' + errText(ex)); return lr.data.id; });
+        }).then(function(logId) {
           setBusy(false); reloadLogs();
-          setResult({ cls: warns.length ? 'al-w' : 'al-s', list: ['내려받았어요: ' + fname + ' — 한글에서 열어 확인하세요.'].concat(warns) });
-        }, function(ex) { setBusy(false); setResult({ cls: 'al-w', list: ['내려받았어요: ' + fname, '발급 이력을 저장하지 못했어요: ' + (ex && ex.message ? ex.message : ex)] }); });
+          if (logId) {
+            // 만든 뒤에는 「다시 내려받기」 상태(같은 번호) — 새 착수계는 「새로 만들기」
+            setF(function(cur) { return Object.assign({}, cur, { vias: vias.map(function(v) { return v.letter ? Object.assign({}, v, { letter: Object.assign({}, v.letter, { fixed: true, created: false }) }) : v; }) }); });
+            setReissue(reissue || { id: logId, at: new Date().toISOString(), title: f.title.trim(), numbers: docNos });
+          }
+          var nos = vias.filter(function(v) { return v.letter; }).map(function(v) { return v.letter.doc_no; });
+          setResult({ cls: warns.length ? 'al-w' : 'al-s', list: ['내려받았어요: ' + fname + ' — 한글에서 열어 확인하세요.' + (nos.length ? ' 문서번호 ' + nos.join(', ') + (reissue ? '(그대로)' : '') : '')].concat(warns) });
+        }, function(ex) { setBusy(false); setResult({ cls: 'al-w', list: ['내려받았어요: ' + fname, '발급 이력을 저장하지 못했어요: ' + errText(ex)] }); });
     }
   }
 
@@ -1443,25 +1604,37 @@ function ChaksuView() {
           <div><label className="fl">공문 시행일</label><input className="fi" type="date" value={f.issueDate} onChange={function(e) { set('issueDate', e.target.value); }} /></div>
           <div><label className="fl">제출일 (서식 하단 날짜)</label><input className="fi" type="date" value={f.submitDate} onChange={function(e) { set('submitDate', e.target.value); }} /></div>
         </div>
-        <label className="fl">경유 · 문서번호 (경유처마다 공문 1장)</label>
+        <label className="fl">경유 · 문서번호 (경유처마다 공문 1장 — 번호는 공문 대장과 같이 써요)</label>
         <div className="note" style={{ marginBottom: 6 }}>
-          {last ? <span>직전 발급 번호: <b>{last.text}</b> ({String(last.at || '').slice(0, 10)} · {last.title})</span> : '발급 이력이 아직 없어요.'}
+          「자동 발급」 = 만들기를 누를 때 공문 대장에서 다음 번호를 받아 넣고 대장에 남겨요. 「직접 입력」 = 이미 받아 둔 번호를 적으면 대장의 그 줄에 이 착수계를 연결해요.
+          {last ? <span> · 직전 착수계 번호: <b>{last.text}</b> ({String(last.at || '').slice(0, 10)})</span> : null}
         </div>
         {f.vias.map(function(v, i) {
+          var locked = !!v.letter;
           return (
-            <div key={i} className="row" style={{ marginBottom: 6 }}>
-              <input className="fi sm" style={{ flex: 2, minWidth: 140 }} placeholder="경유 (예: 건설과장)" value={v.name} onChange={function(e) { set('vias', f.vias.map(function(x, j) { return j === i ? Object.assign({}, x, { name: e.target.value }) : x; })); }} />
-              <input className="fi sm" style={{ width: 90 }} placeholder="번호" value={v.docNo} onChange={function(e) { set('vias', f.vias.map(function(x, j) { return j === i ? Object.assign({}, x, { docNo: e.target.value }) : x; })); }} />
-              <span className="note">{def.docNo(v.docNo, f.issueDate || f.startDate)}</span>
-              <button className="btn btn-d sm" onClick={function() { set('vias', f.vias.filter(function(x, j) { return j !== i; })); }}>삭제</button>
+            <div key={i} className="via-row">
+              <input className="fi sm" style={{ flex: '1 1 130px', minWidth: 120 }} placeholder="경유 (예: 건설과장)" value={v.name} onChange={function(e) { setVia(i, { name: e.target.value }); }} />
+              <select className="fi sm" style={{ width: 104 }} value={v.mode} disabled={locked} title={locked ? '번호를 받은 경유는 방식을 바꿀 수 없어요' : ''}
+                onChange={function(e) { setVia(i, { mode: e.target.value }); }}>
+                <option value="auto">자동 발급</option>
+                <option value="manual">직접 입력</option>
+              </select>
+              {locked
+                ? <span className={'tag ' + (v.letter.fixed ? 'tag-g' : 'tag-ok')} title={v.letter.fixed ? '발급 이력에 들어간 번호 — 다시 내려받아도 그대로' : '이번에 받은 번호 — 만들기에 실패해도 다시 누르면 같은 번호'}>
+                    {def.docNo(String(v.letter.seq), f.issueDate || f.startDate)}{v.letter.fixed ? ' (그대로)' : ' 받음'}</span>
+                : v.mode === 'manual'
+                  ? <span><input className="fi sm" style={{ width: 80 }} placeholder="번호" value={v.docNo} onChange={function(e) { setVia(i, { docNo: e.target.value }); }} />
+                      <span className="note"> {v.docNo.trim() ? def.docNo(String(DocLetters.parseNo(v.docNo) || v.docNo), f.issueDate || f.startDate) : ''}</span></span>
+                  : <span className="note">만들 때 받음</span>}
+              <input className="fi sm" style={{ flex: '2 1 220px', minWidth: 180 }} placeholder="대장 제목" value={viaTitle(v)} disabled={locked}
+                title={locked ? '대장에 들어간 제목 — 공문 대장에서 비고로 고치세요' : '공문 대장에 남는 제목(비우면 기본값)'}
+                onChange={function(e) { var t = e.target.value; setVia(i, t.trim() ? { title: t, titleAuto: false } : { title: '', titleAuto: true }); }} />
+              {!reissue && <button className="btn btn-d sm" onClick={function() { removeVia(i); }}>삭제</button>}
             </div>
           );
         })}
-        <button className="btn btn-s sm" onClick={function() {
-          var used = f.vias.map(function(v) { return numOf(v.docNo) || 0; }).concat([last ? last.n : 0]);
-          var mx = Math.max.apply(null, used);
-          set('vias', f.vias.concat([{ name: '', docNo: mx ? String(mx + 1) : '' }]));
-        }}>+ 경유 추가</button>
+        {!reissue && <button className="btn btn-s sm" onClick={function() { set('vias', f.vias.concat([newVia('')])); }}>+ 경유 추가</button>}
+        {reissue && <div className="note">다시 내려받기 중에는 경유를 더하거나 지울 수 없어요(번호 그대로). 새 착수계는 위 「새로 만들기」.</div>}
       </div>
 
       <div className="card">
@@ -1600,33 +1773,89 @@ function ChaksuView() {
       <div className="card">
         <div className="st"><span className="no">6</span>만들기</div>
         <Warn list={preWarn} />
-        <button className="btn btn-p" onClick={generate} disabled={busy || !tpl.ok}>{busy ? '만드는 중…' : '⬇ HWPX 내려받기'}</button>
+        {reissue && <div className="al al-i" style={{ marginBottom: 10 }}>지금은 <b>다시 내려받기</b>예요 — 발급 이력({String(reissue.at || '').slice(0, 10)})의 번호 {(reissue.numbers || []).join(', ') || '(없음)'} 그대로 만들고 새 번호를 받지 않아요.</div>}
+        <div className="row">
+          <button className="btn btn-p" onClick={generate} disabled={busy || !tpl.ok}>{busy ? '만드는 중…' : reissue ? '⬇ 다시 내려받기 (번호 그대로)'
+            : f.vias.some(function(v) { return !v.letter && v.mode !== 'manual'; }) ? '⬇ 번호 받고 HWPX 만들기' : '⬇ HWPX 만들기'}</button>
+          {reissue && <button className="btn btn-s" disabled={busy} onClick={startNew}>＋ 새로 만들기 (새 착수계)</button>}
+        </div>
         {confirm && (
           <div className="modal-bg">
             <div className="modal" style={{ maxWidth: 560 }}>
               <h3>내려받기 전에 확인하세요</h3>
               <Warn list={confirm.list} cls="al-w" />
               <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
-                <button className="btn btn-s" onClick={function() { setConfirm(null); setBusy(false); setResult({ cls: 'al-i', list: ['내려받지 않았어요. 고친 뒤 다시 만드세요.'] }); }}>취소</button>
+                <button className="btn btn-s" onClick={function() { var st = confirm.stop; setConfirm(null); if (st) st(); else { setBusy(false); setResult({ cls: 'al-i', list: ['내려받지 않았어요. 고친 뒤 다시 만드세요.'] }); } }}>취소</button>
                 <button className="btn btn-p" onClick={function() { var go = confirm.go; setConfirm(null); go(); }}>그래도 내려받기</button>
               </div>
             </div>
           </div>
         )}
         {result && <div style={{ marginTop: 12 }}><Warn list={result.list} cls={result.cls} /></div>}
+        {numDlg && (
+          <div className="modal-bg">
+            <div className="modal" style={{ maxWidth: 600 }}>
+              <h3>직접 입력한 번호 확인</h3>
+              {numDlg.items.map(function(c, k) {
+                return (
+                  <div key={k} className={'al ' + (c.state === 'link' ? 'al-s' : c.state === 'used' ? 'al-w' : 'al-i')} style={{ marginBottom: 6 }}>
+                    <b>{c.via || '(경유)'} · {LetterDoc.docNo(DocLetters.yearOf(f.issueDate || f.startDate), c.seq)}</b><br />
+                    {c.state === 'link' && <span>대장에 있는 번호예요({DocLetters.describe(c.row)}). 이 착수계에 연결해요.</span>}
+                    {c.state === 'used' && <span>⚠ 이미 다른 공문이 쓰는 번호예요({DocLetters.describe(c.row)}). 대장에는 연결하지 않고 서류에만 넣어요 — 번호가 맞는지 확인하세요.</span>}
+                    {c.state === 'missing' && <label style={{ cursor: 'pointer' }}>
+                      <input type="checkbox" checked={c.create} onChange={function(e) { var v = e.target.checked; setNumDlg(Object.assign({}, numDlg, { items: numDlg.items.map(function(x, j) { return j === k ? Object.assign({}, x, { create: v }) : x; }) })); }} />
+                      {' '}대장에 없는 번호예요. 이 번호로 대장에 새 줄을 만들어요(제목 「{viaTitle(f.vias[c.key])}」).</label>}
+                  </div>
+                );
+              })}
+              <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+                <button className="btn btn-s" onClick={function() { numDlg.done(null); }}>취소</button>
+                <button className="btn btn-p" onClick={function() { numDlg.done(numDlg.items); }}>계속</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {failDlg && (
+          <div className="modal-bg">
+            <div className="modal" style={{ maxWidth: 560 }}>
+              <h3>{failDlg.msg ? '서류를 만들지 못했어요' : '내려받지 않았어요'}</h3>
+              {failDlg.msg && <Warn list={[failDlg.msg]} cls="al-e" />}
+              <p style={{ margin: '10px 0' }}>공문 대장에서 받은 번호 <b>{failDlg.letters.map(function(l) { return l.doc_no; }).join(', ')}</b> 를 어떻게 할까요?</p>
+              <div className="note">그대로 두면 고친 뒤 다시 만들 때 같은 번호를 써요. 취소하면 대장에 「취소」로 남고, 다시 만들 때 새 번호를 받아요.</div>
+              <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+                <button className="btn btn-s" onClick={failDlg.drop}>번호 취소</button>
+                <button className="btn btn-p" autoFocus onClick={failDlg.keep}>그대로 두고 다시 시도</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {ask && (
+          <div className="modal-bg">
+            <div className="modal" style={{ maxWidth: 480 }}>
+              <h3>{ask.title}</h3>
+              <p>{ask.text}</p>
+              <div className="row" style={{ justifyContent: 'flex-end', marginTop: 12 }}>
+                {ask.buttons.map(function(b, k) { return <button key={k} className={'btn ' + (b.primary ? 'btn-p' : 'btn-s')} onClick={function() { ask.done(b.value); }}>{b.label}</button>; })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="card">
         <div className="st">발급 이력 <span className="tag tag-g">최근 {logs.length}건</span></div>
         <div className="tbl-wrap">
           <table className="tb">
-            <thead><tr><th>일시</th><th>서류</th><th>용역명</th><th>문서번호</th><th>만든 사람</th></tr></thead>
+            <thead><tr><th>일시</th><th>서류</th><th>용역명</th><th>문서번호</th><th>만든 사람</th><th></th></tr></thead>
             <tbody>
               {logs.map(function(l) {
                 var d = DocDefs.get(l.doc_type);
-                return <tr key={l.id}><td>{String(l.created_at).slice(0, 16).replace('T', ' ')}</td><td>{d ? d.name : l.doc_type}</td><td style={{ whiteSpace: 'normal' }}>{l.title}</td><td>{(l.doc_numbers || []).join(', ')}</td><td>{l.created_by_name}</td></tr>;
+                var dt = l.detail || {};
+                return <tr key={l.id}><td>{String(l.created_at).slice(0, 16).replace('T', ' ')}</td><td>{d ? d.name : l.doc_type}{dt.reissue_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 내려받음</span> : null}</td>
+                  <td style={{ whiteSpace: 'normal' }}>{l.title}</td><td>{(l.doc_numbers || []).join(', ')}</td><td>{l.created_by_name}</td>
+                  <td>{dt.input && l.doc_type === def.key ? <button className="btn btn-s sm" disabled={busy} title="번호를 새로 받지 않고 이 이력 그대로 다시 만들기" onClick={function() { loadLog(l.id); }}>다시 내려받기</button> : null}</td></tr>;
               })}
-              {!logs.length && <tr><td colSpan="5" className="loading">아직 없어요.</td></tr>}
+              {!logs.length && <tr><td colSpan="6" className="loading">아직 없어요.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -2402,7 +2631,7 @@ function SiteDialog({ value, onDone }) {
 const LT_HON = ['청', '공사', '본부', '공단', '원', '사업소', '사'];
 const LT_SIGN_KEY = PREFIX + '_letter_sign_';      // + 부서 → [{pos,name}] (칸 수 그대로, 최대 LetterDoc.SIGN_MAX)
 const LT_HEAD_MSG = '수신이 기관의 장인지 확인해 주세요.';
-const LT_COLS = 'id,year,seq,doc_no,issued_date,kind,recipient,via,title,body,attachments,opts,dept,sign_lines,cooperation,disclosure,project_id,author_id,author_name,note,status,cancel_reason,imported,created_at,updated_at';
+const LT_COLS = 'id,year,seq,doc_no,issued_date,kind,recipient,via,title,body,attachments,opts,dept,sign_lines,cooperation,disclosure,project_id,author_id,author_name,note,status,cancel_reason,imported,doc_type,doc_log_id,created_at,updated_at';
 
 // 글꼴·서식·로고·직인 — 한 번만 받는다(화면이 바뀌어도 그대로)
 const LT_RES = (function() {
@@ -2927,6 +3156,14 @@ function LetterNumbers({ book, dlg, onSaved }) {
   );
 }
 
+// 서류 공문(착수계 등) 표시 — 그 서류 권한이 있으면 눌러서 발급 이력(다시 내려받기)으로
+function ltDocBadge(r) {
+  var d = DocDefs.get(r.doc_type), label = (d && d.letter && d.letter.label) || (d && d.name) || r.doc_type;
+  var key = r.doc_type, can = Sysbar.sectionTabs('docs', ltUser()).some(function(t) { return t.key === key; });
+  if (!r.doc_log_id || !can) return <span className="lt-badge d" title={r.doc_log_id ? label + ' 안의 공문' : label + ' 공문(발급 이력 연결 전)'}>{label}</span>;
+  return <a className="lt-badge d" href={'#' + key + '/log/' + r.doc_log_id} title={label + ' 발급 이력 열기(다시 내려받기)'}>{label} ↗</a>;
+}
+function ltUser() { try { return Sysbar.Auth.getSession() || null; } catch (e) { return null; } }
 // ── ③ 공문 대장 ─────────────────────────────────────────────────
 function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
   var curY = new Date().getFullYear();
@@ -3031,6 +3268,8 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
                   <td className="st">{r.recipient || ''}{r.via ? <span className="jg-small"> (경유 {r.via})</span> : null}</td>
                   <td><span className="st">{r.title || ''}</span>
                     {r.kind === 'letter' && <span className="lt-badge l">공문 작성</span>}
+                    {r.doc_type && ltDocBadge(r)}
+                    {r.imported && <span className="lt-badge x" title="예전 엑셀 대장에서 가져온 줄 — 파일 없음">엑셀</span>}
                     {cx && <span className="lt-badge c" title={r.cancel_reason || ''}>취소{r.cancel_reason ? ': ' + r.cancel_reason : ''}</span>}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{r.author_name || ''}</td>
                   <td>{noteEd && noteEd.id === r.id
@@ -3053,7 +3292,8 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
         </table>
       </div>
       <p className="jg-small" style={{ marginTop: 6 }}>공문은 지우지 않고 「취소」로 남깁니다(줄이 그어져 보이고 엑셀 비고에 사유가 들어갑니다). 고치기·취소는 작성자와 관리 권한이 있는 사람만 할 수 있습니다.
-        「공문 작성」 표시가 없는 줄은 번호만 받은 공문(예전 대장 포함)이라 파일이 없습니다.</p>
+        「공문 작성」 표시가 없는 줄은 번호만 받은 공문(「엑셀」 = 예전 엑셀 대장에서 가져온 줄)이라 파일이 없습니다.
+        「착수계」 같은 서류 표시 줄은 그 서류 안에 공문이 들어 있어 여기서 고치지 않고, 눌러서 그 서류의 발급 이력(다시 내려받기)으로 갑니다.</p>
       {cancel && <LetterCancelDialog row={cancel} onDone={function(v) { if (v) doCancel(v); else setCancel(null); }} />}
     </div>
   );

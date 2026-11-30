@@ -151,6 +151,11 @@
       { key: 'cems', label: 'CEMS 입력증명서', on: false }
     ],
     docNo: function (num, date) { return F.docNo(num, date, CHAKSU.docNoPrefix); },
+    // 공문 대장 연동(doc-letters.js · DB doc_letter_perm 'chaksu' → docs_chaksu). 제목 기본값 = 「용역명 착수계(건설과)」(경유 끝 「장」 뺌)
+    letter: {
+      docType: 'chaksu', label: '착수계',
+      titleOf: function (title, via) { var v = String(via || '').replace(/\s+/g, '').replace(/장$/, ''); return (title ? title + ' ' : '') + '착수계' + (v ? '(' + v + ')' : ''); }
+    },
     isSurveyOnly: function (lics) { return !!lics && lics.length === 1 && lics[0].name === SURVEY; },
     fileName: function (v) { return String(v['용역명'] || '착수계').replace(/[\\\/:*?"<>|]/g, '_') + '_착수계.hwpx'; },
     rows: {

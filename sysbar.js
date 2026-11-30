@@ -1,7 +1,8 @@
 /**
- * SYSBAR MODULE v3.21
+ * SYSBAR MODULE v3.22
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.22 (2026-11-30): APP_VERSION 2.18.0 — 공문 대장 엑셀(2026) 가져오기 + 서류(착수계) ↔ 공문 대장 번호 연동(docs.html · doc-letters.js). 이 파일 기능 변경 없음.
  * v3.21 (2026-11-30): 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계 하위 탭, SECTION_TABS.docs). 관리포털 「서류작성」(admin-docs.html)·
  *   업무관리 하위 「서류작성」 삭제. 서류별 권한 키 docs_letter · docs_photo · docs_chaksu · docs_contract(옛 docs 키 대체), 권한 탭 그룹 「서류작성」.
  *   볼 수 있는 하위 탭이 없으면(협력업체 등) 메뉴 자체를 숨긴다. syncAppSettings 가 doc_writer_teams 도 복사. APP_VERSION 2.17.0
@@ -90,7 +91,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.17.0';
+  var APP_VERSION = '2.18.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [

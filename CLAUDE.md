@@ -97,6 +97,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.18.0 · 2026-11-30 · 공문 대장 엑셀(2026) 가져오기(5행 추가 — 241~245) · 서류 ↔ 공문 대장 번호 연동(공통 구조 doc-letters.js, 첫 서류 착수계 — 경유처마다 자동 발급/직접 입력, 실패 창, 다시 내려받기) · 대장 「엑셀」·「착수계」 표시
   - 2.17.0 · 2026-11-30 · 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계) 신설 · 관리포털·업무관리에서 서류작성 삭제(옛 주소는 새 탭으로) · 서류별 권한 키 docs_letter·docs_photo·docs_chaksu·docs_contract(옛 docs 대체) · 권한 탭 「서류작성」 그룹
   - 2.16.0 · 2026-11-30 · 연차관리 직원 관리 — 퇴사일 칸(관리자 + staff 권한) · 연차 대상(외부인원) 분리(users.leave_eligible) · 퇴사자/외부인원 보기 토글 · 대시보드·통계·팀 인원·결재 숫자·겹침 알림에서 제외(지난 기록은 그대로)
   - 2.15.0 · 2026-11-18 · (keep-login 후속) 데스크탑 앱 비활동 화면 잠금 — 앱 안에서 비활동 N분(`app.config.json lockIdleMinutes`, 기본 60, desk_config 로 전달, 0=끔)이면 「지금 잠그기」와 같은 잠금 화면을 띄운다(로그아웃 아님, 잠금 중에도 결재 알림 감시는 그대로). 잠금은 웹(sysbar.js)에 있어 기존 설치 앱에도 새 sysbar.js 로 적용 · 데스크탑 앱 1.4.0 은 시간 설정만 더함
@@ -179,6 +180,25 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 공문 대장 엑셀 가져오기(2026) + 서류 ↔ 공문 대장 번호 연동 (2026-11-30, v2.18.0, sysbar.js `?v=2026113003`)
+- **엑셀 가져오기(1회 완료)**: 원본 `security-fix\gongmun_ledger_20261130.xls`(읽기만) 시트 「공문발송대장(2026)」만. 대장에 같은 연도·번호가 이미 있으면 **DB 가 이김**(넣지 않고 보고서에 차이 표),
+  번호만 있고 내용 없는 줄은 건너뜀, 날짜 빈 줄은 앞 줄 날짜 + 비고 「날짜 미기재(엑셀)」. 넣은 행 = `kind number_only` · `imported true` · `opts.import = 'excel_2026_20261130'`(+ `xrow`), 작성자는 이름이 정확히 한 명일 때만.
+  결과 = 5행(241~245) 추가, 다시 돌려도 0행. 산출물 저장소 밖 `security-fix\180~182_letters_import_*`(롤백 = 그 표시 행만). **2024·2025 시트는 가져오지 않음**(승우 결정).
+  대장 화면: 가져온 줄 = 회색 「엑셀」 표시(파일 없음 — 보기·비고·취소만).
+- **서류 ↔ 공문 대장 공통 구조**(준공계·선금신청서·청구서도 같은 길):
+  - DB(`security-fix\183~186_doc_letters_*`): `official_letters` 에 `doc_type`(서류 키)·`doc_log_id`(→ `doc_issue_logs.id`), `kind` 에 `'doc'`(서류 안 공문, `doc_type` 필수).
+    권한 = **`doc_letter_can(서류)` = `docs_letter` OR 그 서류 키**(`doc_letter_perm(서류)` 가 서류 키 → 권한 키). `issue_letter_numbers` 는 줄마다 권한(서류 공문 = doc_letter_can, 그 밖 = docs_letter) — 연도 잠금 그대로.
+    함수 `doc_letter_lookup`(직접 입력 번호 확인) · `doc_letter_register`(대장에 없는 번호로 줄 만들기 — 이미 받은 범위 안만) · `doc_letters_link`(내 발급 이력 ↔ 연결 안 된 줄) · `doc_letters_cancel`(연결 전 · 내가 받은 서류 공문만).
+    `doc_type`·`doc_log_id` 는 수정 지킴이 트리거가 막는다(link 함수만 GUC `kbsys.letter_link` 로 바꿈). 대장 보기는 그대로 `docs_letter`.
+  - 화면 공통 = **`doc-letters.js`(전역 `DocLetters`)**: issue · lookup · register · link · cancel · classify(연결/다른 공문이 씀/대장에 없음/아직 안 받은 번호) · parseNo · titleOf · describe.
+  - 착수계(docs.html `makeChaksuDoc`): 경유처마다 「자동 발급」(기본 — 만들 때 받음) / 「직접 입력」(대장에 있으면 연결, 없으면 새 줄 만들기 물음(기본 예), 다른 공문 번호면 경고만), 대장 제목 기본값 `{용역명} 착수계({경유처에서 「장」 뺀 것})`(고칠 수 있음).
+    순서 = 번호 → 서류 → 발급 이력(`detail.letters` · `detail.input` = 다시 만들 입력 전부) → 연결. 만들기 실패·확인 창 취소 = 「그대로 두고 다시 시도」(같은 번호, 기본) / 「번호 취소」.
+    만든 뒤·발급 이력 「다시 내려받기」·대장 「착수계 ↗」(주소 `docs.html#chaksu/log/<id>`) = **번호 그대로**(새로 안 받음, 이력에 `reissue_of`), 「＋ 새로 만들기」 = 새 착수계. 예전 이력(`detail.input` 없음)은 안내만.
+    서류 공문 줄은 공문 작성 화면에서 고치지 않음(PDF·HWPX·고치기·복사 없음 — 취소·비고만).
+  - **새 서류 붙이기**: ① doc-defs.js 그 서류 정의에 `letter: { docType, label, titleOf(title, via) }` ② DB `doc_letter_perm()` 에 서류 키 → 권한 키 한 줄(스냅샷·롤백·시험) ③ 화면은 착수계처럼 `DocLetters` 함수만(경유 줄·실패 창·다시 내려받기는 착수계 코드를 본뜸).
+- 시험: DB 역할 시험 22/22(적용 전·후, 롤백) · 동시 발급 psql 두 개(줄 섬, 겹침 없음) · 헤드리스(가짜 DB) 30/30 — 저장소 밖 `security-fix\doc_letters_test\`. 보고서 `security-fixeport_latest.md`. 백업 `backup/*_20261130_3.*`.
+- DB 변경은 psql 로 적용해 MCP 이주 목록에는 없다(파일은 security-fix).
 
 ### 상위 메뉴 「서류작성」 + 서류별 권한 (2026-11-30, v2.17.0, sysbar.js `?v=2026113002`)
 - **메뉴**: `SYS_MENUS` 에 `docs`(업무관리와 내 정보관리 사이, `hideEmpty` — 볼 수 있는 하위 탭이 없으면 메뉴 자체를 숨김, 협력업체도 숨김). 하위 탭 = **`SECTION_TABS.docs`**
