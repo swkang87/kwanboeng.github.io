@@ -134,6 +134,16 @@
   - 2.1.0 · 2026-10-26 · 비회원 둘러보기 화면(guest.html) — 로그인 없이 메뉴 구조만
   - 2.0.1 · 2026-10-23 · 시작점 — 왼쪽 메뉴 지금 화면 메뉴도 접기 + 회사명 아래 버전 표시
 
+### 배포 절차 — 착수계 서식 자동 업로드 (2026-11-30~)
+- **착수계 `templateVersion`(doc-defs.js)이 바뀌는 작업이면, 배포 단계에서 Claude Code 가 서식을 직접 올린다**(승우에게 「서식 올리기」를 맡기지 않음).
+- 방법: 이 PC 에 **이미 로그인된 Supabase CLI(또는 MCP)** 로 버킷 `doc-templates` 의 `chaksu.hwpx` 를 `docs-work\올릴서식\chaksu.hwpx` 로 덮어쓰기(contentType `application/hwp+zip`, 캐시 0).
+  **직원·관리자 계정 비밀번호, 브라우저에 저장된 로그인, service_role 키 등 비밀값은 쓰지 않는다.**
+- 올린 뒤 확인: ① `storage.objects` 메타데이터의 크기·`updated_at` 이 올릴 파일과 맞는지(파일 내용 조회는 하지 않음) ② 올릴 파일 `content.hpf` 의 `kbsys-template` 표시 = doc-defs `templateVersion`
+  ③ 서류작성 화면 서식 줄에 새 버전이 뜨는지(로그인 필요하면 보고서 「승우 확인 필요」에).
+- **CLI 로 올릴 수 없으면** 그 이유를 보고서 맨 위(결과 한 줄 바로 아래)에 쓰고 지금처럼 승우에게 화면 「서식 올리기」를 요청한다.
+- 현재 상태(2026-11-30 확인): **이 PC 에 Supabase CLI 미설치 · 로그인 토큰 없음**, Supabase MCP 에는 Storage 파일 올리기 도구가 없다(SQL 로는 파일 내용을 넣을 수 없음)
+  → 지금은 올릴 수 없다. 쓰려면 승우가 한 번 `npm i -g supabase` + `supabase login`(브라우저 인증, 토큰은 이 PC 에만) 을 해 두면 된다.
+
 ### 산출물 위치
 **보안 작업 산출물은 저장소 밖** `C:\Users\kwanb\Desktop\kbsys\security-fix\` 에 둔다.
 스냅샷·수정 SQL·롤백 SQL·검증 SQL·테스트 체크리스트 전부 해당. 저장소 밖에 두므로 커밋 대상이 아니다
