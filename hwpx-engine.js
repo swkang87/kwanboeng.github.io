@@ -344,8 +344,14 @@
   }
 
   /* ---- 반복 표 행 ---- */
+  // 행 자신의 글자(칸 안에 든 다른 표의 글자는 뺌 — 표 안 표의 반복 행 표시를 바깥 행이 가져가지 않게)
+  function ownText(tr) {
+    var s = '';
+    (function w(nd) { if (nd.t === 'text') { s += unesc(nd.v); return; } if (!nd.c || nd.n === 'hp:tbl') return; nd.c.forEach(w); })({ t: 'el', c: tr.c });
+    return s;
+  }
   function rowMarker(tr) {
-    var m = /\{\{#행:([^{}]+)\}\}/.exec(textOf(tr));
+    var m = /\{\{#행:([^{}]+)\}\}/.exec(ownText(tr));
     return m ? m[1] : null;
   }
   function cellAddr(tc) { return kid(tc, 'hp:cellAddr'); }
@@ -367,7 +373,7 @@
     // {{#끝행}}: 테두리 견본 행을 떼어 둔다
     var lastBf = null;
     for (var li = 0; li < trs.length; li++) {
-      if (textOf(trs[li]).indexOf('{{#끝행}}') < 0) continue;
+      if (ownText(trs[li]).indexOf('{{#끝행}}') < 0) continue;
       var lt = trs[li], lh = 0;
       lastBf = {};
       kids(lt, 'hp:tc').forEach(function (tc) {
@@ -899,8 +905,9 @@
       if (nd.n === 'hp:p') {
         paraStack.push(nd);
         // 쪽 맞추기: 바꾸기 전에 문단 글자를 「지금 값」·「기준값」 두 벌로 잡아 둔다
-        // 표 칸 안 글은 재지 않는다(칸 높이에 여유가 있어 줄이 늘어도 표가 그만큼 늘지 않음)
-        if (pf && !tcStack.length) {
+        // 표 칸 안 글은 재지 않는다(칸 높이에 여유가 있어 줄이 늘어도 표가 그만큼 늘지 않음).
+        // pageFit.cells 면 칸 안 글도 잰다(준공계처럼 쪽 전체가 표 한 칸인 서식 — 칸 높이가 고정이라 줄이 늘면 쪽이 넘침)
+        if (pf && (!tcStack.length || ctx.def.pageFit.cells)) {
           ctx._fitHit = false; ctx._fitKeys = {};
           nd._fitRuns = kids(nd, 'hp:run').map(function (r) {
             var s = kids(r, 'hp:t').map(tText).join('');
@@ -924,7 +931,7 @@
       nd.c.forEach(function (x) { w(x, nd); });
       if (nd.n === 'hp:p') {
         paraStack.pop();
-        if (pf && !tcStack.length) measurePara(ctx, nd, null);
+        if (pf && (!tcStack.length || ctx.def.pageFit.cells)) measurePara(ctx, nd, tcStack.length ? tcStack[tcStack.length - 1] : null);
         if (nd._dirty) dropLineseg(nd);
       }
       if (nd.n === 'hp:tc') tcStack.pop();

@@ -31,6 +31,8 @@
     bottom: function (d) { var p = parts(d); return p ? p.y + '.  ' + p.m + '.  ' + p.d + '.' : ''; },
     // 공문 시행일 · 재직증명서 생년월일 2026. 09. 03.
     dotted: function (d) { var p = parts(d); return p ? p.y + '. ' + p.m + '. ' + p.d + '.' : ''; },
+    // 준공계 제출일 2026년  08월  08일(샘플 그대로 두 칸씩)
+    korean_date: function (d) { var p = parts(d); return p ? p.y + '년  ' + p.m + '월  ' + p.d + '일' : ''; },
     // 생년월일 90.01.31
     birth: function (d) { var p = parts(d); return p ? p.y.slice(2) + '.' + p.m + '.' + p.d : ''; },
     // 입사일 09. 03. 03
@@ -347,7 +349,171 @@
     }
   };
 
-  var DEFS = [CHAKSU];
+  /* ---------------- 준공계 (2026-11-30, v2.19.0) ----------------
+   * 공문(경유처마다) · 준공계 · 준공검사원 · (선택) 성과품조서. 착수계와 같은 엔진·회사 값 고정 서식(우리 회사 전용).
+   * 서식 = docs-work/node/build_jungong.js 가 샘플(오봉산 마을안길, 한글로 HWPX 변환)에서 만든다. 준공사진 쪽은 서식에 없음(목록에만).
+   * 성과품조서 = 묶음(가. 나. …) + 줄(품명 · 규격 · 수량 · 단위). 미리 등록한 목록(DELIV_PRESETS)에서 골라 화면에서 고친다. */
+  var GANADA = '가나다라마바사아자차카타파하';
+  // 받침이 있으면 「과」, 없으면 「와」(귀 청과 · 귀 기관과 · 귀 교와)
+  function josaGwa(w) {
+    var c = String(w || '').slice(-1).charCodeAt(0);
+    return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 0) ? '와' : '과';
+  }
+  // 수신 → 「귀 청 / 귀 기관 / 귀 교」: …청장·구청장·군수·시장·도지사·교육장 = 청, …학교장·교장 = 교, 그 밖(사업소장·본부장·사장 등) = 기관
+  function gwiOf(receiver) {
+    var r = String(receiver || '').replace(/\s+/g, '');
+    if (!r) return '청';
+    if (/(학교장|교장)$/.test(r)) return '교';
+    if (/(청장|군수|시장|도지사|교육장)$/.test(r)) return '청';
+    return '기관';
+  }
+  var D = function (name, qty, unit, spec) { return { name: name, spec: spec || '', qty: qty === undefined ? '' : String(qty), unit: unit || '' }; };
+  var SUB = function (spec, qty, unit) { return { sub: true, name: '', spec: spec, qty: String(qty), unit: unit }; };
+  var ETC = '기    타';
+  var DESIGN = [D('설계설명서 및 시방서', 3, '부'), D('설계예산서 및 단가산출서', 3, '부'), D('수량산출서', 3, '부'), D('설계도면(A3)', 3, '부')];
+  // 샘플(2024~2026 제출본 36건)에서 뽑은 목록. key 는 프로젝트별 저장·발급 이력에 남는다(바꾸지 말 것)
+  var DELIV_PRESETS = [
+    { key: 'design', label: '실시설계 표준', groups: [{ title: '실시설계', items: DESIGN }, { title: ETC, items: [D('이동식 저장매체(USB)', 1, '식')] }] },
+    { key: 'design_cd', label: '실시설계 표준(CD)', groups: [{ title: '실시설계', items: DESIGN }, { title: ETC, items: [D('전산화 디스크 및 CD', 1, '식')] }] },
+    { key: 'precise', label: '정밀안전점검', groups: [{ title: '정밀안전점검', items: [D('보고서(요약보고서 포함)', 3, '부')] }, { title: ETC, items: [D('USB 또는 CD', 2, 'EA')] }] },
+    { key: 'safety', label: '안전점검', groups: [{ title: '안전점검', items: [D('보고서', 3, '부')] }, { title: ETC, items: [D('USB 또는 CD', 3, 'EA')] }] },
+    { key: 'uis', label: 'UIS DB구축', groups: [{ title: '', items: [D('기준점측량 성과철', 1, '식'), D('지하시설물 조사/측량 도면', 1, '식'), D('지하시설물 정위치편집파일', 1, '식'),
+      D('지하시설물 구조화편집파일', 1, '식'), D('지하시설물 위치측량성과', 1, '식'), D('완료보고서', 2, '부')] }] },
+    { key: 'permit', label: '기본조사(인허가)', groups: [{ title: '실시설계', items: [D('설계설명서 및 공사비 산출서', 3, '부'), D('설계도면(A3)', 3, '부')] },
+      { title: '각종 인․허가 서류', items: [D('실시계획인가 서류', 1, '식'), D('각종 인․허가 서류', 1, '식'), D('이동식 저장매체(USB)', 1, '식')] }] },
+    { key: 'school', label: '교육청 설계', groups: [{ title: '실시설계', items: [D('설계도면', 1, '부', '(A3 평철)'), SUB('(A3 반책)', 4, '부'), SUB('(A3 낱장접음)', 2, '부'),
+      D('공사내역서', 5, '부'), D('일위대가', 5, '부'), D('수량산출조서', 5, '부'), D('각종 계산서', 5, '부'), D('시방서', 5, '부'),
+      D('주요자재(재료)계획(검토)서', 1, '식'), D('공사예정 공정표', 1, '식'), D('CD', 3, '매')] }] },
+    { key: 'river', label: '하천 전수조사', groups: [{ title: '하천구역 점용 결과보고서', qty: '1', unit: '부', items: [D('과업 구간내 지장물 현황 조사표'), D('불법 점용 위치도'),
+      D('불법 점용 목록조서'), D('불법 점용 상세 현황조서(관리카드)'), D('점용 시설 상세 현황조서(관리카드)')] }, { title: ETC, items: [D('이동식 저장매체(USB)', 1, '식')] }] },
+    { key: 'none', label: '없음(감리 등)', groups: null }
+  ];
+  function cloneGroups(gs) { return gs ? JSON.parse(JSON.stringify(gs)) : null; }
+  function qtyText(o) { var q = String(o && o.qty != null ? o.qty : '').replace(/^\s+|\s+$/g, ''); return q ? ':   ' + q + ' ' + String(o.unit || '').replace(/^\s+|\s+$/g, '') : ''; }
+  // 성과품 묶음 → 표 줄: 묶음 제목 줄(가. …) · 품목 줄(▫ …) · 이어지는 줄(같은 품목의 다른 규격) · 묶음 사이 빈 줄
+  function delivRows(groups) {
+    var rows = [], letter = 0;
+    (groups || []).forEach(function (g, gi) {
+      var items = (g.items || []).filter(function (it) { return it && (String(it.name || '').trim() || String(it.spec || '').trim() || String(it.qty || '').trim()); });
+      var title = String(g.title || '').trim();
+      if (!title && !items.length) return;
+      if (rows.length) rows.push({ '품명': '', '규격': '', '수량': '' });
+      if (title) rows.push({ '품명': GANADA.charAt(letter++) + '. ' + title, '규격': '', '수량': qtyText(g) });
+      items.forEach(function (it) {
+        rows.push({ '품명': it.sub ? '' : '  ▫ ' + String(it.name || '').trim(), '규격': String(it.spec || '').trim(), '수량': qtyText(it) });
+      });
+    });
+    return rows;
+  }
+  var DELIV_FIT = 13;   // 성과품조서 쪽이 줄 높이 그대로 담는 줄 수(한글로 잼). 넘으면 쪽 맞추기가 줄 높이를 줄인다(하한 7mm)
+
+  var JUNGONG = {
+    key: 'jungonggye',
+    name: '준공계',
+    desc: '공문 · 준공계 · 준공검사원 · 성과품조서',
+    template: 'jungong.hwpx',
+    templateVersion: '2.19.0',
+    docNoPrefix: '관보',
+    deliverPresets: DELIV_PRESETS,
+    presetGroups: function (key) { var p = DELIV_PRESETS.filter(function (x) { return x.key === key; })[0]; return p ? cloneGroups(p.groups) : null; },
+    delivRows: delivRows,
+    gwiOf: gwiOf,
+    // 따로 붙이는 서류(붙임 목록에만): 준공사진(감리는 기본 끔)
+    attachments: [{ key: 'photo', label: '준공사진', on: true }],
+    docNo: function (num, date) { return F.docNo(num, date, JUNGONG.docNoPrefix); },
+    letter: {
+      docType: 'jungonggye', label: '준공계',
+      titleOf: function (title, via) { var v = String(via || '').replace(/\s+/g, '').replace(/장$/, ''); return (title ? title + ' ' : '') + '준공계' + (v ? '(' + v + ')' : ''); }
+    },
+    fileName: function (v) { return String(v['용역명'] || '준공계').replace(/[\\\/:*?"<>|]/g, '_') + '_준공계.hwpx'; },
+    // 쪽 맞추기: 공문은 본문 문단(빈 줄 → 장평), 준공계·검사원은 표 칸 안 문단(장평 → 줄 간격), 성과품조서는 줄 높이.
+    // slack = 아래 ref 값으로 만든 쪽을 이 PC 한글로 열었을 때 남는 높이(2026-11-30 잼, docs-work/jg/slack)
+    pageFit: {
+      ref: { '용역명': '오봉산 마을안길 도로개설(소1-19, 2-345호선) 실시설계용역', '수신': '부산광역시 강서구청장',
+             '계약금액': '일금 사천사백오십만원정 (￦ 44,500,000 )', '변경계약': ', 변경계약일자 : 2026/05/28' },
+      cells: true,   // 준공계·준공검사원은 쪽 전체가 표 한 칸 — 칸 안 글도 잰다(엔진 pageFit.cells)
+      shrink: ['용역명', '계약금액', '변경계약'],
+      ratios: [90, 85, 80],
+      minLineSpacing: 150,
+      margin: 100,
+      pages: [
+        // 공문 = 쪽 본문 맨 아래 줄 밑 35(거의 꽉 참) · 준공계 = 큰 칸 안쪽 4527 · 검사원 4047(− 한글 오차 여유)
+        // · 성과품조서 = 13줄일 때 칸 안쪽 3368(12줄 7114 에서 잼)
+        { label: '공문', match: ['준공계 제출'], slack: 0 },
+        { label: '준공계', match: ['준    공    계'], slack: 4300 },
+        { label: '준공검사원', match: ['준 공 검 사 원'], slack: 3800 },
+        { label: '성과품조서', match: ['성 과 품 조 서'], slack: 3100 }
+      ]
+    },
+    rows: {
+      '붙임': {},
+      '성과품': { fit: DELIV_FIT, squeeze: { cap: 999, fitMinH: MM(7) }, label: '성과품조서' }
+    },
+    pictures: {
+      // 공문 직인: 샘플 직인 그림의 가운데(대표이사 줄 위 빈 문단 기준)에 인영 18.6mm
+      '도장:회사@공문': { w: MM(18.6), h: MM(18.6), horzOffset: 34716 + Math.round((9921 - MM(18.6)) / 2), vertOffset: 587 + Math.round((9921 - MM(18.6)) / 2) },
+      // 준공계·준공검사원 「대표이사 … (印)」: 표 칸 안이라 그림을 위로 못 올려 바로 위 회사명 줄에 두고 (印) 가운데까지 내림 — 사용인감 17.5mm
+      '도장:회사@서류': { w: SEAL_CO, h: SEAL_CO, horzAlign: 'RIGHT', horzOffset: 1300, vertOffset: 740 }
+    },
+    // in = { title, amount, amountText, contractDate, changeDate(없으면 변경 구절 없음), startDate, endDate(계약상 준공일), actualDate(실준공일),
+    //        submitDate, issueDate, receiver, gwi('청'|'기관'|'교'), vias:[{name, docNo}], deliv:[묶음] 또는 null(성과품조서 없음),
+    //        attach:{photo}, sealImg(서류 도장), letterSealImg(공문 도장) }
+    build: function (inp) {
+      var warnings = [];
+      var vars = {};
+      var gwi = String(inp.gwi || gwiOf(inp.receiver)).replace(/\s+/g, '') || '청';
+      vars['용역명'] = inp.title || '';
+      vars['계약금액'] = inp.amountText || F.amount(inp.amount);
+      vars['계약일자'] = F.slash(inp.contractDate);
+      vars['변경계약'] = inp.changeDate ? ', 변경계약일자 : ' + F.slash(inp.changeDate) : '';
+      vars['착수일자'] = F.slash(inp.startDate);
+      vars['준공일자'] = F.slash(inp.endDate);
+      vars['실준공일자'] = F.slash(inp.actualDate);
+      vars['제출일'] = F.korean_date(inp.submitDate || inp.actualDate);
+      vars['시행일'] = F.dotted(inp.issueDate || inp.actualDate);
+      vars['수신'] = inp.receiver || '';
+      vars['귀'] = gwi;
+      vars['귀와'] = gwi + josaGwa(gwi);
+      vars['도장:회사'] = inp.sealImg || null;
+      vars['도장:회사@공문'] = inp.letterSealImg || null;
+      if (!inp.title) warnings.push('용역명이 비어 있어요.');
+      if (!vars['계약금액']) warnings.push('계약금액이 비어 있어요.');
+      ['계약일자', '착수일자', '준공일자', '실준공일자'].forEach(function (k) { if (!vars[k]) warnings.push(k + '가 비어 있어요.'); });
+      if (!inp.receiver) warnings.push('수신이 비어 있어요.');
+      if (inp.actualDate && inp.startDate && inp.actualDate < inp.startDate) warnings.push('실준공일자가 착수일자보다 앞이에요.');
+      if (!inp.sealImg) warnings.push('서류 도장이 없어요(고르지 않았거나 그림이 없음) — 「대표이사 (印)」 자리가 비어요.');
+
+      var rowsDeliv = inp.deliv ? delivRows(inp.deliv) : [];
+      var withDeliv = rowsDeliv.length > 0;
+      if (inp.deliv && !withDeliv) warnings.push('성과품조서에 줄이 없어 성과품조서 쪽과 붙임 줄을 뺐어요.');
+      var at = inp.attach || {};
+      var names = ['준공계', '준공검사원'];
+      if (withDeliv) names.push('성과품조서');
+      JUNGONG.attachments.forEach(function (a) { if (at[a.key]) names.push(a.label); });
+      var rowsAt = names.map(function (n, i) {
+        return { '붙임머리': i === 0 ? '붙임' : '', '번호': (i + 1) + '.', '붙임': n, '부수': i === names.length - 1 ? '1부.     끝.' : '1부.' };
+      });
+
+      var vias = (inp.vias || []).filter(function (v) { return v && (v.name || v.docNo); });
+      if (!vias.length) warnings.push('경유처가 없어 공문이 빠집니다.');
+      else if (!inp.letterSealImg) warnings.push('공문 도장이 없어요(고르지 않았거나 그림이 없음) — 공문 직인 자리가 비어요.');
+      vias.forEach(function (v) {
+        if (!String(v.docNo || '').trim()) warnings.push('경유 「' + (v.name || '(이름 없음)') + '」: 문서번호가 비어 있어요.');
+        if (!String(v.name || '').trim()) warnings.push('문서번호 ' + v.docNo + ' 의 경유처 이름이 비어 있어요.');
+      });
+      var blkLetter = vias.map(function (v) { return { '경유': v.name || '', '문서번호': JUNGONG.docNo(v.docNo, inp.issueDate || inp.actualDate) }; });
+      return {
+        title: (inp.title || '') + ' 준공계',
+        vars: vars,
+        rows: { '붙임': rowsAt, '성과품': rowsDeliv },
+        blocks: { '공문': blkLetter, '성과품': withDeliv ? [{}] : [] },
+        attachList: names,
+        warnings: warnings
+      };
+    }
+  };
+
+  var DEFS = [CHAKSU, JUNGONG];
   var API = { DEFS: DEFS, get: function (key) { return DEFS.filter(function (d) { return d.key === key; })[0] || null; }, F: F };
   root.DocDefs = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

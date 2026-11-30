@@ -91,7 +91,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.18.0';
+  var APP_VERSION = '2.19.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -160,6 +160,7 @@
       { key:'letter',  label:'공문',     icon:'✉️', svg:'doc',    show:function(c) { return c.can('docs_letter'); } },
       { key:'jungong', label:'준공사진', icon:'📷', svg:'folder', show:function(c) { return c.can('docs_photo'); } },
       { key:'chaksu',  label:'착수계',   icon:'📑', svg:'list',   show:function(c) { return c.can('docs_chaksu'); } },
+      { key:'jungonggye', label:'준공계', icon:'📋', svg:'doc', show:function(c) { return c.can('docs_chaksu'); } },
     ],
   };
   // section = 'project' | 'leave' | 'worklog', user = 로그인 사용자(없으면 이 창 세션)
@@ -225,7 +226,7 @@
     { key:'docs_letter',     group:'서류작성', label:'공문',               desc:'서류작성 → 공문: 공문 작성·번호 받기·공문 대장 보기 (본인 공문 고치기 포함)',               pages:['docs.html#letter'] },
     { key:'letter_admin',    group:'서류작성', label:'공문 대장 관리',      desc:'서류작성 → 공문: 다른 사람 공문 고치기·취소, 대장 비고 고치기 (공문 권한도 있어야 함)',      pages:['docs.html#letter'] },
     { key:'docs_photo',      group:'서류작성', label:'준공사진',           desc:'서류작성 → 준공사진 생성기',                                                           pages:['docs.html#jungong'] },
-    { key:'docs_chaksu',     group:'서류작성', label:'착수계',             desc:'서류작성 → 착수계: 착수계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기',            pages:['docs.html#chaksu'] },
+    { key:'docs_chaksu',     group:'서류작성', label:'착수계·준공계',       desc:'서류작성 → 착수계·준공계: 착수계·준공계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기', pages:['docs.html#chaksu', 'docs.html#jungonggye'] },
     { key:'docs_contract',   group:'서류작성', label:'계약서류',           desc:'서류작성 → 계약서류 (화면 준비 중 — 권한만 미리 둠)',                                    pages:[] },
     { key:'notice',          group:'메인메뉴', label:'공지 작성',          desc:'메인메뉴 공지 작성, 다른 사람 공지 수정·삭제 (본인 공지는 작성자도 가능)',               pages:['home.html'] },
     { key:'company_events',  group:'메인메뉴', label:'회사 일정',          desc:'메인메뉴 회사 일정 등록·수정·삭제',                                                    pages:['home.html'] },

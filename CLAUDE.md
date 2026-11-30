@@ -20,7 +20,7 @@
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
-    `docs_chaksu`(착수계 — 기술자 명부·회사 도장·장비·서식·발급 이력, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
+    `docs_chaksu`(착수계 + 준공계(2.19.0~) — 기술자 명부·회사 도장·장비·서식·발급 이력·프로젝트별 서류 기본값, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
   - 판정 순서(DB `has_perm('키')`): 고정 규칙(비활성·협력업체 → false, admin → true) → 사람 예외 → 부서 예외(`perm_overrides`)
     → 기본값 `perm_default_for` (= 도입 전 규칙): `tax`·`worklog_all` = admin + 팀장(role manager) /
     `project_admin`·`leave_approve`·`leave_admin`·`worklog_history`·`notice` = admin 만 /
@@ -97,6 +97,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.19.0 · 2026-11-30 · 서류작성 「준공계」(docs.html#jungonggye — 공문(경유처마다) · 준공계 · 준공검사원 · 성과품조서, 서식 jungong.hwpx 2.19.0) · 성과품 목록 프로젝트별 저장(doc_project_prefs) · 수신·경유 = 착수계 발급 이력 · 공문 대장 번호 연동 · 엔진 pageFit.cells(표 칸 안 글 쪽 맞추기) · 서식 올리기 스크립트 일반화(upload-template.js, 허용 chaksu·jungong)
   - 2.18.0 · 2026-11-30 · 공문 대장 엑셀(2026) 가져오기(5행 추가 — 241~245) · 서류 ↔ 공문 대장 번호 연동(공통 구조 doc-letters.js, 첫 서류 착수계 — 경유처마다 자동 발급/직접 입력, 실패 창, 다시 내려받기) · 대장 「엑셀」·「착수계」 표시
   - 2.17.0 · 2026-11-30 · 상위 메뉴 「서류작성」(docs.html — 공문 · 준공사진 · 착수계) 신설 · 관리포털·업무관리에서 서류작성 삭제(옛 주소는 새 탭으로) · 서류별 권한 키 docs_letter·docs_photo·docs_chaksu·docs_contract(옛 docs 대체) · 권한 탭 「서류작성」 그룹
   - 2.16.0 · 2026-11-30 · 연차관리 직원 관리 — 퇴사일 칸(관리자 + staff 권한) · 연차 대상(외부인원) 분리(users.leave_eligible) · 퇴사자/외부인원 보기 토글 · 대시보드·통계·팀 인원·결재 숫자·겹침 알림에서 제외(지난 기록은 그대로)
@@ -134,18 +135,20 @@
   - 2.1.0 · 2026-10-26 · 비회원 둘러보기 화면(guest.html) — 로그인 없이 메뉴 구조만
   - 2.0.1 · 2026-10-23 · 시작점 — 왼쪽 메뉴 지금 화면 메뉴도 접기 + 회사명 아래 버전 표시
 
-### 배포 절차 — 착수계 서식 자동 업로드 (2026-11-30~)
-- **착수계 `templateVersion`(doc-defs.js)이 바뀌는 작업이면, 배포 단계에서 Claude Code 가 서식을 직접 올린다**(승우에게 「서식 올리기」를 맡기지 않음).
-- **방법 = 저장소 밖 스크립트 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/upload-chaksu-template.js` 하나**(2026-11-30 승우 결정 A안). 그 폴더에서 `node upload-chaksu-template.js`
-  (`--check` = 올리지 않고 확인만). 서식 파일을 먼저 `docs-work/올릴서식/chaksu.hwpx` 에 둔다.
-  - 대상은 **`doc-templates/chaksu.hwpx` 한 경로만** — 스크립트 상수로 고정(인자로 못 바꿈), 삭제 기능 없음. 덮어쓰기 = Storage API `POST` + `x-upsert: true`(contentType `application/hwp+zip`, cache-control `max-age=0`).
+### 배포 절차 — 서류 서식(착수계·준공계) 자동 업로드 (2026-11-30~)
+- **서류 `templateVersion`(doc-defs.js — 착수계·준공계)이 바뀌는 작업이면, 배포 단계에서 Claude Code 가 서식을 직접 올린다**(승우에게 「서식 올리기」를 맡기지 않음).
+- **방법 = 저장소 밖 스크립트 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/upload-template.js` 하나**(2026-11-30 승우 결정 A안, 같은 날 준공계 작업에서 서식 이름 인자로 일반화).
+  그 폴더에서 `node upload-template.js chaksu.hwpx` / `node upload-template.js jungong.hwpx`(`--check` = 올리지 않고 확인만). 서식 파일을 먼저 `docs-work/올릴서식/<서식>` 에 둔다.
+  예전 이름 `upload-chaksu-template.js` 는 `chaksu.hwpx` 를 넘겨 주는 껍데기로 남김.
+  - 대상은 **허용 목록(스크립트 상수 `ALLOWED`: `chaksu.hwpx` → chaksu, `jungong.hwpx` → jungonggye)의 `doc-templates/<서식>` 경로만** — 목록 밖 이름(경로가 붙어도 파일 이름만 봄)은 키를 받기 전에 거절,
+    삭제 기능 없음. 새 서류 서식을 올리려면 이 목록에 한 줄을 더하는 것이 승우 확인 대상. 덮어쓰기 = Storage API `POST` + `x-upsert: true`(contentType `application/hwp+zip`, cache-control `max-age=0`).
   - 키 = 이 PC 에 로그인된 Supabase CLI 로 그 자리에서 받는 서버용 키(`projects api-keys --reveal`, 새 secret 키는 `apikey` 헤더만). **메모리에서만 쓰고 화면·파일·로그·커밋에 남기지 않는다**(출력·오류 문구에서 가림, 가려진 값이면 중단).
     **직원·관리자 계정 비밀번호, 브라우저에 저장된 로그인은 쓰지 않는다.** 스크립트를 고칠 때도 키를 출력하는 줄을 넣지 말 것.
   - 스크립트 순서: ① 올릴 파일 `content.hpf` 의 `kbsys-template` = doc-defs `templateVersion` — **다르면 키를 받기 전에 중단** ② 올리기 ③ 다시 내려받아 SHA256 = 올릴 파일
     ④ 화면 서식 줄과 같은 판정(목록 search + 내려받은 내용의 버전 표시 = templateVersion → 「만들기 열림」). 하나라도 틀리면 종료 코드 1·2.
 - **CLI 위치** = 저장소 밖 `C:/Users/kwanb/Desktop/kbsys/supabase-cli/`(npm 로컬 `supabase@3.1.0` · `jszip@3.10.1` 고정, 실행 = `node_modules/.bin/supabase.cmd`). 로그인 토큰은 Windows 자격 증명 관리자 `Supabase CLI:supabase`.
   CLI 의 `storage cp` 는 이미 있는 파일을 덮어쓰지 않아(409 Duplicate) 쓰지 않는다. 확인용으로는 `storage ls ss:///doc-templates/ --remote=<ref> --experimental`(로컬 경로는 상대 경로로).
-- 올린 뒤 보고서에: 스크립트 출력(크기·SHA256·버전·올린 시각), `storage.objects` 메타데이터, 그리고 「서류작성 → 착수계 서식 줄 새 버전」 화면 확인은 로그인이 필요하므로 「승우 확인 필요」에.
+- 올린 뒤 보고서에: 스크립트 출력(크기·SHA256·버전·올린 시각), `storage.objects` 메타데이터, 그리고 「서류작성 → 착수계/준공계 서식 줄 새 버전」 화면 확인은 로그인이 필요하므로 「승우 확인 필요」에.
 - **스크립트로 올릴 수 없으면**(CLI 로그아웃·키 받기 실패 등) 그 이유를 보고서 맨 위(결과 한 줄 바로 아래)에 쓰고 승우에게 화면 「서식 올리기」를 요청한다.
 
 ### 파일에 경로·역슬래시 쓰기 (2026-11-30~)
@@ -200,6 +203,24 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 서류작성 「준공계」 (2026-11-30, v2.19.0, sysbar.js `?v=2026113004`, 서식 jungong.hwpx 2.19.0)
+- **우리 회사 전용(화이트라벨 아님)** — 착수계와 같은 엔진(hwpx-engine.js)·서류 정의(doc-defs.js `JUNGONG`, 서류 키 **`jungonggye`** — 준공사진 탭 키 `jungong` 과 다름)·회사 값 고정 서식.
+  화면 = docs.html `makeChaksuDoc` 안 `JungongView`(서식 줄·도장·공문 대장 연동 코드를 착수계와 같이 씀) → `ChaksuDoc.Jungong`, 주소 `docs.html#jungonggye`(이력 `#jungonggye/log/<id>`).
+  권한 = **`docs_chaksu`**(착수계와 같은 사람 — SECTION_TABS.docs 에 `jungonggye`). 회사 도장·기술자 명부는 착수계 탭에서 관리.
+- **서식** = `docs-work/node/build_jungong.js`(저장소 밖)가 샘플 「오봉산 마을안길(강서구)」 HWPX(한글로 변환)에서 만든다. 공문 = `{{#블록:공문}}`(경유처마다, 제목 「준공계 제출」, 붙임 표 반복 행 + 마지막 「끝.」, 직인 `도장:회사@공문`, 주소 301호),
+  준공계·준공검사원 = 쪽 전체가 표 한 칸(용역명·계약금액·계약일자 + `{{변경계약}}` 구절·착수·준공·실준공일자·제출일 「2026년  08월  08일」·「{{수신}} 귀하」, 사용인감 `도장:회사@서류` 는 (印) 줄 위 회사명 줄에 두고 아래로 내림 — 칸 안 그림은 위로 못 올림),
+  성과품조서 = `{{#블록:성과품}}` 안 3칸 반복 표(품명·규격·수량). 준공사진 쪽은 서식에 없음(붙임 목록에만).
+- **엔진 추가(착수계 출력 그대로 — 2026-11-30 A·B·C·S 4벌 section XML 같음 확인)**: `pageFit.cells`(표 칸 안 문단도 줄 수를 잼 — 준공계·검사원은 장평 90→85→80 → 줄 간격 150% 까지),
+  반복 행 표시는 그 행 **자기 글자만**으로 찾음(`ownText` — 칸 안에 든 다른 표의 `{{#행:…}}` 을 바깥 행이 가져가 표 전체가 복제되던 오류).
+- **값**: 프로젝트(비고의 「계약일 …」·마지막 「[N차 변경 날짜]」, contracts 금액) 또는 계약서 PDF(변경계약서 = 변경계약일자·변경 후 총완수일). 준공일 = 총완수일, 실준공일 기본 오늘, 제출일·시행일 = 실준공일을 따라감(따로 고치면 그대로).
+  **수신·경유 = 그 프로젝트(없으면 같은 용역명)의 마지막 착수계 발급 이력** → 없으면 착수계 규칙(발주처·담당부서·기관관리번호). 경유 추가·삭제·▲▼. 귀 = `gwiOf`(학교장·교장 → 교, 청장·군수·시장·도지사·교육장 → 청, 그 밖 → 기관), 화면에서 바꿀 수 있음.
+  문서번호 = 착수계와 같은 `DocLetters` 흐름(자동 발급/직접 입력·실패 창·다시 내려받기 = 번호 그대로), 대장 제목 기본 `{용역명} 준공계({경유에서 「장」 뺀 것})`.
+- **성과품조서**: 묶음(가. 나. … — 제목·수량) + 줄(품명·규격·수량·단위, 「이어지는 줄」 = 품명 비움). 미리 등록한 목록 `DELIV_PRESETS`(실시설계 표준·CD·정밀안전점검·안전점검·UIS·인허가·교육청·하천 전수조사·없음 — key 는 저장값이라 바꾸지 말 것) + 화면 편집.
+  13줄(`DELIV_FIT`)이 넘으면 쪽 맞추기가 줄 높이를 줄인다(하한 7mm). **만들 때 프로젝트별로 저장** → 표 **`doc_project_prefs`**(project_id + doc_type, data jsonb, 보기·넣기·고치기 = `has_perm('docs_chaksu')`, 삭제 없음, `doc_touch` 트리거).
+  **감리(분류 「감리」 또는 용역명에 감리·건설사업관리) 기본 = 성과품 없음 · 준공사진 끔** → 붙임 2개.
+- DB(저장소 밖 `security-fix/192~195_jungong_*`, psql 적용): `doc_letter_perm` 에 `jungonggye` → `docs_chaksu` + `doc_project_prefs`. 역할 시험 10/10(적용 전·후, 롤백). 헤드리스(가짜 DB) 26/26 — `security-fix/jungong_test/`.
+  한글 PDF: 오봉산·만덕초읍·다목적구장(귀 교)·덕산 여과망(귀 기관)·하수도 감리(붙임 2)·덕상초(긴 성과품) + 긴 용역명·하천 = 모든 쪽 1쪽, 남은 표시 0. 보고서 `security-fix/report_latest.md`. 백업 `backup/*_20261130_5.*`.
 
 ### 공문 대장 엑셀 가져오기(2026) + 서류 ↔ 공문 대장 번호 연동 (2026-11-30, v2.18.0, sysbar.js `?v=2026113003`)
 - **엑셀 가져오기(1회 완료)**: 원본 `security-fix\gongmun_ledger_20261130.xls`(읽기만) 시트 「공문발송대장(2026)」만. 대장에 같은 연도·번호가 이미 있으면 **DB 가 이김**(넣지 않고 보고서에 차이 표),
