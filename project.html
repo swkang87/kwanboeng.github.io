@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120103"></script>
+<script src="sysbar.js?v=2026120104"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -98,6 +98,7 @@ button{cursor:pointer}
 .tag-진행중{background:#2563eb}
 .tag-중지{background:#94a3b8}
 .tag-완료{background:#6b7280}
+.tag-계약취소{background:#a8a29e}
 .tag-pm{background:var(--theme,#0f172a)}
 .tag-support{background:#64748b}
 .tag-contractor{background:#d97706}
@@ -283,7 +284,25 @@ const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KE
 
 // ─── Constants ───
 const CAT_COLOR = { '관급': '#2563eb', '사급': '#059669', '기술지원': '#d97706' };
-const STATUS_COLOR = { '진행중': '#2563eb', '중지': '#94a3b8', '완료': '#6b7280' };
+const STATUS_COLOR = { '진행중': '#2563eb', '중지': '#94a3b8', '완료': '#6b7280', '계약취소': Sysbar.projStatus.color('계약취소') };
+// 프로젝트 상태 (2026-12-01 「계약취소」) — 판정은 Sysbar.projStatus(config PROJECT_STATUS)
+const PS = Sysbar.projStatus;
+const STATUS_OPTS = PS.LIST;                          // 상태 고르기 칸
+const isOff = (p) => !!p && PS.isInactive(p.status);  // 진행 목록에서 빼는 상태(계약취소)
+// 상태가 바뀌면 변경 기록 한 줄(계약취소 사유 포함). 실패해도 저장은 그대로(콘솔만).
+async function logStatusChange(projectId, oldS, newS, note, userId) {
+  if (oldS === newS) return;
+  const { error } = await sb.from('change_logs').insert({ project_id: projectId, field_name: '상태', old_value: oldS || '', new_value: (newS || '') + (note ? ' · 사유: ' + note : ''),
+    changed_by: userId || null, created_at: new Date().toISOString() });
+  if (error) console.error('change_log insert error:', error.message);
+}
+// 프로젝트 삭제가 DB 에서 막힌 이유 — 'doc'(서류 발급 이력, doc_issue_logs 지킴이 트리거) · 'money'(수금·계약금액·지출 FK RESTRICT 23503) · null(그 밖)
+function projDeleteBlock(err) {
+  if (!err) return null;
+  if (err.code === '23503') return 'money';
+  if (/서류 발급 이력/.test(err.message || '')) return 'doc';
+  return null;
+}
 const EV_TYPES = ['보고회', '위원회', '협의', '측량', '납품', '기타'];
 const EV_ICON = { '보고회': '🚀', '위원회': '🏛️', '협의': '🤝', '측량': '📐', '납품': '📬', '기타': '📌' };
 const EV_COLOR = {
@@ -805,7 +824,7 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
       }
       return 0;
     };
-    const statusOrder = (s) => s === '진행중' ? 0 : s === '중지' ? 1 : 2;
+    const statusOrder = (s) => s === '진행중' ? 0 : s === '중지' ? 1 : PS.isInactive(s) ? 3 : 2;
 
     return projects
       .filter(p => {
@@ -825,6 +844,8 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
         if (memberPids !== null && !memberPids.has(p.id)) return false;
         // 완료 처리된 용역: 주간보고에 표시하지 않음 (과거 주 포함)
         if (p.status === '완료') return false;
+        // 계약취소: 주간보고에 올리지 않음(2026-12-01)
+        if (isOff(p)) return false;
         // 중지 프로젝트는 무조건 표시
         if (p.status === '중지') return true;
         // 이전 최신 보고가 100%면 제외
@@ -861,7 +882,7 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
   // 오늘 기준 14일 이내 과거 공정 (취소선 표시용)
   const todayStr = today();
 
-  const activeProjects = sortedProjects.filter(p => p.status !== '완료');
+  const activeProjects = sortedProjects.filter(p => p.status !== '완료' && !isOff(p));
   const thisWeekReports = reports.filter(r => r.week_date === selWeek);
   const avgPct = activeProjects.length > 0 ? Math.round(activeProjects.reduce((s,p) => { const r = getReport(p.id); return s + (r?.progress_pct || 0); }, 0) / activeProjects.length) : 0;
   const issueCount = thisWeekReports.filter(r => r.issues).length;
@@ -871,7 +892,8 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
     selWeek &&
     e.event_date >= selWeek &&
     e.event_date <= twoWeeksLater &&
-    (memberPids === null || memberPids.has(e.project_id))
+    (memberPids === null || memberPids.has(e.project_id)) &&
+    !isOff(projects.find(p => p.id === e.project_id))   // 계약취소 프로젝트 공정은 올리지 않음
   ).sort((a,b) => a.event_date.localeCompare(b.event_date));
 
   const handlePrint = () => {
@@ -1320,7 +1342,8 @@ function MonthlyCalendar({ gp, calDate, setCalDate, user, appData }) {
         setEvents(appData.events.filter(e => myPids.has(e.project_id)));
       } else {
         setProjects(pjData);
-        setEvents(appData.events);
+        const offPids = new Set(pjData.filter(isOff).map(p => p.id));   // 계약취소 프로젝트 공정은 달력에서 뺌(2026-12-01)
+        setEvents(appData.events.filter(e => !offPids.has(e.project_id)));
       }
       setAllMembers(mb);
       setLoading(false);
@@ -1718,7 +1741,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
   );
   const active = applySort(
     baseFiltered
-      .filter(p => p.status !== '완료')
+      .filter(p => p.status !== '완료' && !isOff(p))
       .filter(p => sf === 'all' || p.status === sf)
       .sort((a,b) =>
         sortKey !== 'default' ? 0 :
@@ -1731,7 +1754,9 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
   const completed = baseFiltered
     .filter(p => p.status === '완료')
     .sort((a,b) => (b.completed_at || b.end_date || '').localeCompare(a.completed_at || a.end_date || ''));
-  const filtered = sf === '완료' ? completed : sf === 'all' ? [...active, ...completed] : active;
+  const offList = baseFiltered.filter(isOff).sort((a,b) => String(b.status_changed_at || b.end_date || '').localeCompare(String(a.status_changed_at || a.end_date || '')));
+  // 계약취소 = 진행 목록에서 빼고, 전체 보기 맨 아래(회색) · 「계약취소」 단추로만 따로
+  const filtered = sf === '완료' ? completed : PS.isInactive(sf) ? offList : sf === 'all' ? [...active, ...completed, ...offList] : active;
 
   if (loading) return <Spinner />;
 
@@ -1742,7 +1767,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
         <h2 className="section-title" style={{ margin: 0 }}>📊 프로젝트 목록</h2>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 2 }}>
-            {['all','진행중','중지','완료'].map(s => (
+            {['all'].concat(STATUS_OPTS).map(s => (
               <button key={s} className="btn btn-sm" style={{ background: sf===s?'var(--theme,#0f172a)':'#fff', color: sf===s?'#fff':'#64748b', border: '1px solid #e2e8f0' }} onClick={() => setSf(s)}>{s==='all'?'전체':s}</button>
             ))}
           </div>
@@ -1786,7 +1811,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
         const pct = getPct(p.id), ne = getNext(p.id);
         const stopped = p.status === '중지';
         return (
-          <div key={p.id} className={`proj-card ${stopped?'stopped':''}`} style={{ borderLeftColor: stopped ? '#d1d5db' : CAT_COLOR[p.category], opacity: p.status==='완료'?0.55:1 }} onClick={() => handleGp(p.id)}>
+          <div key={p.id} className={`proj-card ${stopped?'stopped':''}`} style={{ borderLeftColor: stopped || isOff(p) ? '#d1d5db' : CAT_COLOR[p.category], opacity: p.status==='완료' || isOff(p) ? 0.55 : 1 }} onClick={() => handleGp(p.id)}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
               <div style={{ flex: 1, minWidth: 180 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}>
@@ -2063,7 +2088,7 @@ function MyProjects({ user, gp, appData }) {
     const pmOrd     = (pid) => { const n = userNameMap.get(pid) || ''; const i = PM_ORDER_MINE.indexOf(n); return i >= 0 ? i : 99; };
     const latestPct = (pid) => latestPctMap.get(pid)?.pct || 0;
     const sortList  = (list) => {
-      const active = list.filter(p => p.status !== '완료').sort((a, b) =>
+      const active = list.filter(p => p.status !== '완료' && !isOff(p)).sort((a, b) =>
         catOrd(a.category) - catOrd(b.category) ||
         pmOrd(a.pm_id)     - pmOrd(b.pm_id)     ||
         (a.status === '중지' ? 1 : 0) - (b.status === '중지' ? 1 : 0) ||
@@ -2071,7 +2096,7 @@ function MyProjects({ user, gp, appData }) {
       );
       const completed = list.filter(p => p.status === '완료')
         .sort((a, b) => (b.completed_at || b.end_date || '').localeCompare(a.completed_at || a.end_date || ''));
-      return [...active, ...completed];
+      return [...active, ...completed, ...list.filter(isOff)];   // 계약취소 = 맨 아래
     };
     if (user.role === 'admin') return sortList(allProjects);
     const pmIds = new Set(allProjects.filter(p => p.pm_id === user.id).map(p => p.id));
@@ -2170,7 +2195,7 @@ function MyProjects({ user, gp, appData }) {
         const ne = getNextEvent(p.id);
         const amPM = isPM(p.id);
         return (
-          <div key={p.id} className="my-proj-card" style={{ borderLeftColor: p.status === '완료' ? '#6b7280' : CAT_COLOR[p.category], opacity: p.status === '완료' ? 0.65 : 1 }}>
+          <div key={p.id} className="my-proj-card" style={{ borderLeftColor: p.status === '완료' || isOff(p) ? '#6b7280' : CAT_COLOR[p.category], opacity: p.status === '완료' ? 0.65 : isOff(p) ? 0.5 : 1 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
@@ -2436,8 +2461,10 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
         ? today()
         : form.status !== '완료' ? null : (project.completed_at || null),
     };
+    if (PS.isCanceled(form.status)) updates.status_note = (form.status_note || '').trim() || null;   // 계약취소 사유(바뀐 시각은 DB 트리거가)
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
     if (error) { setErr('저장 중 오류: ' + error.message); setLoading(false); return; }
+    await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
     // 프로젝트 저장은 이미 끝났으므로 PM 배정만 실패해도 목록은 갱신한다.
     const pmOldRes = await removeOldPmMember(project.id, project.pm_id, updates.pm_id);
     if (Sysbar.writeFailed(pmOldRes, '이전 PM 참여인원 해제')) { onSaved(); setLoading(false); return; }
@@ -2480,8 +2507,9 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
         <div className="form-group">
           <label className="form-label">상태</label>
           <select className="form-input" value={form.status || '진행중'} onChange={e => set('status', e.target.value)}>
-            <option>진행중</option><option>중지</option><option>완료</option>
+            {STATUS_OPTS.map(s => <option key={s}>{s}</option>)}
           </select>
+          {PS.isCanceled(form.status) && <input className="form-input" style={{ marginTop: 4 }} placeholder="취소 사유(선택)" value={form.status_note || ''} onChange={e => set('status_note', e.target.value)} />}
         </div>
       </div>
       <div className="form-row">
@@ -3213,8 +3241,10 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
         ? today()
         : form.status !== '완료' ? null : (project.completed_at || null),
     };
+    if (PS.isCanceled(form.status)) updates.status_note = (form.status_note || '').trim() || null;   // 계약취소 사유(바뀐 시각은 DB 트리거가)
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
     if (error) { setMsg('저장 오류: ' + error.message); setLoading(false); return; }
+    await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
     // 프로젝트 저장은 이미 끝났으므로 PM 배정만 실패해도 목록은 갱신한다.
     const pmOldRes = await removeOldPmMember(project.id, project.pm_id, updates.pm_id);
     if (Sysbar.writeFailed(pmOldRes, '이전 PM 참여인원 해제')) { onSaved(); setLoading(false); return; }
@@ -3245,8 +3275,9 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
         <div className="form-group">
           <label className="form-label">상태</label>
           <select className="form-input" value={form.status || '진행중'} onChange={e => set('status', e.target.value)}>
-            <option>진행중</option><option>중지</option><option>완료</option>
+            {STATUS_OPTS.map(s => <option key={s}>{s}</option>)}
           </select>
+          {PS.isCanceled(form.status) && <input className="form-input" style={{ marginTop: 4 }} placeholder="취소 사유(선택)" value={form.status_note || ''} onChange={e => set('status_note', e.target.value)} />}
         </div>
       </div>
       <div className="form-row">
@@ -3297,6 +3328,19 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
   const [selPid, setSelPid] = useState('');
   const [filterText, setFilterText] = useState('');
   const [delConfirm, setDelConfirm] = useState(null);
+  const [delBlocked, setDelBlocked] = useState(null);   // { project, kind:'doc'|'money' } — 삭제가 막힌 이유 안내 + 계약취소로 바꾸기
+  const [cancelNote, setCancelNote] = useState('');
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const cancelProject = async () => {
+    const p = delBlocked.project, note = cancelNote.trim();
+    setCancelBusy(true);
+    const r = await sb.from('projects').update({ status: PS.CANCELED, status_note: note || null, updated_at: new Date().toISOString() }).eq('id', p.id).select('id');
+    setCancelBusy(false);
+    if (Sysbar.writeFailed(r, '계약취소로 바꾸기', { expectRows: true })) return;
+    await logStatusChange(p.id, p.status, PS.CANCELED, note, userId);
+    setDelBlocked(null); setCancelNote('');
+    onSaved();
+  };
   const [members, setMembers] = useState([]);
   const [newMUser, setNewMUser] = useState('');
   const [newMRole, setNewMRole] = useState('support');
@@ -3312,14 +3356,14 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
     filterText === '' || p.name.includes(filterText) ||
     (p.client || '').includes(filterText) || uName(p.pm_id).includes(filterText)
   );
-  const activeA = base.filter(p => p.status !== '완료').sort((a,b) =>
+  const activeA = base.filter(p => p.status !== '완료' && !isOff(p)).sort((a,b) =>
     catOrderA(a.category) - catOrderA(b.category) ||
     pmOrderA(a.pm_id) - pmOrderA(b.pm_id) ||
     (a.status === '중지' ? 1 : 0) - (b.status === '중지' ? 1 : 0)
   );
   const completedA = base.filter(p => p.status === '완료')
     .sort((a,b) => (b.completed_at || b.end_date || '').localeCompare(a.completed_at || a.end_date || ''));
-  const filtered = [...activeA, ...completedA];
+  const filtered = [...activeA, ...completedA, ...base.filter(isOff)];   // 계약취소 = 맨 아래(회색)
   const selProject = projects.find(p => p.id === selPid);
 
   const loadMembers = async (pid) => {
@@ -3352,7 +3396,7 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 520, overflowY: 'auto' }}>
           {filtered.map(p => (
             <div key={p.id} onClick={() => selectProject(p.id)}
-              style={{ padding: '7px 10px', background: selPid === p.id ? '#eff6ff' : '#f8fafc', borderRadius: 6, borderLeft: `3px solid ${selPid === p.id ? '#2563eb' : (CAT_COLOR[p.category]||'#e2e8f0')}`, opacity: p.status==='중지'?0.65:1, cursor: 'pointer' }}>
+              style={{ padding: '7px 10px', background: selPid === p.id ? '#eff6ff' : '#f8fafc', borderRadius: 6, borderLeft: `3px solid ${selPid === p.id ? '#2563eb' : (CAT_COLOR[p.category]||'#e2e8f0')}`, opacity: p.status==='중지'?0.65:isOff(p)?0.5:1, cursor: 'pointer' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 11, fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
@@ -3414,15 +3458,8 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
             <div className="modal-footer">
               <button className="btn btn-secondary" onClick={() => setDelConfirm(null)}>취소</button>
               <button className="btn btn-danger" onClick={async () => {
-                // 하위 4개는 원래 0행일 수 있어 expectRows 를 쓰지 않는다(error 만 판정).
-                const wrRes = await sb.from('weekly_reports').delete().eq('project_id', delConfirm.id);
-                if (Sysbar.writeFailed(wrRes, '주간보고 삭제')) return;
-                const peRes = await sb.from('project_events').delete().eq('project_id', delConfirm.id);
-                if (Sysbar.writeFailed(peRes, '주요공정 삭제')) return;
-                const pmDelRes = await sb.from('project_members').delete().eq('project_id', delConfirm.id);
-                if (Sysbar.writeFailed(pmDelRes, '팀원 배정 삭제')) return;
-                const clDelRes = await sb.from('change_logs').delete().eq('project_id', delConfirm.id);
-                if (Sysbar.writeFailed(clDelRes, '변경이력 삭제')) return;
+                // 주간보고·주요공정·팀원 배정·변경이력·예상 수금·기여율은 DB 가 프로젝트와 함께 지운다(FK ON DELETE CASCADE).
+                // 2026-12-01: 예전에는 이것들을 먼저 지운 뒤 프로젝트를 지워, 삭제가 막혀도 주간보고 등이 이미 지워졌다 → 한 번에(막히면 아무것도 안 지워짐).
                 // 프로젝트를 만들 때 DB 가 자동으로 넣는 빈 계약(금액·기수금·예상외주 모두 0)만 지운다.
                 // 금액이 든 계약·수금·용역지출이 있으면 DB(FK RESTRICT, 2026-12-01)가 프로젝트 삭제를 막는다.
                 const ctRes = await sb.from('contracts').select('id,amount,prior_collected,expected_outsource').eq('project_id', delConfirm.id).maybeSingle();
@@ -3436,14 +3473,32 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
                 // 프로젝트 본체는 반드시 존재하므로 0행이면 차단된 것이다.
                 const pjRes = await sb.from('projects').delete().eq('id', delConfirm.id).select();
                 if (pjRes.error && emptyCt) await sb.from('contracts').insert({ project_id: delConfirm.id, amount: 0 }); // 삭제가 막히면 빈 계약을 되돌려 둔다
-                if (pjRes.error && pjRes.error.code === '23503') {
-                  alert('이 프로젝트에는 계약금액·수금·용역지출 기록이 있어 삭제할 수 없어요.\n돈 기록은 수금관리에서 먼저 정리해 주세요.');
-                  return;
-                }
+                const blockKind = pjRes.error ? projDeleteBlock(pjRes.error) : null;
+                if (blockKind) { setDelBlocked({ project: delConfirm, kind: blockKind }); setCancelNote(''); setDelConfirm(null); return; }
                 if (Sysbar.writeFailed(pjRes, '프로젝트 삭제', { expectRows: true })) return;
                 setDelConfirm(null); setSelPid(''); setMembers([]);
                 onSaved();
               }}>삭제 확인</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {delBlocked && (
+        <div className="modal-overlay" onClick={() => setDelBlocked(null)}>
+          <div className="modal-box" style={{ maxWidth: 440 }} onClick={e => e.stopPropagation()}>
+            <div className="modal-title">🔒 삭제할 수 없어요</div>
+            <div className="del-blocked-msg" style={{ fontSize: 13, color: '#334155', marginBottom: 12, lineHeight: 1.7 }}>
+              <strong>{delBlocked.project.name}</strong><br/>{PS.deleteMsg(delBlocked.kind)}
+            </div>
+            {!PS.isCanceled(delBlocked.project.status) && (
+              <div className="form-group">
+                <label className="form-label">취소 사유(선택)</label>
+                <input className="form-input" value={cancelNote} onChange={e => setCancelNote(e.target.value)} placeholder="예: 발주처 사정으로 계약 해지" />
+              </div>
+            )}
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setDelBlocked(null)}>닫기</button>
+              {!PS.isCanceled(delBlocked.project.status) && <button className="btn btn-primary" disabled={cancelBusy} onClick={cancelProject}>{PS.CANCELED}로 바꾸기</button>}
             </div>
           </div>
         </div>

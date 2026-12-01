@@ -93,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.21.2';
+  var APP_VERSION = '2.22.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -201,6 +201,20 @@
     var hidden = Array.isArray(g.HIDDEN_MENUS) ? g.HIDDEN_MENUS : ['admin'];
     return SYS_MENUS.filter(function(m) { return hidden.indexOf(m.key) < 0; });
   }
+
+  // ── 프로젝트 상태 (2026-12-01 「계약취소」) — 값·색은 config PROJECT_STATUS, 화면은 이 함수로만 판정 ──
+  var _PS = (window.APP_CONFIG && APP_CONFIG.PROJECT_STATUS) || {};
+  var projStatus = {
+    LIST:     _PS.LIST || ['진행중', '중지', '완료', '계약취소'],
+    CANCELED: _PS.CANCELED || '계약취소',
+    color:      function(s) { return (_PS.COLORS || {})[s] || '#94a3b8'; },
+    isCanceled: function(s) { return s === (_PS.CANCELED || '계약취소'); },
+    // 진행 목록에서 빼는 상태(완료는 화면마다 따로 처리 — 여기 들지 않음)
+    isInactive: function(s) { return (_PS.INACTIVE || ['계약취소']).indexOf(s) >= 0; },
+    // 받을 돈·줄 돈 계산에서 빼는 상태
+    noDue:      function(s) { return (_PS.NO_DUE || ['계약취소']).indexOf(s) >= 0; },
+    deleteMsg:  function(kind) { return kind === 'doc' ? (_PS.DELETE_BLOCKED_DOC || '서류 발급 이력이 있어 삭제할 수 없습니다.') : (_PS.DELETE_BLOCKED_MONEY || '수금·지출 기록이 있어 삭제할 수 없습니다.'); },
+  };
 
   // ── 기능 권한 표 (2026-10-22~) ─────────────────────────────────────────
   //   키 목록은 DB 함수 public.perm_keys() 와 같아야 한다(키를 더하면 두 곳 모두).
@@ -3488,6 +3502,7 @@
     setViewAs:     setViewAs,
     clearPerms:    clearPerms,
     invalidatePerms: invalidatePerms,
+    projStatus:  projStatus,
     injectCss:   injectCss,
     isMobile:    isMobile,
     MOBILE_MAX_WIDTH: MOBILE_MAX,

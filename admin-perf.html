@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120103"></script>
+<script src="sysbar.js?v=2026120104"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -349,6 +349,8 @@ function buildLedger(d) {
     r.netYCapped = r.cap === null ? r.netY : Math.min(r.netY, r.cap);
     r.activeY = r.colY !== 0 || r.outY !== 0 || r.otherY !== 0;
     r.pct = r.contract > 0 ? Math.min(100, Math.round(r.received / r.contract * 100)) : 0;
+    // 계약취소(config PROJECT_STATUS.NO_DUE) = 받을 돈·줄 돈 계산에서 뺌. 이미 오간 돈(수금·지급·순수익·실적)은 그대로(2026-12-01)
+    r.noDue = Sysbar.projStatus.noDue(r.p.status);
     list.push(r);
   });
   // 실적 — 기여율 없으면 PM 100%(가상)
@@ -377,6 +379,7 @@ function buildLedger(d) {
   var tot = { colY:0, outY:0, otherY:0, unpaid:0, outLeft:0 };
   list.forEach(function(r) {
     tot.colY += r.colY; tot.outY += r.outY; tot.otherY += r.otherY;
+    if (r.noDue) return;
     if (r.contract > 0 && r.unpaid > 0) tot.unpaid += r.unpaid;
     if (r.outLeft > 0) tot.outLeft += r.outLeft;
   });
@@ -388,9 +391,9 @@ function buildLedger(d) {
 function forecastMonth(ledger, expectedCols, ym) {
   var manualPids = {};
   expectedCols.forEach(function(e) { if (!e.is_done) manualPids[e.project_id] = true; });
-  var manual = expectedCols.filter(function(e) { return !e.is_done && String(e.expected_date || '').slice(0,7) === ym; });
+  var manual = expectedCols.filter(function(e) { var r = ledger.rows.get(e.project_id); return !e.is_done && String(e.expected_date || '').slice(0,7) === ym && !(r && r.noDue); });
   var auto = ledger.list.filter(function(r) {
-    return r.contract > 0 && r.unpaid > 0 && r.p.end_date && r.p.end_date.slice(0,7) === ym && !manualPids[r.p.id] && r.p.status !== '중지';
+    return r.contract > 0 && r.unpaid > 0 && r.p.end_date && r.p.end_date.slice(0,7) === ym && !manualPids[r.p.id] && r.p.status !== '중지' && !r.noDue;
   });
   var total = manual.reduce(function(s,e){ return s + (Number(e.amount)||0); }, 0) + auto.reduce(function(s,r){ return s + r.unpaid; }, 0);
   return { manual: manual, auto: auto, total: total };
@@ -398,7 +401,7 @@ function forecastMonth(ledger, expectedCols, ym) {
 
 // 「확인 필요」 — 입력 누락인지 실제 미수인지 사람이 판단할 목록
 function buildChecks(ledger, noInvoiceCols) {
-  var L = ledger.list;
+  var L = ledger.list.filter(function(r) { return !r.noDue; });   // 계약취소는 프로젝트 확인 목록에서 뺌(이미 오간 수금의 세금계산서 확인은 그대로)
   var g = [
     { key:'done_unpaid', label:'완료인데 미수 남음', items: L.filter(function(r){ return r.p.status === '완료' && r.contract > 0 && r.unpaid > 0; }) },
     { key:'no_end', label:'진행 중인데 종료일 없음', items: L.filter(function(r){ return r.p.status === '진행중' && !r.p.end_date; }) },
@@ -631,13 +634,13 @@ function Modal({ title, onClose, children, footer, wide }) {
 }
 function ProjectSelect({ projects, value, onChange }) {
   var sorted = projects.slice().sort(function(a,b){
-    var sa = a.status === '완료' ? 1 : 0, sb2 = b.status === '완료' ? 1 : 0;
+    var sa = Sysbar.projStatus.isInactive(a.status) ? 2 : a.status === '완료' ? 1 : 0, sb2 = Sysbar.projStatus.isInactive(b.status) ? 2 : b.status === '완료' ? 1 : 0;
     return sa - sb2 || String(a.name).localeCompare(String(b.name), 'ko');
   });
   return (
     <select className="fi" value={value || ''} onChange={function(e){ onChange(e.target.value); }}>
       <option value="">선택하세요</option>
-      {sorted.map(function(p) { return <option key={p.id} value={p.id}>{p.name}{p.status === '완료' ? ' (완료)' : p.status === '중지' ? ' (중지)' : ''}</option>; })}
+      {sorted.map(function(p) { return <option key={p.id} value={p.id}>{p.name}{p.status && p.status !== '진행중' ? ' (' + p.status + ')' : ''}</option>; })}
     </select>
   );
 }
@@ -1011,7 +1014,7 @@ function PerfView({ user }) {
   function load() {
     setLoading(true);
     Promise.all([
-      sb.from('projects').select('id,name,client,pm_id,status,category,work_type,end_date,start_date,completed_at').order('name'),
+      sb.from('projects').select('id,name,client,pm_id,status,status_note,category,work_type,end_date,start_date,completed_at').order('name'),
       sb.from('users').select('id,name,team_id').neq('role','contractor').order('name'),
       sb.from('teams').select('id,name'),
       fetchAllRows('collections', 'collected_at', false, 'id'),
@@ -1399,14 +1402,14 @@ function PerfView({ user }) {
     var rows = ledger.list.filter(function(r) {
       if (stCat !== '전체' && r.p.category !== stCat) return false;
       if (stWork !== '전체' && (r.p.work_type || '') !== (stWork === '(미지정)' ? '' : stWork)) return false;
-      if (stStatus === '진행·완료' && r.p.status === '중지') return false;
+      if (stStatus === '진행·완료' && (r.p.status === '중지' || r.noDue)) return false;
       if (stStatus !== '진행·완료' && stStatus !== '전체' && r.p.status !== stStatus) return false;
-      if (stOnly === 'unpaid' && !(r.contract > 0 && r.unpaid > 0)) return false;
-      if (stOnly === 'outleft' && !(r.outLeft > 0)) return false;
+      if (stOnly === 'unpaid' && (r.noDue || !(r.contract > 0 && r.unpaid > 0))) return false;
+      if (stOnly === 'outleft' && (r.noDue || !(r.outLeft > 0))) return false;
       if (q && (normCoName(r.p.name) + '|' + normCoName(r.p.client) + '|' + normCoName(uName(r.p.pm_id))).indexOf(q) === -1) return false;
       return true;
     });
-    if (!stSort.col) return rows.slice().sort(function(a, b) { return b.unpaid - a.unpaid || String(a.p.name).localeCompare(String(b.p.name), 'ko'); });
+    if (!stSort.col) return rows.slice().sort(function(a, b) { return (a.noDue ? 1 : 0) - (b.noDue ? 1 : 0) || b.unpaid - a.unpaid || String(a.p.name).localeCompare(String(b.p.name), 'ko'); });   // 계약취소 = 아래
     return sortRows(rows, stSort, function(r, c) {
       if (c === 'name') return r.p.name; if (c === 'pm') return uName(r.p.pm_id); if (c === 'status') return r.p.status || '';
       return r[c];
@@ -1415,7 +1418,7 @@ function PerfView({ user }) {
   function SettleTab() {
     var rows = settleRows();
     var sum = { contract:0, received:0, unpaid:0, expOut:0, out:0, other:0, net:0 };
-    rows.forEach(function(r) { sum.contract += r.contract; sum.received += r.received; if (r.contract > 0 && r.unpaid > 0) sum.unpaid += r.unpaid; sum.expOut += r.expOut; sum.out += r.out; sum.other += r.other; sum.net += r.net; });
+    rows.forEach(function(r) { sum.contract += r.contract; sum.received += r.received; if (!r.noDue && r.contract > 0 && r.unpaid > 0) sum.unpaid += r.unpaid; sum.expOut += r.expOut; sum.out += r.out; sum.other += r.other; sum.net += r.net; });
     function exp() {
       exportXlsx('프로젝트정산', ['분류','업무','프로젝트','발주처','PM','상태','종료일','계약금액','기수금','누적수금','미수','외주계약','외주지급','지급할 외주비','기타경비','순수익(누적)'],
         rows.map(function(r) { return [r.p.category||'', r.p.work_type||'', r.p.name, r.p.client||'', uName(r.p.pm_id), r.p.status||'', r.p.end_date||'', r.contract, r.prior, r.col, r.contract > 0 ? r.unpaid : '', r.expOut, r.out, r.outLeft, r.other, r.net]; }));
@@ -1434,7 +1437,7 @@ function PerfView({ user }) {
             {['전체'].concat(WORK_TYPES).concat(['(미지정)']).map(function(w){ return <option key={w} value={w}>{w === '전체' ? '업무 전체' : w}</option>; })}
           </select>
           <select className="fi fs" value={stStatus} onChange={function(e){ setStStatus(e.target.value); }}>
-            {['전체','진행·완료','진행중','완료','중지'].map(function(s){ return <option key={s} value={s}>{s}</option>; })}
+            {['전체','진행·완료'].concat(Sysbar.projStatus.LIST).map(function(s){ return <option key={s} value={s}>{s}</option>; })}
           </select>
           <select className="fi fs" value={stOnly} onChange={function(e){ setStOnly(e.target.value); }}>
             <option value="">모두</option><option value="unpaid">미수 있는 것</option><option value="outleft">지급할 외주비 있는 것</option>
@@ -1467,14 +1470,14 @@ function PerfView({ user }) {
               {rows.length === 0 && <tr><td colSpan={10} style={{color:'#94a3b8',textAlign:'center',padding:20}}>해당하는 프로젝트가 없어요</td></tr>}
               {rows.map(function(r) {
                 return (
-                  <tr key={r.p.id} style={{cursor:'pointer'}} onClick={function(){ openDetail(r.p.id); }}>
+                  <tr key={r.p.id} style={{cursor:'pointer',opacity: r.noDue ? 0.5 : undefined}} onClick={function(){ openDetail(r.p.id); }}>
                     <td><div style={{display:'flex',gap:3}}><CatBadge cat={r.p.category} /><WorkBadge wt={r.p.work_type} /></div></td>
                     <td className="lc" style={{'--lc-min':'180px'}}><ProjCell p={r.p} /></td>
                     <td style={{whiteSpace:'nowrap'}}>{r.p.pm_id ? uName(r.p.pm_id) : <span className="badge ba">PM 없음</span>}</td>
                     <td className="tc" style={{fontSize:11}}>{r.p.status || '-'}</td>
                     <td className="tr">{r.contract > 0 ? money(r.contract) : <span style={{color:'#cbd5e1'}}>-</span>}</td>
                     <td className="tr">{money(r.received)}{r.contract > 0 && <div style={{fontSize:10,color:'#94a3b8'}}>{r.pct}%</div>}</td>
-                    <td className="tr">{r.contract > 0 ? money(r.unpaid, r.unpaid < 0 ? '#dc2626' : r.unpaid > 0 ? '#7c3aed' : '#94a3b8') : <span style={{color:'#cbd5e1'}}>-</span>}</td>
+                    <td className="tr">{r.noDue ? <span style={{fontSize:11,color:'#94a3b8'}} title="계약취소 — 받을 돈 계산에서 제외">{r.p.status}</span> : r.contract > 0 ? money(r.unpaid, r.unpaid < 0 ? '#dc2626' : r.unpaid > 0 ? '#7c3aed' : '#94a3b8') : <span style={{color:'#cbd5e1'}}>-</span>}</td>
                     <td className="tr" style={{fontSize:12}}>{fmtN(r.out)}{r.expOut > 0 && <span style={{color:'#94a3b8'}}> / {fmtN(r.expOut)}</span>}</td>
                     <td className="tr" style={{fontSize:12}}>{fmtN(r.other)}</td>
                     <td className="tr">{money(r.net)}</td>
@@ -1546,6 +1549,7 @@ function PerfView({ user }) {
                 <div className="drow"><span>계약금액</span><b>{fmtN(r.contract)}</b></div>
                 <div className="drow"><span>기수금(시스템 전)</span><span>{fmtN(r.prior)}</span></div>
                 <div className="drow"><span>누적 수금</span><span>{fmtN(r.col)}</span></div>
+                {r.noDue && <div style={{fontSize:11,color:'#b45309',marginBottom:4}}>{p.status}{p.status_note ? ' · ' + p.status_note : ''} — 미수·지급할 외주비·예상 수금 계산에서 제외</div>}
                 <div className="drow tot"><span>미수</span>{r.contract > 0 ? money(r.unpaid, r.unpaid < 0 ? '#dc2626' : '#7c3aed') : <span style={{color:'#94a3b8'}}>계약금액 없음</span>}</div>
               </div>
               <div className="dsec">
@@ -1599,7 +1603,7 @@ function PerfView({ user }) {
 
             <div className="dsec">
               <div className="dsec-h"><span>📅 예상 수금일</span><button className="btn btn-p btn-sm" onClick={function(){ setModal({ kind:'expected', item:null, pid:p.id }); }}>+ 예상 수금</button></div>
-              {pExpected.length === 0 ? <div className="dnone">입력 없음{r.contract > 0 && r.unpaid > 0 && p.end_date ? ' — 종료일(' + fmtD(p.end_date) + ')에 미수 ' + fmtN(r.unpaid) + '원으로 자동 예상' : ''}</div>
+              {pExpected.length === 0 ? <div className="dnone">입력 없음{!r.noDue && r.contract > 0 && r.unpaid > 0 && p.end_date ? ' — 종료일(' + fmtD(p.end_date) + ')에 미수 ' + fmtN(r.unpaid) + '원으로 자동 예상' : ''}</div>
                 : pExpected.map(function(e) { return (
                   <div key={e.id} className="drow" style={e.is_done ? {opacity:0.5} : undefined}>
                     <span><span className="nw">{fmtD(e.expected_date)}</span><span className="ellf" style={{color:'#94a3b8'}} title={e.memo || ''}>{e.memo || ''}</span>{e.is_done && <span className="badge bgr">완료</span>}</span>

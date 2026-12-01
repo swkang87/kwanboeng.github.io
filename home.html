@@ -84,7 +84,7 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120103"></script>
+<script src="sysbar.js?v=2026120104"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -393,7 +393,7 @@ function CalendarView({user,teamName}){
     projs.forEach(p=>{
       if(p.start_date) add(p.start_date,{k:'proj',type:'착수일',label:p.name,bg:'#eff6ff',tx:'#1d4ed8',bd:'#3b82f6',pname:p.name});
       if(p.end_date){
-        const isDone=p.status==='완료';
+        const isDone=p.status==='완료'||Sysbar.projStatus.isInactive(p.status);   // 계약취소도 회색(2026-12-01)
         add(p.end_date,{k:'proj',type:'준공일',label:p.name,bg:isDone?'#f1f5f9':'#fdf4ff',tx:isDone?'#64748b':'#7c3aed',bd:isDone?'#94a3b8':'#a855f7',pname:p.name});
       }
     });
