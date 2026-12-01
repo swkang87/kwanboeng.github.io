@@ -155,6 +155,10 @@ var APP_CONFIG = {
   LEAVE_CALENDAR_MAX_VISIBLE:     null,  // null = 전원 표시, 숫자 N = N명 초과분을 '+N'으로 접기
   LEAVE_CALENDAR_CHIP_COLUMNS:    1,     // 칩 배치 열 수 (1 또는 2). 모바일에서는 폭 부족으로 항상 1열
   LEAVE_CALENDAR_CELL_MIN_HEIGHT: 62,    // 월간 캘린더 날짜 칸 최소 높이(px). 인원이 많으면 자동으로 늘어남
+  // 연차관리 화면 자동 새로 읽기(2026-12-01): 화면이 보일 때만, 이 주기(초)마다 최근 연차 신청 + 결재 숫자만 다시 읽는다.
+  //   직원·팀·감사 기록·휴가 계획은 화면을 열 때·탭을 바꿀 때·저장 직후에만 읽는다.
+  LEAVE_POLL_SECONDS: 120,
+  LEAVE_POLL_RECENT_DAYS: 90,           // 주기마다 다시 읽는 연차 신청 범위 — 끝나는 날 또는 신청한 날이 이 일수 안
   LEAVE_CALENDAR_NAME_MAX_CHARS:  3,     // 모바일 칩 이름 절단 글자수. null = 절단 없음
 
   // 휴가 바(막대) 길이 — 반차 기준 시간이 회사마다 다르므로 '시간' 을 키로 매핑한다.

@@ -19,7 +19,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120101"></script>
+<script src="sysbar.js?v=2026120102"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha384-tMH8h3BGESGckSAVGZ82T9n90ztNXxvdwvdM6UoR56cYcf+0iGXBliJ29D+wZ/x8" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha384-bm7MnzvK++ykSwVJ2tynSE5TRdN+xL418osEVF2DE/L/gfWHj91J2Sphe582B1Bh" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
@@ -190,6 +190,9 @@ const calChipColor=p=>p.plan?{background:planChipBg(p.color),color:p.color,borde
 // LEAVE_CALENDAR_MAX_VISIBLE : null=전원 표시, 숫자=초과분 '+N' 접기
 // LEAVE_CALENDAR_CHIP_COLUMNS: 칩 배치 열 수 (모바일은 폭 부족으로 항상 1열)
 const _LC=(typeof window!=='undefined'&&window.APP_CONFIG)||{};
+// 자동 새로 읽기(2026-12-01) — 화면이 보일 때만, 최근 연차 신청 + 결재 숫자만
+const POLL_SECONDS=Math.max(30,Number(_LC.LEAVE_POLL_SECONDS)||120);
+const POLL_RECENT_DAYS=Math.max(7,Number(_LC.LEAVE_POLL_RECENT_DAYS)||90);
 const CAL_MAX_VISIBLE=(_LC.LEAVE_CALENDAR_MAX_VISIBLE===undefined)?null:_LC.LEAVE_CALENDAR_MAX_VISIBLE;
 const CAL_CHIP_COLUMNS=_LC.LEAVE_CALENDAR_CHIP_COLUMNS||1;
 const CAL_CELL_MIN_HEIGHT=_LC.LEAVE_CALENDAR_CELL_MIN_HEIGHT||62;
@@ -1589,8 +1592,12 @@ function App(){
     return()=>window.removeEventListener('resize',handle);
   },[]);
 
+  // 화면 전체 새로 읽기 — 화면을 열 때 · 탭을 바꿀 때 · 저장 직후(onRefresh) · 수동 새로고침.
+  //   주기 새로 읽기(아래 loadLight)는 최근 연차 신청 + 결재 숫자만(2026-12-01 — 서버 부담 줄이기).
+  const loadGen=useRef(0);   // 전체 읽기가 시작되면 늘린다 — 그 전에 출발한 주기 읽기 결과는 버림
   const load=useCallback(async()=>{
     // ※ 로그인 후에만 호출됨 — Auth 세션이 있을 때만 데이터 조회
+    loadGen.current++;
     try{
       const [u,t,l,a,pl,pm]=await Promise.all([
         // H-1: 전화·이메일은 admin·관리팀만 받는다(직원관리 탭). 그 외에는 일반 컬럼만.
@@ -1623,11 +1630,31 @@ function App(){
   // 로그인 완료 후(cu 설정 시)에만 데이터 조회
   useEffect(()=>{if(cu){load();}},[cu?.id]);
 
-  // 30초 자동 폴링 (로그인 상태일 때만)
+  // 주기 새로 읽기 — 최근 연차 신청(끝나는 날 또는 신청한 날이 POLL_RECENT_DAYS 안)만 받아 그 범위를 바꿔 끼우고, 결재 숫자를 다시 읽는다.
+  //   leave_requests 에 수정 시각 칸이 없어 「바뀐 것만」은 못 받는다 → 범위 안을 통째로 바꾼다(범위 밖 = 마지막 전체 읽기 값).
+  const loadLight=useCallback(async()=>{
+    const gen=loadGen.current;
+    const d=new Date();d.setDate(d.getDate()-POLL_RECENT_DAYS);
+    const cut=localDateStr(d);
+    const inRange=x=>(x.end_date&&x.end_date>=cut)||(x.created_at&&String(x.created_at).slice(0,10)>=cut);
+    const r=await sb.from('leave_requests').select('*').or('end_date.gte.'+cut+',created_at.gte.'+cut).order('created_at',{ascending:false});
+    Sysbar.refreshApprovals(sb);
+    if(r.error){Sysbar.logError(r.error,'연차 신청 새로 읽기');return;}
+    if(gen!==loadGen.current)return;   // 그사이 전체 읽기가 시작됨 — 그 결과가 더 새것
+    const fresh=r.data||[];
+    setLeaves(prev=>prev.filter(x=>!inRange(x)).concat(fresh).sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))));
+    setLastSync(fmtDT(new Date().toISOString()));
+  },[]);
+  // 화면이 보일 때만 POLL_SECONDS 마다. 숨겨지면 타이머를 멈추고, 다시 보이면 바로 한 번 읽고 다시 시작한다.
   useEffect(()=>{
     if(!cu)return;
-    const id=setInterval(async()=>{await load();setLastSync(fmtDT(new Date().toISOString()));},30000);
-    return()=>clearInterval(id);
+    let id=null;
+    const start=()=>{if(!id)id=setInterval(()=>{if(document.visibilityState==='visible')loadLight();},POLL_SECONDS*1000);};
+    const stop=()=>{if(id){clearInterval(id);id=null;}};
+    const onVis=()=>{if(document.visibilityState==='visible'){loadLight();start();}else stop();};
+    if(document.visibilityState==='visible')start();
+    document.addEventListener('visibilitychange',onVis);
+    return()=>{stop();document.removeEventListener('visibilitychange',onVis);};
   },[cu?.id]);
 
   const manualRefresh=async()=>{
@@ -1658,6 +1685,9 @@ function App(){
     history.pushState({view:v},'','#'+v);
     setView(v);
   };
+  // 탭을 바꾸면 전체를 다시 읽는다(처음 그릴 때는 위 로그인 효과가 읽음 — 건너뜀)
+  const firstView=useRef(true);
+  useEffect(()=>{if(firstView.current){firstView.current=false;return;}if(cu)load();},[view]);
   // 휴가 계획 「이대로 신청」 — 신청 화면을 그 계획 값으로 연다. 신청하지 않고 다른 탭으로 가면 채운 값은 버린다(계획은 그대로)
   const applyPlan=(p)=>{setApplyPrefill(p);changeView('apply');};
   useEffect(()=>{if(view!=='apply'&&applyPrefill)setApplyPrefill(null);},[view]);

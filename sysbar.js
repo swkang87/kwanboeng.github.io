@@ -93,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.21.0';
+  var APP_VERSION = '2.21.1';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -279,19 +279,25 @@
   function canPortal() { return PORTAL_PAGES.some(function(pg) { return can(pg.need); }); }
   function portalCanShow(pg) { return can(pg && pg.need); }
 
-  // 서버에서 내 권한을 다시 읽는다(화면을 열 때마다 — 관리자가 바꾼 권한이 새로고침으로 적용되게).
+  // 서버에서 내 권한을 다시 읽는다(화면을 열 때 — 관리자가 바꾼 권한이 새로고침으로 적용되게).
+  //   같은 창에서 PERMS_TTL(30초) 안에 다시 부르면 캐시를 쓴다(2026-12-01 — 화면과 메뉴가 차례로 불러 두 번 나가던 것).
+  //   force = true 면 캐시 무시. 로그인·로그아웃(clearPerms) · 권한 탭 저장 · 다른 부서로 보기 전환(invalidatePerms) 때 캐시를 비운다.
+  var PERMS_TTL = 30000;
   var _permsInflight = null;   // { uid, p } — 화면과 메뉴(SysBar)가 동시에 불러도 요청은 한 번
-  function loadPerms(sbClient) {
+  function invalidatePerms() { _ssSet(PERMS_KEY, null); }
+  function loadPerms(sbClient, force) {
     var u = _me();
     if (!sbClient || !sbClient.rpc || !u) return Promise.resolve(getPerms());
     if (_permsInflight && _permsInflight.uid === u.id) return _permsInflight.p;
+    var c = _ssGet(PERMS_KEY);
+    if (!force && c && c.uid === u.id && c.at && (Date.now() - c.at) >= 0 && (Date.now() - c.at) < PERMS_TTL) return Promise.resolve(getPerms());
     var p = sbClient.rpc('my_perms').then(function(r) {
       if (r.error || !r.data) { logError(r.error, '기능 권한 조회'); return getPerms(); }
       // 응답이 오는 사이 만료·로그아웃으로 세션이 지워졌거나 다른 계정이면 쓰지 않는다
       // (화면을 열 때 만료 정리 뒤에 이 응답이 도착해 권한 캐시가 되살아나던 문제 — 2026-10-22)
       var now = _me();
       if (!now || now.id !== u.id) return getPerms();
-      _ssSet(PERMS_KEY, { uid: u.id, perms: r.data });
+      _ssSet(PERMS_KEY, { uid: u.id, at: Date.now(), perms: r.data });
       return getPerms();
     }, function(err) { logError(err, '기능 권한 조회'); return getPerms(); });
     _permsInflight = { uid: u.id, p: p };
@@ -301,6 +307,7 @@
 
   // 다른 부서로 보기 (관리자만). team = {id, name} 또는 null(원래대로). 성공하면 true.
   function setViewAs(sbClient, team) {
+    invalidatePerms();   // 전환 뒤 화면을 열면 권한을 서버에서 다시 읽는다
     if (!team) { _ssSet(VIEW_KEY, null); return Promise.resolve(true); }
     var u = _me();
     if (!u || u.role !== 'admin' || !sbClient) return Promise.resolve(false);
@@ -3480,6 +3487,7 @@
     getViewAs:     getViewAs,
     setViewAs:     setViewAs,
     clearPerms:    clearPerms,
+    invalidatePerms: invalidatePerms,
     injectCss:   injectCss,
     isMobile:    isMobile,
     MOBILE_MAX_WIDTH: MOBILE_MAX,

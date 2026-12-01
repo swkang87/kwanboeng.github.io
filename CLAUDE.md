@@ -33,7 +33,8 @@
   - 키 하나에 화면 기능 하나: 같은 표를 두 화면이 쓰면 `키A OR 키B`(예: `contracts` = `perf` or `project_manage`,
     `users_private_list()` = `staff` · `payroll` · `leave_admin` · `project_admin`).
   - 키 목록은 DB `perm_keys()` 와 `sysbar.js` `Sysbar.PERM_DEFS` **두 곳을 같이** 고친다. `PORTAL_PAGES[].need` 도 키.
-  - 화면은 `Sysbar.can(키)` / `Sysbar.canPortal()`(my_perms() 를 sessionStorage 에 캐시, 화면을 열 때마다 다시 읽음).
+  - 화면은 `Sysbar.can(키)` / `Sysbar.canPortal()`(my_perms() 를 sessionStorage 에 캐시, 화면을 열 때 다시 읽음 — **같은 창 30초 안이면 캐시**(2.21.1),
+    `loadPerms(sb, true)` = 캐시 무시, 로그인·로그아웃 `clearPerms` · 권한 탭 저장·다른 부서로 보기 `invalidatePerms` 가 비움).
     새 화면도 `SysBar` 에 `sb={sb}` 를 넘길 것(권한·부서 목록 조회용). 팀명 비교로 권한을 판정하지 말 것.
   - **권한 변경 = admin 전용**(관리팀은 시스템 → 권한 탭 읽기만). 변경 기록 `perm_change_logs`(트리거).
   - 정책은 `(select has_perm('키'))`. 2차(2026-10-22)로 **`is_manage_staff()` 를 쓰는 정책·함수는 0개**(함수는 남겨 둠 — 삭제는 멈춤 조건).
@@ -99,6 +100,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.21.1 · 2026-12-01 · 서버 부담 줄이기 — 연차관리 자동 새로 읽기 = 화면이 보일 때만 · 120초(config LEAVE_POLL_SECONDS) · 최근 연차 신청(90일) + 결재 숫자만, 탭 바꿀 때·저장 직후 전체 · my_perms 같은 창 30초 캐시 · official_letter_deletions 보기 정책 행마다 함수 호출 없앰
   - 2.21.0 · 2026-12-01 · 수금관리(admin-perf) 리뉴얼 — 용역수금 + 용역지출(외주비·기타경비, 새 표 project_expenses·vendors) · 탭 7 → 5(현황·프로젝트 정산·수금·지급 내역·세금계산서·실적, 주소 #탭) · 감리 수금 20건 → 감리 프로젝트 5개 · 돈 표 변경 기록 트리거 · collections/contracts 프로젝트 FK RESTRICT · tax 기본값 admin + 관리팀
   - 2.20.0 · 2026-11-30 · 공문 대장 「삭제」(권한 키 letter_delete, 관리팀 기본 — 감사 로그에 전체 값, 서류 연결 줄은 발급 이력에 「번호 삭제됨」 · 다시 내려받기 때 그 경유는 새 번호/직접 입력) · 겹친 번호 줄(opts.dup_of) = 그 번호 + 「중복」으로 나란히(엑셀도) · 관보26-246·247(준공계 시험) 삭제
   - 2.19.1 · 2026-11-30 · 준공계 실사용 점검 — 새 버전 자동 반영(APP_VERSION 이 새것이면 화면이 한 번 스스로 다시 불러옴, 데스크탑 앱 포함) · 성과품 목록 용역명·분류로 자동 선택 · 빈칸이면 보관된 계약서 PDF 로 채우고 그래도 비면 빨간 표시 + 만들기 막음 · 수신·경유 = 착수계 이력 → 계약서 PDF → 공정관리(짧은 발주처면 노란 「수신 확인」) · doc-defs·hwpx-engine 캐시 값 올림
@@ -208,6 +210,16 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 폴링·권한 조회 줄이기 (2026-12-01, v2.21.1, sysbar.js `?v=2026120102`)
+- 배경: 무료 요금제 서버(메모리 약 0.4GB)가 스왑을 쓰며 PostgREST·Auth 응답이 수 초~수십 초로 늘어남(저장소 밖 `security-fix/report_20261201_*` 진단). 서버를 깨우는 요청을 줄인다.
+- **연차관리(leave.html) 자동 새로 읽기**: 화면이 **보일 때만**(`visibilitychange` — 숨기면 타이머 멈춤, 다시 보이면 바로 한 번) · 주기 = config **`LEAVE_POLL_SECONDS`**(120) ·
+  주기마다 `loadLight` = `leave_requests` 중 **끝나는 날 또는 신청한 날이 `LEAVE_POLL_RECENT_DAYS`(90) 안**인 줄 + `refreshApprovals` 만(표에 수정 시각 칸이 없어 범위 안을 통째로 바꿔 끼움,
+  범위 밖 = 마지막 전체 읽기 값, 전체 읽기가 그사이 시작되면 결과 버림 — `loadGen`). 직원·팀·감사 기록·휴가 계획 = 화면 열 때 · **탭 바꿀 때** · 저장 직후(`onRefresh` = 전체 `load`) · 수동 새로고침.
+- **my_perms**: `Sysbar.loadPerms` 가 같은 창 30초(`PERMS_TTL`) 안이면 캐시(캐시 값에 `at`). 동시 호출 합치기 그대로. 화면 하나 열 때 1회(시험 12화면).
+- DB(저장소 밖 `security-fix/207~210_letter_del_policy_*`, psql): `official_letter_deletions_select` = `(select has_perm('docs_letter')) or (doc_type is not null and coalesce(((select my_perms()) ->> doc_letter_perm(doc_type))::boolean, false))`
+  — 쿼리당 한 번. 예전 식과 같은 결과(계정 5개 × 서류 키 4개 + 사람 예외 2경우, 보이는 행 수 같음, 30/30, 전부 롤백).
+- 헤드리스(가짜 DB) 31/31 — 저장소 밖 `security-fix/poll_test/`. 보고서 `security-fix/report_latest.md`. 백업 `backup/*_20261201_2.*`.
 
 ### 수금관리(admin-perf) 리뉴얼 — 용역수금·용역지출 중심 (2026-12-01, v2.21.0, sysbar.js `?v=2026120101`)
 - **범위 = 용역(프로젝트) 단위의 돈만**: 용역수금(`collections`) + 용역지출(`project_expenses` — 외주비 `outsource` · 기타경비 `other`). 회사 전체 자금·통장 장부는 만들지 않는다(다른 도구).
