@@ -93,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.20.0';
+  var APP_VERSION = '2.21.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -210,8 +210,8 @@
   var PERM_GROUPS = ['관리포털', '공정관리', '연차', '업무관리', '서류작성', '메인메뉴'];
   var PERM_DEFS = [
     { key:'worklog_admin', group:'관리포털', label:((global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || '관리포털') + ' 업무일지', desc:'관리포털 업무일지 화면',                        pages:['admin-worklog.html'] },
-    { key:'perf',          group:'관리포털', label:'수금관리',        desc:'수금·계약/잔금·예상수금',                        pages:['admin-perf.html'] },
-    { key:'tax',           group:'관리포털', label:'세금계산서',      desc:'수금관리 안 세금계산서·매칭확인 탭',             pages:['admin-perf.html'] },
+    { key:'perf',          group:'관리포털', label:'수금관리',        desc:'수금관리(현황·프로젝트 정산·수금·지급 내역·실적)', pages:['admin-perf.html'] },
+    { key:'tax',           group:'관리포털', label:'세금계산서',      desc:'수금관리 안 세금계산서 탭(올리기·매칭·매입 연결)', pages:['admin-perf.html'] },
     { key:'payroll',       group:'관리포털', label:'급여 작성·명세서', desc:'급여관리 화면(명세서 작성·확정·메일)',          pages:['admin-payroll.html'] },
     { key:'payroll_bank',  group:'관리포털', label:'송금·계좌',       desc:'송금내역 엑셀·송금 계좌·추가 송금 (급여 권한도 있어야 함)', pages:['admin-payroll.html'] },
     { key:'staff',         group:'관리포털', label:'직원관리',        desc:'직원 정보 조회·수정 · 연차관리 직원 관리(퇴사일·연차 대상)', pages:['admin-staff.html', 'leave.html#admin_users'] },

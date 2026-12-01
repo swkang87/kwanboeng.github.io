@@ -23,7 +23,8 @@
   - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
     `docs_chaksu`(착수계 + 준공계(2.19.0~) — 기술자 명부·회사 도장·장비·서식·발급 이력·프로젝트별 서류 기본값, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
   - 판정 순서(DB `has_perm('키')`): 고정 규칙(비활성·협력업체 → false, admin → true) → 사람 예외 → 부서 예외(`perm_overrides`)
-    → 기본값 `perm_default_for` (= 도입 전 규칙): `tax`·`worklog_all` = admin + 팀장(role manager) /
+    → 기본값 `perm_default_for` (= 도입 전 규칙): `worklog_all` = admin + 팀장(role manager) /
+    (`tax` 는 2026-12-01 수금관리 리뉴얼부터 admin + 팀장 → **나머지와 같이 admin + 관리팀**) /
     `project_admin`·`leave_approve`·`leave_admin`·`worklog_history`·`notice` = admin 만 /
     `docs_letter`·`docs_photo` = admin + 관리팀 + `app_settings.doc_writer_teams`(= config `DOCS.WRITER_TEAMS`, null 이면 `TEAMS` 전체 — `Sysbar.syncAppSettings` 가 복사) / 나머지 = admin + 관리팀.
   - **역할로 남긴 것(권한 키 아님)**: 연차 팀장 「팀원 결재」(결재 흐름) · 공정관리 PM·참여자 기반 접근(`my_project_ids` 등, 주간보고 입력·
@@ -98,6 +99,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.21.0 · 2026-12-01 · 수금관리(admin-perf) 리뉴얼 — 용역수금 + 용역지출(외주비·기타경비, 새 표 project_expenses·vendors) · 탭 7 → 5(현황·프로젝트 정산·수금·지급 내역·세금계산서·실적, 주소 #탭) · 감리 수금 20건 → 감리 프로젝트 5개 · 돈 표 변경 기록 트리거 · collections/contracts 프로젝트 FK RESTRICT · tax 기본값 admin + 관리팀
   - 2.20.0 · 2026-11-30 · 공문 대장 「삭제」(권한 키 letter_delete, 관리팀 기본 — 감사 로그에 전체 값, 서류 연결 줄은 발급 이력에 「번호 삭제됨」 · 다시 내려받기 때 그 경유는 새 번호/직접 입력) · 겹친 번호 줄(opts.dup_of) = 그 번호 + 「중복」으로 나란히(엑셀도) · 관보26-246·247(준공계 시험) 삭제
   - 2.19.1 · 2026-11-30 · 준공계 실사용 점검 — 새 버전 자동 반영(APP_VERSION 이 새것이면 화면이 한 번 스스로 다시 불러옴, 데스크탑 앱 포함) · 성과품 목록 용역명·분류로 자동 선택 · 빈칸이면 보관된 계약서 PDF 로 채우고 그래도 비면 빨간 표시 + 만들기 막음 · 수신·경유 = 착수계 이력 → 계약서 PDF → 공정관리(짧은 발주처면 노란 「수신 확인」) · doc-defs·hwpx-engine 캐시 값 올림
   - 2.19.0 · 2026-11-30 · 서류작성 「준공계」(docs.html#jungonggye — 공문(경유처마다) · 준공계 · 준공검사원 · 성과품조서, 서식 jungong.hwpx 2.19.0) · 성과품 목록 프로젝트별 저장(doc_project_prefs) · 수신·경유 = 착수계 발급 이력 · 공문 대장 번호 연동 · 엔진 pageFit.cells(표 칸 안 글 쪽 맞추기) · 서식 올리기 스크립트 일반화(upload-template.js, 허용 chaksu·jungong)
@@ -206,6 +208,32 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 수금관리(admin-perf) 리뉴얼 — 용역수금·용역지출 중심 (2026-12-01, v2.21.0, sysbar.js `?v=2026120101`)
+- **범위 = 용역(프로젝트) 단위의 돈만**: 용역수금(`collections`) + 용역지출(`project_expenses` — 외주비 `outsource` · 기타경비 `other`). 회사 전체 자금·통장 장부는 만들지 않는다(다른 도구).
+- **DB**(저장소 밖 `security-fix/203~206_perf_renewal_*`, psql): 새 표 **`vendors`**(외주처, kind external · internal_team, 삭제 권한 없음 = 사용중지만, 첫 행 「독립채산팀」 internal_team) ·
+  **`project_expenses`**(project_id 필수, vendor_id, paid_at, amount, memo, tax_invoice_id = **매입 세금계산서만**(트리거 22023), migrated_from_collection_id, created_by 는 트리거가 채움).
+  RLS 둘 다 `has_perm('perf')`. `projects.work_type`(업무 구분 — config `PERF.WORK_TYPES`, 지금은 감리 프로젝트만 채움). `collections.outsource_migrated`.
+  - 옮긴 것: 예전 **감리 수금 20건**(project_id 없음, memo 「이름|발주처|메모」) → 감리 프로젝트 5개(사급 · work_type 감리, 마지막 수금 90일 안 = 진행중 그 밖 = 완료)로 연결
+    (원래 값 `backup.perf_renewal_supv_20261201`). **수금 줄의 외주비 36건 → project_expenses**(paid_at = 수금일) + `outsource_migrated = true`. **`collections.outsource_cost` 값은 지우지 않았다**(화면이 더는 읽지 않음).
+  - 변경 기록 = 트리거 `money_log_trg`(collections · contracts · performance · expected_collections · project_expenses · vendors 의 수정·삭제) → `change_logs`
+    (project_id **null**, field_name `수금관리:<표> 수정|삭제`, old/new = 행 전체 JSON — 프로젝트를 지워도 남음). 보기 정책 `change_logs_select_money`(perf). 공정관리 변경 로그 화면은 이 줄을 숨긴다.
+  - `collections`·`contracts` → projects FK = **ON DELETE RESTRICT**(돈 기록이 있는 프로젝트는 못 지움). 프로젝트를 만들면 트리거가 빈 계약(금액 0)을 만들므로
+    **project.html 삭제 흐름은 빈 계약(금액·기수금·외주계약 모두 0)을 먼저 지우고, 프로젝트 삭제가 실패하면 되살린다**(23503 이면 「돈 기록은 수금관리에서 먼저 정리」).
+  - `perm_default_for`: `tax` 를 팀장 분기에서 빼 기본 = admin + 관리팀. 시험 63/63(동치·역할, 전부 롤백).
+- **화면 admin-perf.html**(탭 = 주소 `#status` `#settle` `#entries` `#tax` `#perf`, 뒤로 가기 = 앞 탭):
+  - **계산은 `buildLedger()` 한 곳** — 미수 = 계약 − 기수금 − 누적수금(계약금액 있을 때만), 지급할 외주비 = 외주계약(`contracts.expected_outsource`) − 누적 외주지급,
+    순수익(누적) = 누적수금 − 외주비 − 기타경비, 그해 순실적 = 그해 수금 − 외주비 − 기타경비(계약 한도 = 계약 − 기수금 − 외주계약 으로 자름), 개인 실적 = 순실적 × 기여율(없으면 PM 100% 자동).
+    미수·계약·외주 잔액은 **늘 전 기간**, 연도 선택은 그해 수금·지급·실적·세금계산서에만. 수금 줄 = `entry_type <> 'outsource_only'`(`isReceipt`).
+    예상 수금 = `forecastMonth()`(입력값 + 종료일 기준 자동 — 그 프로젝트에 입력이 있으면 자동은 안 셈), 확인 필요 = `buildChecks()`, 매출 매칭 = `matchSales()`.
+  - ① 현황(그해 수금·외주비·기타경비·순수익 / 미수·지급할 외주비 / 이번·다음 달 예상 수금 / 확인 필요 7묶음) ② 프로젝트 정산(목록 + 자세히 창: 받을 돈 · 나갈 돈 · 매출 세금계산서 ·
+    수금 · 외주처별 지급 · 기타경비 · 예상 수금일 입력 · 변경 기록, 계약 입력 = contracts 표 그대로) ③ 수금·지급 내역(전체/용역수금/외주비지급/기타경비, 입력 창 셋 + 외주처 관리 창)
+    ④ 세금계산서(목록 · 수금↔매출 매칭 · 매입↔외주지급 연결, 마이너스(수정) 세금계산서 = 「수정(상쇄) · 원 …」 표시만 하고 자동 매칭 제외) ⑤ 실적(직원·팀·프로젝트별 + 기여율 입력 — PM 입력 방식으로 바꿀 자리는 `PerfModal`).
+  - **새 수금은 `outsource_cost 0 · entry_type 'both'`** 로 저장하고, 그해 PM 기여율 100% 자동 저장은 그대로. 외주비는 수금 창에서 받지 않는다(외주지급 창).
+  - 모든 목록에 엑셀(`exportXlsx` — 파일 이름 `PERF.EXCEL_PREFIX`). 분류 색·필터·업무 구분·지출 이름·외주처 종류 = config **`PERF`**. 화면 문구의 팀명 = `ADMIN_TEAM_NAME`.
+    예전 복사 코드(VIEWS·getWeekDates·MiniCalendar·.wl-/.mcal-/.sal- CSS) 삭제.
+- 시험: 헤드리스(가짜 DB) 36/36 + 다른 화면 6/6 — 저장소 밖 `security-fix/perf_renewal_test/`(예전 화면 숫자 `old.json` 과 직원별 실적 비교 차이 0).
+  보고서 `security-fix/report_latest.md`. 백업 `backup/*_20261201_1.*`.
 
 ### 공문 대장 「삭제」 + 겹친 번호(중복) 표시 (2026-11-30, v2.20.0, sysbar.js `?v=2026113006`)
 - **삭제 = DB 함수 `official_letter_delete(p_id)` 하나로만**(SECURITY DEFINER, `has_perm('letter_delete')`). 표 `official_letters` 에는 여전히 DELETE 권한·정책이 없다(직접 삭제 불가).

@@ -68,6 +68,24 @@ var APP_CONFIG = {
     supervision:    { full: '감리',     short: '감리' },
   },
 
+  // ── 수금관리(admin-perf) — 용역수금 + 용역지출(외주비·기타경비) (2026-12-01) ──────────
+  // 회사 전체 자금·통장 장부는 범위 밖. 분류·업무 구분·지출 구분 이름은 여기 한 곳(DB 값은 그대로).
+  PERF: {
+    CATEGORIES: [                   // projects.category(DB 값). 순서 = 필터·정렬 순서. color = 테두리, bg/tx = 배지
+      { key: '관급',     color: '#2563eb', bg: '#dbeafe', tx: '#1e40af' },
+      { key: '사급',     color: '#059669', bg: '#dcfce7', tx: '#15803d' },
+      { key: '기술지원', color: '#d97706', bg: '#fef3c7', tx: '#92400e' },
+    ],
+    WORK_TYPES: ['설계', '감리', '지반', '측량', '세척', '안전점검'],  // projects.work_type 값 목록(비워 두면 미지정)
+    EXPENSE_TYPES: {                // project_expenses.expense_type(DB 값) → 화면 이름
+      outsource: '외주비',
+      other:     '기타경비',
+    },
+    VENDOR_KINDS: { external: '외부 외주처', internal_team: '내부 독립채산팀' },  // vendors.kind
+    MATCH_WINDOW_DAYS: 30,          // 수금 ↔ 매출 세금계산서 자동 매칭 허용 날짜 차(±일)
+    EXCEL_PREFIX: '수금관리',       // 엑셀 파일 이름 앞부분
+  },
+
   // ── 계약서 자동등록 (project.html 관리 → 새 프로젝트 등록) ────────
   // 나라장터 전자계약서 PDF를 읽어 프로젝트를 등록·변경한다. 우리 회사 판별은 COMPANY_BIZ_NO 를 쓴다.
   CONTRACT_IMPORT: {

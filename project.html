@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026113006"></script>
+<script src="sysbar.js?v=2026120101"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -2555,9 +2555,9 @@ function ChangeLogPanel({ projects, users }) {
   const loadLogs = async () => {
     setLoading(true);
     // created_at 으로 먼저 시도, 실패하면 id로 폴백
-    let { data, error } = await sb.from('change_logs').select('*').order('created_at', { ascending: false }).limit(2000);
+    let { data, error } = await sb.from('change_logs').select('*').not('field_name', 'like', '수금관리:%').order('created_at', { ascending: false }).limit(2000);
     if (error) {
-      const res2 = await sb.from('change_logs').select('*').order('id', { ascending: false }).limit(2000);
+      const res2 = await sb.from('change_logs').select('*').not('field_name', 'like', '수금관리:%').order('id', { ascending: false }).limit(2000);
       data = res2.data;
       error = res2.error;
     }
@@ -2583,6 +2583,7 @@ function ChangeLogPanel({ projects, users }) {
   const staffUsers = users.filter(u => u.role !== 'admin');
 
   const filtered = logs.filter(l => {
+    if (String(l.field_name || '').indexOf('수금관리:') === 0) return false; // 수금관리 돈 기록(행 전체 JSON)은 수금관리 화면에서 본다
     if (filterUser !== 'all' && l.changed_by !== filterUser) return false;
     if (filterType !== 'all' && l.field_name !== filterType) return false;
     if (filterFrom && l.created_at && l.created_at < filterFrom) return false;
@@ -3422,8 +3423,23 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
                 if (Sysbar.writeFailed(pmDelRes, '팀원 배정 삭제')) return;
                 const clDelRes = await sb.from('change_logs').delete().eq('project_id', delConfirm.id);
                 if (Sysbar.writeFailed(clDelRes, '변경이력 삭제')) return;
+                // 프로젝트를 만들 때 DB 가 자동으로 넣는 빈 계약(금액·기수금·예상외주 모두 0)만 지운다.
+                // 금액이 든 계약·수금·용역지출이 있으면 DB(FK RESTRICT, 2026-12-01)가 프로젝트 삭제를 막는다.
+                const ctRes = await sb.from('contracts').select('id,amount,prior_collected,expected_outsource').eq('project_id', delConfirm.id).maybeSingle();
+                if (Sysbar.writeFailed(ctRes, '계약 확인')) return;
+                const ct = ctRes.data;
+                const emptyCt = ct && !Number(ct.amount) && !Number(ct.prior_collected) && !Number(ct.expected_outsource);
+                if (emptyCt) {
+                  const ctDelRes = await sb.from('contracts').delete().eq('id', ct.id);
+                  if (Sysbar.writeFailed(ctDelRes, '빈 계약 삭제')) return;
+                }
                 // 프로젝트 본체는 반드시 존재하므로 0행이면 차단된 것이다.
                 const pjRes = await sb.from('projects').delete().eq('id', delConfirm.id).select();
+                if (pjRes.error && emptyCt) await sb.from('contracts').insert({ project_id: delConfirm.id, amount: 0 }); // 삭제가 막히면 빈 계약을 되돌려 둔다
+                if (pjRes.error && pjRes.error.code === '23503') {
+                  alert('이 프로젝트에는 계약금액·수금·용역지출 기록이 있어 삭제할 수 없어요.\n돈 기록은 수금관리에서 먼저 정리해 주세요.');
+                  return;
+                }
                 if (Sysbar.writeFailed(pjRes, '프로젝트 삭제', { expectRows: true })) return;
                 setDelConfirm(null); setSelPid(''); setMembers([]);
                 onSaved();
