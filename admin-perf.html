@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120102"></script>
+<script src="sysbar.js?v=2026120103"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -114,6 +114,29 @@ tr:hover td{background:#f8fafc;}
 .ltit{font-size:18px;font-weight:800;color:#0f172a;text-align:center;margin-bottom:4px;}
 .lsub{font-size:12px;color:#94a3b8;text-align:center;margin-bottom:24px;}
 @media(max-width:768px){.g2,.g3{grid-template-columns:1fr;}.page{padding:12px;}.itabs{flex-wrap:wrap;}.btn{min-height:44px;}.btn-sm{min-height:36px;}.sh{flex-wrap:wrap;}.mbox{margin:12px;}}
+/* ── 줄바꿈 규칙(2026-12-01) — 버튼·배지·날짜·금액 = 한 줄, 긴 글자(용역명·품목명 등) = 한 줄 말줄임 + title(휴대폰 480px 이하 두 줄) ── */
+.btn,.badge,.chip,.itab,.num,.nav-btn{white-space:nowrap;flex-shrink:0;}
+.num,.tr{font-variant-numeric:tabular-nums;}
+.nw{white-space:nowrap;}
+/* 표 안 긴 글자 칸: td.lc(남는 폭을 차지, 최소 --lc-min) 안에 .ell — .ell 은 폭 0 + 칸 폭 100% 라 글자 길이가 표 폭을 밀지 않는다 */
+td.lc{width:100%;}
+td.lc::before{content:'';display:block;width:var(--lc-min,140px);height:0;}
+.ell{display:block;width:0;min-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.fx0{display:flex;align-items:center;gap:4px;width:0;min-width:100%;}
+.ellf{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.drow>:first-child{min-width:0;display:flex;align-items:center;gap:4px;}
+.drow>:last-child{flex-shrink:0;white-space:nowrap;}
+.fc-grid{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:12px;align-items:center;}
+.fc-grid>div{padding:4px 0;border-bottom:1px solid #f1f5f9;min-width:0;}
+.fc-mid{font-size:11px;color:#94a3b8;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis;}
+.fc-amt{text-align:right;white-space:nowrap;}
+@media(max-width:480px){
+  .ell,.ellf{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all;}
+  td.lc::before{width:var(--lc-min-m,96px);}
+  .fc-grid{grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row dense;}  /* dense = 금액이 용역명 줄 옆에 붙음(밀림 방지) */
+  .fc-grid .fc-mid{grid-column:1;max-width:none;}
+  .fc-grid .fc-amt{grid-column:2;grid-row:span 2;}
+}
 </style>
 </head>
 <body>
@@ -1267,9 +1290,9 @@ function PerfView({ user }) {
   function ProjCell({ p, sub }) {
     if (!p) return <span style={{color:'#94a3b8'}}>-</span>;
     return (
-      <span style={{display:'flex',flexDirection:'column',gap:1,minWidth:0}}>
-        {p.client && <span style={{fontSize:'80%',color:'#94a3b8',lineHeight:1.2,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{p.client}</span>}
-        <a style={{color:'#1e293b',fontWeight:600,cursor:'pointer'}} onClick={function(e){ e.stopPropagation(); openDetail(p.id); }}>{p.name}</a>
+      <span style={{display:'flex',flexDirection:'column',gap:1,minWidth:0,width:'100%'}}>
+        {p.client && <span className="ell" title={p.client} style={{fontSize:'80%',color:'#94a3b8',lineHeight:1.2}}>{p.client}</span>}
+        <a className="ell" title={p.name} style={{color:'#1e293b',fontWeight:600,cursor:'pointer'}} onClick={function(e){ e.stopPropagation(); openDetail(p.id); }}>{p.name}</a>
         {sub}
       </span>
     );
@@ -1316,14 +1339,14 @@ function PerfView({ user }) {
               <div key={ym} className="card" style={{marginBottom:0}}>
                 <div className="sh"><span className="st">{i === 0 ? '이번 달' : '다음 달'} 예상 수금 ({ym})</span><b className="num" style={{color:'#15803d'}}>{fmtN(f.total)}원</b></div>
                 {f.manual.length + f.auto.length === 0 ? <div style={{fontSize:12,color:'#94a3b8'}}>없음</div> : (
-                  <table className="tbl-compact"><tbody>
-                    {f.manual.map(function(e) { var p = projectById.get(e.project_id); return (
-                      <tr key={'m'+e.id}><td><ProjCell p={p} /></td><td style={{fontSize:11,color:'#64748b'}}>{fmtD(e.expected_date)} · 입력{e.memo ? ' · ' + e.memo : ''}</td><td className="tr">{money(Number(e.amount)||0)}</td></tr>
+                  <div className="fc-grid">
+                    {f.manual.map(function(e) { var p = projectById.get(e.project_id); var mid = fmtD(e.expected_date) + ' · 입력' + (e.memo ? ' · ' + e.memo : ''); return (
+                      <React.Fragment key={'m'+e.id}><div><ProjCell p={p} /></div><div className="fc-mid" style={{color:'#64748b'}} title={mid}>{mid}</div><div className="fc-amt">{money(Number(e.amount)||0)}</div></React.Fragment>
                     ); })}
                     {f.auto.map(function(r) { return (
-                      <tr key={'a'+r.p.id}><td><ProjCell p={r.p} /></td><td style={{fontSize:11,color:'#94a3b8'}}>종료 {fmtD(r.p.end_date)} · 미수 자동</td><td className="tr">{money(r.unpaid)}</td></tr>
+                      <React.Fragment key={'a'+r.p.id}><div><ProjCell p={r.p} /></div><div className="fc-mid">종료 {fmtD(r.p.end_date)} · 미수 자동</div><div className="fc-amt">{money(r.unpaid)}</div></React.Fragment>
                     ); })}
-                  </tbody></table>
+                  </div>
                 )}
               </div>
             );
@@ -1338,17 +1361,17 @@ function PerfView({ user }) {
             return (
               <div key={g.key} style={{borderTop:'1px solid #f1f5f9'}}>
                 <button className="chk-h" onClick={function(){ setStatusOpen(function(p){ var o = Object.assign({}, p); o[g.key] = !o[g.key]; return o; }); }}>
-                  <span>{open ? '▾' : '▸'} {g.label}</span><span className={'badge ' + (n ? 'ba' : 'bgr')}>{n}건</span>
+                  <span style={{minWidth:0}}>{open ? '▾' : '▸'} {g.label}</span><span className={'badge ' + (n ? 'ba' : 'bgr')}>{n}건</span>
                 </button>
                 {open && n > 0 && (
                   <div className="tbl-wrap" style={{maxHeight:320,marginBottom:10}}>
                     <table className="tbl-compact"><tbody>
                       {g.cols ? g.cols.map(function(c) { var p = projectById.get(c.project_id); return (
-                        <tr key={c.id}><td><ProjCell p={p} /></td><td className="tc">{fmtD(c.collected_at)}</td><td className="tr">{money(c.amount)}</td><td style={{fontSize:11,color:'#94a3b8'}}>{c.memo || ''}</td></tr>
+                        <tr key={c.id}><td className="lc" style={{width:'60%'}}><ProjCell p={p} /></td><td className="tc">{fmtD(c.collected_at)}</td><td className="tr">{money(c.amount)}</td><td className="lc" style={{width:'40%',fontSize:11,color:'#94a3b8','--lc-min':'60px'}}><span className="ell" title={c.memo || ''}>{c.memo || ''}</span></td></tr>
                       ); }) : g.items.map(function(r) { return (
                         <tr key={r.p.id} style={{cursor:'pointer'}} onClick={function(){ openDetail(r.p.id); }}>
-                          <td><ProjCell p={r.p} /></td><td className="tc" style={{fontSize:11}}>{r.p.status || '-'}</td>
-                          <td style={{fontSize:11,color:'#64748b'}}>PM {uName(r.p.pm_id)} · 종료 {fmtD(r.p.end_date)}</td>
+                          <td className="lc"><ProjCell p={r.p} /></td><td className="tc" style={{fontSize:11}}>{r.p.status || '-'}</td>
+                          <td className="nw" style={{fontSize:11,color:'#64748b'}}>PM {uName(r.p.pm_id)} · 종료 {fmtD(r.p.end_date)}</td>
                           <td className="tr" style={{fontSize:11}}>계약 {fmtN(r.contract)} · 미수 {money(r.unpaid)}</td>
                         </tr>
                       ); })}
@@ -1399,7 +1422,7 @@ function PerfView({ user }) {
     }
     return (
       <div className="card">
-        <div className="sh"><span className="st">프로젝트 정산 <span style={{fontSize:11,color:'#94a3b8',fontWeight:500}}>· 금액은 전 기간 누적(연도와 무관)</span></span><XlsBtn onClick={exp} /></div>
+        <div className="sh"><span className="st">프로젝트 정산 <span className="nw" style={{fontSize:11,color:'#94a3b8',fontWeight:500}}>· 금액은 전 기간 누적(연도와 무관)</span></span><XlsBtn onClick={exp} /></div>
         <div className="flt">
           <div className="chips">
             {['전체'].concat(CATS.map(function(c){ return c.key; })).map(function(c) {
@@ -1445,8 +1468,8 @@ function PerfView({ user }) {
               {rows.map(function(r) {
                 return (
                   <tr key={r.p.id} style={{cursor:'pointer'}} onClick={function(){ openDetail(r.p.id); }}>
-                    <td><div style={{display:'flex',gap:3,flexWrap:'wrap'}}><CatBadge cat={r.p.category} /><WorkBadge wt={r.p.work_type} /></div></td>
-                    <td style={{maxWidth:320}}><ProjCell p={r.p} /></td>
+                    <td><div style={{display:'flex',gap:3}}><CatBadge cat={r.p.category} /><WorkBadge wt={r.p.work_type} /></div></td>
+                    <td className="lc" style={{'--lc-min':'180px'}}><ProjCell p={r.p} /></td>
                     <td style={{whiteSpace:'nowrap'}}>{r.p.pm_id ? uName(r.p.pm_id) : <span className="badge ba">PM 없음</span>}</td>
                     <td className="tc" style={{fontSize:11}}>{r.p.status || '-'}</td>
                     <td className="tr">{r.contract > 0 ? money(r.contract) : <span style={{color:'#cbd5e1'}}>-</span>}</td>
@@ -1510,8 +1533,8 @@ function PerfView({ user }) {
       <div className="mbg" onClick={function(){ setDetailPid(null); }}>
         <div className="mbox" style={{maxWidth:900}} onClick={function(e){ e.stopPropagation(); }}>
           <div className="mh">
-            <span className="mht" style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}><CatBadge cat={p.category} /><WorkBadge wt={p.work_type} />{p.name}</span>
-            <span style={{display:'flex',gap:6}}><XlsBtn onClick={exp} /><button className="mc" onClick={function(){ setDetailPid(null); }}>×</button></span>
+            <span className="mht" style={{display:'flex',gap:6,alignItems:'center',minWidth:0}}><CatBadge cat={p.category} /><WorkBadge wt={p.work_type} /><span className="ellf" title={p.name}>{p.name}</span></span>
+            <span style={{display:'flex',gap:6,flexShrink:0}}><XlsBtn onClick={exp} /><button className="mc" onClick={function(){ setDetailPid(null); }}>×</button></span>
           </div>
           <div className="mb">
             <div style={{fontSize:12,color:'#64748b',marginBottom:12}}>
@@ -1539,13 +1562,13 @@ function PerfView({ user }) {
               <div className="dsec-h"><span>🧾 매출 세금계산서 {canTax ? salesInv.length + '건' : ''}</span></div>
               {!canTax ? <div className="dnone">세금계산서 권한이 있을 때만 보여요</div>
                 : salesInv.length === 0 ? <div className="dnone">이 프로젝트 수금과 연결된 매출 세금계산서가 없어요(세금계산서 → 수금 매칭)</div>
-                : salesInv.map(function(iv) { return <div key={iv.id} className="drow"><span>{fmtD(iv.issue_date)} · {iv.counterpart_name}</span><b className="num">{fmtN(iv.total_amount)}</b></div>; })}
+                : salesInv.map(function(iv) { return <div key={iv.id} className="drow"><span><span className="nw">{fmtD(iv.issue_date)} ·</span><span className="ellf" title={iv.counterpart_name}>{iv.counterpart_name}</span></span><b className="num">{fmtN(iv.total_amount)}</b></div>; })}
             </div>
 
             <div className="dsec">
               <div className="dsec-h"><span>📥 수금 {pCols.length}건</span><button className="btn btn-p btn-sm" onClick={function(){ setModal({ kind:'col', item:{ project_id:p.id } }); }}>+ 수금</button></div>
               {pCols.length === 0 ? <div className="dnone">없음</div> : pCols.map(function(c) { return (
-                <div key={c.id} className="drow"><span>{fmtD(c.collected_at)} <span style={{color:'#94a3b8'}}>{c.memo || ''}</span></span>
+                <div key={c.id} className="drow"><span><span className="nw">{fmtD(c.collected_at)}</span><span className="ellf" style={{color:'#94a3b8'}} title={c.memo || ''}>{c.memo || ''}</span></span>
                   <span style={{display:'flex',gap:6,alignItems:'center'}}><b className="num">{fmtN(c.amount)}</b>
                   <button className="btn btn-s btn-sm" onClick={function(){ setModal({ kind:'col', item:c }); }}>수정</button></span></div>
               ); })}
@@ -1555,11 +1578,11 @@ function PerfView({ user }) {
               <div className="dsec-h"><span>🏗 {expLabel('outsource')} 지급 {outs.length}건</span><button className="btn btn-p btn-sm" onClick={function(){ setModal({ kind:'exp', item:{ project_id:p.id, expense_type:'outsource' } }); }}>+ {expLabel('outsource')}</button></div>
               {Object.keys(byVendor).length > 0 && (
                 <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:6}}>
-                  {Object.keys(byVendor).map(function(k) { var v = byVendor[k]; return <span key={k} className="badge bgr">{v.name} {fmtN(v.sum)} ({v.n})</span>; })}
+                  {Object.keys(byVendor).map(function(k) { var v = byVendor[k]; return <span key={k} className="badge bgr" style={{maxWidth:'100%',overflow:'hidden',textOverflow:'ellipsis'}} title={v.name + ' ' + fmtN(v.sum) + ' (' + v.n + ')'}>{v.name} {fmtN(v.sum)} ({v.n})</span>; })}
                 </div>
               )}
               {outs.length === 0 ? <div className="dnone">없음</div> : outs.map(function(e) { return (
-                <div key={e.id} className="drow"><span>{fmtD(e.paid_at)} · {vName(e.vendor_id) || <span style={{color:'#94a3b8'}}>외주처 미지정</span>} <span style={{color:'#94a3b8'}}>{e.memo || ''}</span>{e.tax_invoice_id && <span className="badge bb" style={{marginLeft:4}}>계산서</span>}</span>
+                <div key={e.id} className="drow"><span><span className="nw">{fmtD(e.paid_at)} ·</span><span className="ellf" title={(vName(e.vendor_id) || '외주처 미지정') + (e.memo ? ' ' + e.memo : '')}>{vName(e.vendor_id) || <span style={{color:'#94a3b8'}}>외주처 미지정</span>} <span style={{color:'#94a3b8'}}>{e.memo || ''}</span></span>{e.tax_invoice_id && <span className="badge bb">계산서</span>}</span>
                   <span style={{display:'flex',gap:6,alignItems:'center'}}><b className="num">{fmtN(e.amount)}</b>
                   <button className="btn btn-s btn-sm" onClick={function(){ setModal({ kind:'exp', item:e }); }}>수정</button></span></div>
               ); })}
@@ -1568,7 +1591,7 @@ function PerfView({ user }) {
             <div className="dsec">
               <div className="dsec-h"><span>🧾 {expLabel('other')} {others.length}건</span><button className="btn btn-p btn-sm" onClick={function(){ setModal({ kind:'exp', item:{ project_id:p.id, expense_type:'other' } }); }}>+ {expLabel('other')}</button></div>
               {others.length === 0 ? <div className="dnone">없음</div> : others.map(function(e) { return (
-                <div key={e.id} className="drow"><span>{fmtD(e.paid_at)} · {e.memo || '-'}</span>
+                <div key={e.id} className="drow"><span><span className="nw">{fmtD(e.paid_at)} ·</span><span className="ellf" title={e.memo || ''}>{e.memo || '-'}</span></span>
                   <span style={{display:'flex',gap:6,alignItems:'center'}}><b className="num">{fmtN(e.amount)}</b>
                   <button className="btn btn-s btn-sm" onClick={function(){ setModal({ kind:'exp', item:e }); }}>수정</button></span></div>
               ); })}
@@ -1579,7 +1602,7 @@ function PerfView({ user }) {
               {pExpected.length === 0 ? <div className="dnone">입력 없음{r.contract > 0 && r.unpaid > 0 && p.end_date ? ' — 종료일(' + fmtD(p.end_date) + ')에 미수 ' + fmtN(r.unpaid) + '원으로 자동 예상' : ''}</div>
                 : pExpected.map(function(e) { return (
                   <div key={e.id} className="drow" style={e.is_done ? {opacity:0.5} : undefined}>
-                    <span>{fmtD(e.expected_date)} <span style={{color:'#94a3b8'}}>{e.memo || ''}</span>{e.is_done && <span className="badge bgr" style={{marginLeft:4}}>완료</span>}</span>
+                    <span><span className="nw">{fmtD(e.expected_date)}</span><span className="ellf" style={{color:'#94a3b8'}} title={e.memo || ''}>{e.memo || ''}</span>{e.is_done && <span className="badge bgr">완료</span>}</span>
                     <span style={{display:'flex',gap:4,alignItems:'center'}}><b className="num">{fmtN(e.amount)}</b>
                       <button className="btn btn-s btn-sm" onClick={function(){ setModal({ kind:'expected', item:e }); }}>수정</button>
                       <button className="btn btn-s btn-sm" onClick={function(){ setExpectedDone(e, !e.is_done); }}>{e.is_done ? '되돌리기' : '받음'}</button>
@@ -1674,8 +1697,8 @@ function PerfView({ user }) {
                   <tr key={it.k + it.id}>
                     <td className="tc">{fmtD(it.date)}</td>
                     <td className="tc"><span className={'badge ' + badge}>{TYPE_LABEL[it.k]}</span></td>
-                    <td style={{maxWidth:320}}><ProjCell p={p} sub={p ? <span style={{display:'flex',gap:3}}><CatBadge cat={p.category} /><WorkBadge wt={p.work_type} /></span> : null} /></td>
-                    <td style={{fontSize:12,color:'#475569'}}>{it.vendor && <b>{it.vendor} </b>}{it.memo}{it.k !== 'col' && it.raw.tax_invoice_id && <span className="badge bb" style={{marginLeft:4}}>계산서</span>}</td>
+                    <td className="lc" style={{width:'55%'}}><ProjCell p={p} sub={p ? <span style={{display:'flex',gap:3}}><CatBadge cat={p.category} /><WorkBadge wt={p.work_type} /></span> : null} /></td>
+                    <td className="lc" style={{width:'45%',fontSize:12,color:'#475569','--lc-min':'90px'}}><div className="fx0"><span className="ellf" title={(it.vendor ? it.vendor + ' ' : '') + it.memo}>{it.vendor && <b>{it.vendor} </b>}{it.memo}</span>{it.k !== 'col' && it.raw.tax_invoice_id && <span className="badge bb">계산서</span>}</div></td>
                     <td className="tr">{it.k === 'col' ? money(it.amount, '#15803d') : ''}</td>
                     <td className="tr">{it.k !== 'col' ? money(it.amount, '#dc2626') : ''}</td>
                     <td style={{whiteSpace:'nowrap'}}>
@@ -1722,7 +1745,7 @@ function PerfView({ user }) {
                 <div key={u.id} style={{marginBottom:12}}>
                   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:4,gap:8}}>
                     <span style={{display:'flex',alignItems:'center',gap:8,minWidth:0}}>
-                      <span className="rank">{i+1}</span><b>{u.name}</b><span style={{fontSize:11,color:'#94a3b8'}}>{u.team} · {u.cnt}개</span>
+                      <span className="rank">{i+1}</span><b className="nw">{u.name}</b><span className="nw" style={{fontSize:11,color:'#94a3b8'}}>{u.team} · {u.cnt}개</span>
                     </span>
                     <span className="num" style={{fontWeight:800,color:'#7c3aed'}}>{fmtN(Math.round(u.total))}원</span>
                   </div>
@@ -1735,7 +1758,7 @@ function PerfView({ user }) {
             <div className="st" style={{marginBottom:10}}>팀별 합계 ({year}년)</div>
             {ledger.teamSummary.length === 0 ? <div style={{fontSize:12,color:'#94a3b8'}}>없음</div> : (
               <table className="tbl-compact"><tbody>
-                {ledger.teamSummary.map(function(t) { return <tr key={t.team}><td style={{fontWeight:600}}>{t.team}</td><td style={{fontSize:11,color:'#94a3b8'}}>{t.n}명</td><td className="tr">{money(Math.round(t.total), '#7c3aed')}</td></tr>; })}
+                {ledger.teamSummary.map(function(t) { return <tr key={t.team}><td className="nw" style={{fontWeight:600}}>{t.team}</td><td className="nw" style={{fontSize:11,color:'#94a3b8'}}>{t.n}명</td><td className="tr">{money(Math.round(t.total), '#7c3aed')}</td></tr>; })}
               </tbody></table>
             )}
           </div>
@@ -1750,8 +1773,8 @@ function PerfView({ user }) {
                 {projRows.map(function(r) { return (
                   <tr key={r.p.id}>
                     <td><div style={{display:'flex',gap:3}}><CatBadge cat={r.p.category} /><WorkBadge wt={r.p.work_type} /></div></td>
-                    <td style={{maxWidth:300}}><ProjCell p={r.p} /></td>
-                    <td>{r.p.pm_id ? uName(r.p.pm_id) : <span className="badge ba">PM 없음</span>}</td>
+                    <td className="lc" style={{'--lc-min':'180px'}}><ProjCell p={r.p} /></td>
+                    <td className="nw">{r.p.pm_id ? uName(r.p.pm_id) : <span className="badge ba">PM 없음</span>}</td>
                     <td className="tr">{fmtN(r.colY)}</td><td className="tr">{fmtN(r.outY)}</td><td className="tr">{fmtN(r.otherY)}</td>
                     <td className="tr">{money(r.netY)}</td>
                     <td className="tr">{money(r.netYCapped, '#7c3aed')}{r.netYCapped !== r.netY && <div style={{fontSize:10,color:'#94a3b8'}}>한도 {fmtN(r.cap)}</div>}</td>
@@ -1783,8 +1806,8 @@ function PerfView({ user }) {
                     var my = r ? Math.round(r.netYCapped * (Number(pf.contribution_rate)||0) / 100) : 0;
                     return (
                       <tr key={pf.project_id + '-' + pf.user_id}>
-                        <td style={{maxWidth:320}}><ProjCell p={projectById.get(pf.project_id)} /></td>
-                        <td>{uName(pf.user_id)}</td>
+                        <td className="lc"><ProjCell p={projectById.get(pf.project_id)} /></td>
+                        <td className="nw">{uName(pf.user_id)}</td>
                         <td className="tr"><span className="badge bp">{pf.contribution_rate}%</span>{pf._auto && <span style={{fontSize:10,color:'#94a3b8',marginLeft:4}}>자동</span>}</td>
                         <td className="tr">{money(my, '#7c3aed')}</td>
                         <td style={{whiteSpace:'nowrap'}}>
@@ -1829,6 +1852,7 @@ function PerfView({ user }) {
       cs.forEach(function(cid){ var c = colById.get(cid); if (c) names[pName(c.project_id)] = true; });
       return Object.keys(names).join(', ');
     }
+    function negNote(orig) { return '수정(상쇄)' + (orig ? ' · 원 ' + fmtD(orig.write_date) + ' ' + fmtN(orig.total_amount) + '원' : ' · 원 세금계산서 못 찾음') + ' — 자동 매칭 제외'; }
     function itemLabel(iv) {
       var its = itemsByInvoice.get(iv.id) || [];
       if (its.length === 0) return '-';
@@ -1849,7 +1873,7 @@ function PerfView({ user }) {
             <option value="전체">월 전체</option>
             {Object.keys(monthSet).sort().reverse().map(function(m){ return <option key={m} value={m}>{m}</option>; })}
           </select>
-          <span style={{marginLeft:'auto',fontSize:12,color:'#64748b'}}>
+          <span className="nw" style={{marginLeft:'auto',fontSize:12,color:'#64748b'}}>
             {rows.length}건 · 합계 <b style={{color:'#7c3aed'}}>{fmtN(sumPos + sumNeg)}원</b>{sumNeg < 0 && <span style={{color:'#dc2626'}}> (수정 {fmtN(sumNeg)} 포함)</span>}
           </span>
           <XlsBtn onClick={exp} />
@@ -1873,13 +1897,13 @@ function PerfView({ user }) {
                   return (
                     <tr key={iv.id} style={{cursor:'pointer'}} onClick={function(){ setTaxDetail(iv); }}>
                       <td className="tc">{fmtD(iv.write_date)}</td>
-                      <td style={{fontWeight:600}}>{iv.counterpart_name || '-'}
-                        {neg && <div style={{fontSize:10,color:'#dc2626',fontWeight:500}}>수정(상쇄){orig ? ' · 원 ' + fmtD(orig.write_date) + ' ' + fmtN(orig.total_amount) + '원' : ' · 원 세금계산서 못 찾음'} — 자동 매칭 제외</div>}
+                      <td className="lc" style={{width:'30%',fontWeight:600,'--lc-min':'110px'}}><span className="ell" title={iv.counterpart_name || ''}>{iv.counterpart_name || '-'}</span>
+                        {neg && <span className="ell" style={{fontSize:10,color:'#dc2626',fontWeight:500}} title={negNote(orig)}>{negNote(orig)}</span>}
                       </td>
                       <td className="tr">{money(iv.total_amount || 0)}</td>
-                      <td style={{color:'#475569',fontSize:12}}>{itemLabel(iv)}</td>
-                      <td style={{fontSize:11,color: lk ? '#334155' : '#cbd5e1'}}>{lk || (neg ? '' : '연결 없음')}</td>
-                      <td><button className="btn btn-s btn-sm" onClick={function(e){ e.stopPropagation(); setTaxDetail(iv); }}>자세히</button></td>
+                      <td className="lc" style={{width:'35%',color:'#475569',fontSize:12,'--lc-min':'100px'}}><span className="ell" title={itemLabel(iv)}>{itemLabel(iv)}</span></td>
+                      <td className="lc" style={{width:'35%',fontSize:11,color: lk ? '#334155' : '#cbd5e1','--lc-min':'100px'}}><span className="ell" title={lk}>{lk || (neg ? '' : '연결 없음')}</span></td>
+                      <td className="nw"><button className="btn btn-s btn-sm" onClick={function(e){ e.stopPropagation(); setTaxDetail(iv); }}>자세히</button></td>
                     </tr>
                   );
                 })}
@@ -1920,9 +1944,9 @@ function PerfView({ user }) {
                 return (
                   <tr key={iv.id}>
                     <td className="tc">{fmtD(iv.write_date)}</td>
-                    <td style={{fontWeight:600}}>{iv.counterpart_name}<div style={{fontSize:10,color:'#94a3b8'}}>{iv.supplier_biz_no}</div></td>
+                    <td className="lc" style={{width:'40%',fontWeight:600}}><span className="ell" title={iv.counterpart_name}>{iv.counterpart_name}</span><div className="nw" style={{fontSize:10,color:'#94a3b8'}}>{iv.supplier_biz_no}</div></td>
                     <td className="tr">{money(iv.total_amount)}</td>
-                    <td style={{fontSize:12}}>{e ? <span>{fmtD(e.paid_at)} · {pName(e.project_id)} · {vName(e.vendor_id)} · <b>{fmtN(e.amount)}</b></span> : <span style={{color:'#cbd5e1'}}>없음</span>}</td>
+                    <td className="lc" style={{width:'60%',fontSize:12}}>{e ? <div className="fx0"><span className="nw">{fmtD(e.paid_at)} ·</span><span className="ellf" title={pName(e.project_id) + ' · ' + vName(e.vendor_id)}>{pName(e.project_id)} · {vName(e.vendor_id)}</span><b className="num">{fmtN(e.amount)}</b></div> : <span style={{color:'#cbd5e1'}}>없음</span>}</td>
                     <td style={{whiteSpace:'nowrap'}}>
                       {e ? <button className="btn btn-s btn-sm" onClick={function(){ if (window.confirm('연결을 풀까요?')) linkPurchase(e.id, null); }}>연결 풀기</button>
                          : <button className="btn btn-p btn-sm" onClick={function(){ setPurchPick(iv); }}>지급 고르기</button>}
@@ -1948,7 +1972,7 @@ function PerfView({ user }) {
                 <div style={{maxHeight:360,overflowY:'auto'}}>
                   {cands.map(function(c) { var e = c.e; return (
                     <div key={e.id} className="drow" style={{cursor:'pointer'}} onClick={function(){ linkPurchase(e.id, iv.id); }}>
-                      <span>{fmtD(e.paid_at)} · {pName(e.project_id)} · {vName(e.vendor_id) || '외주처 미지정'}{c.sameBiz && <span className="badge bg" style={{marginLeft:4}}>사업자 같음</span>}</span>
+                      <span><span className="nw">{fmtD(e.paid_at)} ·</span><span className="ellf" title={pName(e.project_id) + ' · ' + (vName(e.vendor_id) || '외주처 미지정')}>{pName(e.project_id)} · {vName(e.vendor_id) || '외주처 미지정'}</span>{c.sameBiz && <span className="badge bg">사업자 같음</span>}</span>
                       <b className="num" style={{color: c.d === 0 ? '#059669' : undefined}}>{fmtN(e.amount)}{c.d === 0 ? ' ✓' : ''}</b>
                     </div>
                   ); })}
@@ -2220,9 +2244,9 @@ function PerfView({ user }) {
                           var iv = e.item, st = e.status;
                           return (
                             <tr key={iv.id} style={st === 'none' ? undefined : {opacity:0.55}}>
-                              <td style={{fontWeight:600}}>{iv.counterpart_name || '-'}</td>
+                              <td className="lc" style={{fontWeight:600}}><span className="ell" title={iv.counterpart_name || ''}>{iv.counterpart_name || '-'}</span></td>
                               <td style={{color:'#94a3b8',fontSize:12}}>-</td>
-                              <td className="tr" style={{fontWeight:700,color:'#dc2626'}}>{fmtN(iv.total_amount)}원</td>
+                              <td className="tr num" style={{fontWeight:700,color:'#dc2626'}}>{fmtN(iv.total_amount)}원</td>
                               <td className="tc">{fmtD(iv.issue_date)}</td>
                               <td className="tc" style={{whiteSpace:'nowrap'}}>
                                 {st === 'none' ? (
@@ -2270,9 +2294,9 @@ function PerfView({ user }) {
                           var c = e.item, st = e.status;
                           return (
                             <tr key={c.id} style={st === 'none' ? undefined : {opacity:0.55}}>
-                              <td style={{fontWeight:600}}>{colClient(c) || '-'}</td>
-                              <td style={{color:'#475569',fontSize:12}}>{projLabel(c)}</td>
-                              <td className="tr" style={{fontWeight:700,color:'#d97706'}}>{fmtN(c.amount)}원</td>
+                              <td className="lc" style={{width:'40%',fontWeight:600,'--lc-min':'100px'}}><span className="ell" title={colClient(c) || ''}>{colClient(c) || '-'}</span></td>
+                              <td className="lc" style={{width:'60%',color:'#475569',fontSize:12}}><span className="ell" title={projLabel(c)}>{projLabel(c)}</span></td>
+                              <td className="tr num" style={{fontWeight:700,color:'#d97706'}}>{fmtN(c.amount)}원</td>
                               <td className="tc">{fmtD(c.collected_at)}</td>
                               <td className="tc" style={{whiteSpace:'nowrap'}}>
                                 {st === 'none' ? (
@@ -2325,17 +2349,17 @@ function PerfView({ user }) {
                               return (
                                 <tr key={k}>
                                   <td className="tc"><span className={'badge ' + (g.manual ? 'bp' : 'bg')}>{g.manual ? '수동' : '자동'}</span></td>
-                                  <td style={{fontWeight:600}}>{nameLabel}</td>
+                                  <td className="lc" style={{width:'35%',fontWeight:600,'--lc-min':'100px'}}><span className="ell" title={nameLabel}>{nameLabel}</span></td>
                                   <td style={{fontSize:12}}>
                                     {g.invs.map(function(iv) {
                                       return <div key={iv.id} style={{whiteSpace:'nowrap'}}>{fmtD(iv.issue_date)} · <b>{fmtN(iv.total_amount)}원</b></div>;
                                     })}
                                   </td>
-                                  <td style={{fontSize:12}}>
+                                  <td className="lc" style={{width:'65%',fontSize:12}}>
                                     {g.cols.map(function(c) {
                                       return (
-                                        <div key={c.id} style={{whiteSpace:'nowrap'}}>
-                                          {fmtD(c.collected_at)} · <b>{fmtN(c.amount)}원</b> <span style={{color:'#94a3b8'}}>{projLabel(c)}</span>
+                                        <div key={c.id} className="fx0">
+                                          <span className="nw">{fmtD(c.collected_at)} · <b>{fmtN(c.amount)}원</b></span> <span className="ellf" style={{color:'#94a3b8'}} title={projLabel(c)}>{projLabel(c)}</span>
                                         </div>
                                       );
                                     })}
@@ -2424,7 +2448,7 @@ function PerfView({ user }) {
                 <div className="mbg" onClick={closePick}>
                   <div className="mbox" style={{maxWidth:560}} onClick={function(e) { e.stopPropagation(); }}>
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
-                      <span style={{fontWeight:700,fontSize:14}}>🔗 수동매칭 — {isInv ? '매칭할 수금 선택' : '매칭할 세금계산서 선택'}</span>
+                      <span style={{fontWeight:700,fontSize:14,minWidth:0}}>🔗 수동매칭 — {isInv ? '매칭할 수금 선택' : '매칭할 세금계산서 선택'}</span>
                       <button className="btn btn-s btn-sm" onClick={closePick}>닫기</button>
                     </div>
                     <div style={{background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:8,padding:'8px 12px',fontSize:12,marginBottom:10}}>
@@ -2453,10 +2477,10 @@ function PerfView({ user }) {
                                 cursor:'pointer',background: checked ? '#f5f3ff' : 'transparent'}}>
                               <input type="checkbox" checked={checked} readOnly style={{flexShrink:0,pointerEvents:'none'}} />
                               <div style={{flex:1,minWidth:0}}>
-                                <div style={{fontWeight:600,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{xName}</div>
-                                <div style={{color:'#94a3b8',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{xSub}</div>
+                                <div className="ell" style={{fontWeight:600}} title={xName}>{xName}</div>
+                                <div className="ell" style={{color:'#94a3b8'}} title={xSub}>{xSub}</div>
                               </div>
-                              <div style={{textAlign:'right',flexShrink:0}}>
+                              <div className="nw" style={{textAlign:'right',flexShrink:0}}>
                                 <div style={{fontWeight:700,color:amtSame ? '#059669' : '#334155'}}>{fmtN(xAmt)}원</div>
                                 <div style={{color:'#94a3b8'}}>{fmtD(xDate)}</div>
                               </div>
@@ -2564,8 +2588,8 @@ function PerfView({ user }) {
                           return (
                             <tr key={it.id || idx}>
                               <td className="tc">{fmtD(it.item_date)}</td>
-                              <td>{it.item_name||'-'}</td>
-                              <td>{it.item_spec||'-'}</td>
+                              <td className="lc" style={{width:'65%','--lc-min':'100px'}}><span className="ell" title={it.item_name||''}>{it.item_name||'-'}</span></td>
+                              <td className="lc" style={{width:'35%','--lc-min':'50px'}}><span className="ell" title={it.item_spec||''}>{it.item_spec||'-'}</span></td>
                               <td className="tr">{it.item_qty ? fmtN(it.item_qty) : '-'}</td>
                               <td className="tr">{it.item_unit_price ? fmtN(it.item_unit_price) : '-'}</td>
                               <td className="tr">{fmtN(it.item_supply_amount)}</td>
