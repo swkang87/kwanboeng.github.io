@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120201"></script>
+<script src="sysbar.js?v=2026120202"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -1932,6 +1932,31 @@ function jgDefaultVias(info, p) {
   var biz = (info && F.viaFromMgmtNo(info.mgmtNo)) || F.viaFromDept(p ? p.client_dept : '');
   return dedupeVias([biz, info ? F.viaFromDept(info.contractDept) : '']);
 }
+// 프로젝트 고르기 목록(준공계 · 준공사진 공통): 찾기 글자(용역명·발주처), 계약취소 등 = 찾기로만, 고른 것은 늘 보임, 최대 200
+function jgProjOpts(projects, q, curId) {
+  var qp = String(q || '').trim();
+  return (projects || []).filter(function(p) { if (p.id === curId) return true; if (!qp && Sysbar.projStatus.isInactive(p.status)) return false; return !qp || (p.name || '').indexOf(qp) >= 0 || (p.client || '').indexOf(qp) >= 0; }).slice(0, 200);
+}
+// 공정관리 계약서 보관함의 PDF 목록(권한이 없으면 빈 목록)
+function jgListPdfs(pid) {
+  if (!PDF_BUCKET || !pid) return Promise.resolve([]);
+  return sb.storage.from(PDF_BUCKET).list(pid).then(function(r) { return (r.data || []).filter(function(o) { return /\.pdf$/i.test(o.name); }); }, function() { return []; });
+}
+// 보관된 계약서 PDF(공정관리 계약서 보관함)를 기존 판독기로 차례로 읽어 합침 — 스캔본 등 못 읽는 파일은 건너뜀
+function jgReadStoredPdfs(pid, files) {
+  if (!window.ContractParser || !PDF_BUCKET) return Promise.resolve(null);
+  var out = [];
+  return files.slice(0, 8).reduce(function(pr, o) {
+    return pr.then(function() {
+      return sb.storage.from(PDF_BUCKET).download(pid + '/' + o.name).then(function(r) {
+        if (r.error || !r.data) return null;
+        return ContractParser.parseFile(r.data, { bizNo: APP_CONFIG.COMPANY_BIZ_NO }).then(function(x) {
+          if (x && x.ok) out.push(Object.assign({ file: o.name }, x));
+        }, function() {});
+      }, function() {});
+    });
+  }, Promise.resolve()).then(function() { return jgMergeParsed(out); });
+}
 
 function JungongView() {
   const def = DocDefs.get('jungonggye');
@@ -2020,21 +2045,6 @@ function JungongView() {
       } else guessDeliv(title, p.client, p.category, jgIsCm(p, title));
     });
   }
-  // 보관된 계약서 PDF(공정관리 계약서 보관함)를 기존 판독기로 차례로 읽어 합침 — 스캔본 등 못 읽는 파일은 건너뜀
-  function readStoredPdfs(pid, files) {
-    if (!window.ContractParser || !PDF_BUCKET) return Promise.resolve(null);
-    var out = [];
-    return files.slice(0, 8).reduce(function(pr, o) {
-      return pr.then(function() {
-        return sb.storage.from(PDF_BUCKET).download(pid + '/' + o.name).then(function(r) {
-          if (r.error || !r.data) return null;
-          return ContractParser.parseFile(r.data, { bizNo: APP_CONFIG.COMPANY_BIZ_NO }).then(function(x) {
-            if (x && x.ok) out.push(Object.assign({ file: o.name }, x));
-          }, function() {});
-        }, function() {});
-      });
-    }, Promise.resolve()).then(function() { return jgMergeParsed(out); });
-  }
   // 1) 프로젝트에서 채우기 — 비고·contracts 로 채우고, 빈칸이 있거나 착수계 이력이 없으면 보관된 계약서 PDF 를 읽어 빈칸만 채움
   function pickProject(id) {
     setParseMsg(null); setPdfs([]); setSrcMsg(''); setDelivSaved(''); setRcvWarn('');
@@ -2049,8 +2059,7 @@ function JungongView() {
     loadPrefs(p, p.name);
     var amtP = sb.from('contracts').select('amount').eq('project_id', p.id).maybeSingle()
       .then(function(r) { return r.data && r.data.amount ? String(r.data.amount) : ''; }, function() { return ''; });
-    var listP = PDF_BUCKET ? sb.storage.from(PDF_BUCKET).list(p.id).then(function(r) { return (r.data || []).filter(function(o) { return /\.pdf$/i.test(o.name); }); }, function() { return []; })
-      : Promise.resolve([]);
+    var listP = jgListPdfs(p.id);
     Promise.all([loadFromChaksu(p.id, p.name), amtP, listP]).then(function(a) {
       var log = a[0], amount = a[1], files = a[2];
       setPdfs(files);
@@ -2059,7 +2068,7 @@ function JungongView() {
       if (amount) setF(function(cur) { return cur.project_id === p.id && !cur.amount ? Object.assign({}, cur, { amount: amount }) : cur; });
       if (need && files.length) {
         setSrcMsg('보관된 계약서 PDF를 읽는 중…');
-        return readStoredPdfs(p.id, files).then(function(info) { applyFill(p, log, info, files, have); }, function() { applyFill(p, log, null, files, have); });
+        return jgReadStoredPdfs(p.id, files).then(function(info) { applyFill(p, log, info, files, have); }, function() { applyFill(p, log, null, files, have); });
       }
       applyFill(p, log, null, files, have);
     });
@@ -2356,7 +2365,7 @@ function JungongView() {
   }
 
   var qp = pq.trim();
-  var projOpts = projects.filter(function(p) { if (p.id === f.project_id) return true; if (!qp && Sysbar.projStatus.isInactive(p.status)) return false; return !qp || (p.name || '').indexOf(qp) >= 0 || (p.client || '').indexOf(qp) >= 0; }).slice(0, 200);   // 계약취소 = 기본 제외(찾기로는 보임, 2026-12-01)
+  var projOpts = jgProjOpts(projects, qp, f.project_id);   // 계약취소 = 기본 제외(찾기로는 보임, 2026-12-01)
   var amountPreview = f.amountText.trim() || (numOf(f.amount) ? F.amount(numOf(f.amount)) : '');
 
   return (
@@ -2665,6 +2674,30 @@ function DocsView() {
 
 var ChaksuDoc = function ChaksuDoc() { return <div className="ck"><DocsView /></div>; };
 // 준공계(2026-11-30) — 착수계와 같은 함수 안(서식 줄·도장·공문 대장 연동 코드를 같이 씀). 회사 도장·기술자 명부는 착수계 탭에서 관리
+// 준공사진(2026-12-02)이 쓰는 프로젝트 도구 — 준공계와 같은 함수(목록 거르기 · 계약서 PDF 기관명 · 준공계 성과품 목록)
+ChaksuDoc.tools = {
+  loadProjects: function() {
+    return sb.from('projects').select('id,name,category,client,client_dept,status').order('created_at', { ascending: false }).then(function(r) { return r.data || []; }, function() { return []; });
+  },
+  projOpts: jgProjOpts,
+  // 표지 발주처: 계약서 PDF 의 발주기관(조달청이면 수요기관) → 없으면 공정관리 발주처. 계약서 보관함 권한이 없으면 공정관리 발주처
+  authority: function(p) {
+    return jgListPdfs(p.id).then(function(files) {
+      if (!files.length) return null;
+      return jgReadStoredPdfs(p.id, files).catch(function() { return null; });
+    }).then(function(info) {
+      var org = info && info.org;
+      return org ? { name: org, src: 'pdf' } : { name: String(p.client || '').trim(), src: 'project' };
+    });
+  },
+  // 이 프로젝트에 저장된 준공계 성과품 목록(doc_project_prefs) → { deliv, at } 또는 null(없음 · 「없음」 목록 · 권한 없음)
+  jungongDeliv: function(pid) {
+    return sb.from('doc_project_prefs').select('data,updated_at').eq('project_id', pid).eq('doc_type', DocDefs.get('jungonggye').key).maybeSingle().then(function(r) {
+      var d = r.data && r.data.data;
+      return d && d.deliv && d.deliv.length ? { deliv: d.deliv, at: String(r.data.updated_at || '').slice(0, 10) } : null;
+    }, function() { return null; });
+  }
+};
 ChaksuDoc.Jungong = function JungongDoc() { return <div className="ck"><div className="page"><div className="pt" style={{ marginBottom: 12 }}>준공계</div><JungongView /></div></div>; };
 return ChaksuDoc;
 };
@@ -2700,6 +2733,47 @@ function useIsMobile() {
 }
 function lsGet(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+// 준공계 성과품 목록(doc_project_prefs 의 deliv 묶음) → 준공사진 성과품 행(2026-12-02).
+//   이름으로 가장 가까운 종류를 고른다(엔진 종류: 설계도·설계서·폐기물·보고서·시방서·CD·USB). 기본 행부터 채우고(남는 기본 행은 선택 해제),
+//   같은 종류가 또 나오거나 못 맞춘 줄은 새 행(못 맞춘 줄 = 보고서 종류 + 그 이름). 「이어지는 줄」(규격만 다른 줄)은 앞 줄 수량에 더함.
+//   설계서·보고서·시방서·폐기물은 준공계 품명을 그대로, 설계도·CD·USB 는 사진 표지 글이라 기본 이름을 둔다.
+function jgPhotoKind(name) {
+  var n = String(name || '');
+  if (/폐기물/.test(n)) return 'waste';
+  if (/도면|설계도/.test(n)) return 'drawing';
+  if (/USB|저장매체/i.test(n)) return 'usb';
+  if (/CD|디스크/i.test(n)) return 'cd';
+  if (/시방서/.test(n) && !/설명서|설계서/.test(n)) return 'spec';
+  if (/보고서|성과철|조사표|조서|관리카드/.test(n)) return 'report';
+  if (/설계서|설명서|예산서|산출서|산출조서|내역서|일위대가|계산서|설계/.test(n)) return 'design';
+  return null;
+}
+function jgPhotoItemsFromDeliv(deliv, meta) {
+  var base = JSON.parse(JSON.stringify(meta.default_state.items || [])).map(function(it) { return Object.assign({}, it, { selected: false, construction_name: '' }); });
+  var used = {}, out = base, last = null, added = 0, unmatched = [];
+  function qty(q) { var m = /\d+/.exec(String(q == null ? '' : q)); return m ? Math.max(0, Math.min(60, parseInt(m[0], 10))) : 0; }
+  function put(name, q) {
+    var n = String(name || '').replace(/^[\s▫·\-]+/, '').trim(), k = jgPhotoKind(n), c = qty(q) || 1, row = null;
+    if (!n) return;
+    if (k) for (var i = 0; i < out.length; i++) { if (out[i].kind === k && !used[i]) { row = i; break; } }
+    var keepName = k === 'drawing' || k === 'cd' || k === 'usb';
+    if (row != null) { used[row] = true; out[row] = Object.assign({}, out[row], { selected: true, count: c, name: keepName ? out[row].name : n }); last = row; return; }
+    if (!k) unmatched.push(n);
+    out.push({ kind: k || 'report', name: keepName ? meta.default_names[k] : n, count: c, selected: true, construction_name: '' });
+    used[out.length - 1] = true; last = out.length - 1; added++;
+  }
+  (deliv || []).forEach(function(g) {
+    var items = g.items || [];
+    if (String(g.qty || '').trim() && String(g.title || '').trim()) { put(g.title, g.qty); return; }   // 묶음 전체에 수량(하천 결과보고서 1부) = 묶음 제목이 한 권
+    last = null;
+    items.forEach(function(it) {
+      if (it.sub) { if (last != null && qty(it.qty)) out[last] = Object.assign({}, out[last], { count: Math.min(60, (Number(out[last].count) || 0) + qty(it.qty)) }); return; }
+      if (!String(it.qty || '').trim()) return;
+      put(it.name, it.qty);
+    });
+  });
+  return { items: out, added: added, unmatched: unmatched, picked: Object.keys(used).length };
+}
 function thisMonth() { var d = new Date(); return d.getFullYear() + '. ' + String(d.getMonth() + 1).padStart(2, '0') + '.'; }
 function downloadBytes(bytes, name, type) {
   var url = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' }));
@@ -2840,6 +2914,13 @@ function JungongEditor({ user, meta }) {
   const [pageDlg, setPageDlg] = useState(null);   // 장수 확인창
   const [addDlg, setAddDlg] = useState(false);
   const [siteDlg, setSiteDlg] = useState(null);   // {index, value}
+  // 프로젝트에서 가져오기(2026-12-02) — 준공계와 같은 목록·거르기(ChaksuDoc.tools), 고르지 않아도 그대로 쓸 수 있음
+  const [projects, setProjects] = useState([]);
+  const [pq, setPq] = useState('');
+  const [pid, setPid] = useState('');
+  const [prjMsg, setPrjMsg] = useState('');
+  const pidRef = useRef('');
+  const noteRef = useRef('');   // 수량이 많아 한 장에 겹쳐 놓았다는 상태 줄 안내
   // app.py 와 같은 판단 상태
   const timerRef = useRef(null), reqRef = useRef(0), inflightRef = useRef(false), pendingRef = useRef(false), busyRef = useRef(false);
   const pageRef = useRef(0), tabRef = useRef('photo');
@@ -2864,6 +2945,7 @@ function JungongEditor({ user, meta }) {
       setStatus(loaded ? '최근 입력값을 불러왔습니다.' : '용역명과 성과품을 입력하세요.');
       changed(10);
     });
+    ChaksuDoc.tools.loadProjects().then(setProjects);
     return function() { clearTimeout(timerRef.current); urlsRef.current.forEach(function(u) { URL.revokeObjectURL(u); }); };
   }, []);
 
@@ -2913,16 +2995,26 @@ function JungongEditor({ user, meta }) {
           pageRef.current = res.page;
           setPv({ photoUrl: photoUrl, imageUrl: imageUrl, size: res.photo_size, hits: res.hits, H: res.H, Hinv: res.Hinv, pages: res.pages, page: res.page, tab: want });
           window.__jgPreview = { hits: res.hits, size: res.photo_size, pages: res.pages, page: res.page, tab: want, n: (window.__jgPreview ? window.__jgPreview.n : 0) + 1 };   // 시험용(읽기만)
-          setStatus('완료 · ' + (res.warnings.length ? res.warnings.join(' / ') : '입력값 변경 시 자동 갱신됩니다.'));
+          var wn = noteRef.current ? res.warnings.filter(function(w) { return !/한 장에 전체 수량을 겹쳐/.test(w); }) : res.warnings;   // 같은 뜻 엔진 문구는 안내 한 줄로
+          setStatus(noteRef.current
+            ? noteRef.current + (wn.length ? ' · ' + wn.join(' / ') : '')
+            : '완료 · ' + (res.warnings.length ? res.warnings.join(' / ') : '입력값 변경 시 자동 갱신됩니다.'));
           lsSet(recentKey, res.state);   // app.py save_recent(st) — 최근 입력값
         });
       });
     }).catch(function(e) { setStatus('오류: ' + e.message); }).then(finish);
   }
 
-  // ── 장수 확인창 판단(app.py _prepare_pagination 과 같은 조건) ──
+  // ── 장수 확인창(2026-12-02~): 수량을 바꿀 때·저장할 때는 묻지 않는다 — 기본 = 한 장에 겹쳐 놓기, 고른 분할은 그대로 유지.
+  //    창은 [장수 / 분할 선택…](force)으로 사용자가 열 때만. 수량이 많으면(예전에 창이 뜨던 기준 rec > 1) 상태 줄에 안내만.
   function preparePagination(chk, force, explicit) {
     var sig = chk.sig, s = stRef.current;
+    if (!force) {
+      noteRef.current = (s.page_policy === 'single' && chk.rec > 1)
+        ? '총 ' + chk.total + '개 — 한 장에 겹쳐 놓았어요. 나누려면 「장수 / 분할 선택」' : '';
+      ackRef.current = sig;
+      return Promise.resolve(true);
+    }
     if (!force && sig === ackRef.current) return Promise.resolve(true);
     if (!force && chk.rec <= 1 && s.page_policy === 'single') { ackRef.current = sig; return Promise.resolve(true); }
     if (!force && !explicit && sig === cancelRef.current) return Promise.resolve(false);
@@ -3026,6 +3118,33 @@ function JungongEditor({ user, meta }) {
     }).catch(function(err) { dialog.info('로고 오류', err.message); });
   }
 
+  // ── 프로젝트 고르기(2026-12-02): 용역명 · 발주처(계약서 기관명 → 공정관리 발주처) · 표기 년월(이번 달) · 준공계 성과품 목록. 모두 고칠 수 있음 ──
+  function pickProject(id) {
+    setPid(id); pidRef.current = id;
+    var p = projects.filter(function(x) { return x.id === id; })[0];
+    if (!p) { setPrjMsg(''); return; }
+    var tmpAuth = String(p.client || '').trim();
+    pageRef.current = 0;
+    patch({ service_title: p.name || '', auto_cover_title: true, cover_title: '', date: thisMonth(),
+      authority: tmpAuth || stRef.current.authority, binder_authority: '' });
+    var msg = ['용역명·표기 년월을 채웠어요.'];
+    setPrjMsg(msg.join(' ') + ' 발주처를 확인하는 중…');
+    var T = ChaksuDoc.tools;
+    Promise.all([T.authority(p), T.jungongDeliv(p.id)]).then(function(a) {
+      if (pidRef.current !== id) return;   // 그사이 다른 프로젝트를 고름
+      var au = a[0], dv = a[1], next = {};
+      if (au.name && stRef.current.authority === (tmpAuth || stRef.current.authority)) next.authority = au.name;   // 그사이 직접 고친 값은 그대로
+      msg.push(au.name ? '발주처 = ' + (au.src === 'pdf' ? '계약서 기관명' : '공정관리 발주처') + '(' + au.name + ').' : '공정관리에 발주처가 없어 그대로 두었어요.');
+      if (dv) {
+        var r = jgPhotoItemsFromDeliv(dv.deliv, meta);
+        next.items = r.items; next.offsets = {}; pageRef.current = 0;
+        msg.push('준공계 성과품조서에서 가져왔어요(' + dv.at + (r.unmatched.length ? ' · 새 행: ' + r.unmatched.join(', ') : '') + ').');
+      }
+      patch(next);
+      setPrjMsg(msg.join(' '));
+    });
+  }
+
   if (!ready || !st) return <div className="dc-card dc-note">불러오는 중…</div>;
 
   var items = st.items || [];
@@ -3036,7 +3155,7 @@ function JungongEditor({ user, meta }) {
   var help = [
     '사진 속 글자는 합성 이미지의 일부라 PPT에서 글자만 따로 고칠 수 없습니다. 입력값을 바꾸고 다시 저장하세요. (PPT 상단 제목·용역명은 고칠 수 있음)',
     '출력물은 준비된 사진과 입력 정보로 만든 성과품 구성 합성물입니다. 사진 촬영 각도·두께·그림자 때문에 실제 사물과 오차가 있을 수 있습니다.',
-    '사진 장수: 수량을 보고 임의로 나누지 않습니다. 기본은 한 장이고, 수량이 많으면 확인창에서 한 장 유지 / 지정 장수 분할 / 취소를 고릅니다.',
+    '사진 장수: 수량을 보고 임의로 나누지 않습니다. 기본은 늘 한 장(겹침 허용)이고, 수량이 많으면 아래 상태 줄에 안내만 나옵니다. 나누려면 [장수 / 분할 선택]에서 고르세요(고른 방식은 이 작업 동안 유지).',
     '[매듭 다시 배정]은 배치·수량·문구는 그대로 두고 바인더 사진(실물 매듭 4종) 배정만 바꿉니다. [새 각도]는 각도만 바꿉니다.',
     '3부 묶음: 같은 성과품 행을 최대 3부씩 묶습니다(4부 = 3+1, 5부 = 3+2). 수량을 바꾸지 않고, 다른 개소 행은 다른 묶음입니다.',
     '합성사진에서 바인더를 끌어 옮길 수 있습니다. [같은 3부 묶음을 함께 이동]을 끄면 한 권씩 움직입니다. 묶음 방식을 바꾸면 이동 좌표가 초기화됩니다.',
@@ -3068,7 +3187,7 @@ function JungongEditor({ user, meta }) {
 
       <div className="jg-head">
         <h2>준공사진 생성기</h2>
-        <span className="sub">실물 매듭 4종 | 3부 묶음 배치 | 사용자 확인 후 분할 · 엔진 v{meta.version}</span>
+        <span className="sub">실물 매듭 4종 | 3부 묶음 배치 | 분할은 직접 고를 때만 · 엔진 v{meta.version}</span>
         <div className="r">
           <button className="jg-b" onClick={function() { openRef.current.click(); }}>프로젝트 열기</button>
           <button className="jg-b" onClick={saveProject}>프로젝트 저장</button>
@@ -3078,6 +3197,18 @@ function JungongEditor({ user, meta }) {
       <div className="jg-wrap">
         {/* ── 왼쪽 입력 ── */}
         <div className="jg-left">
+          <div className="jg-sec">
+            <h3>프로젝트에서 가져오기 <span className="jg-small" style={{ fontWeight: 400 }}>(선택)</span></h3>
+            <div className="jg-row"><label>프로젝트 찾기</label>
+              <div className="f"><input className="jg-in" value={pq} placeholder="용역명·발주처" onChange={function(e) { setPq(e.target.value); }} /></div></div>
+            <div className="jg-row"><label>프로젝트</label>
+              <div className="f"><select className="jg-sel" value={pid} disabled={busy} onChange={function(e) { pickProject(e.target.value); }}>
+                <option value="">— 고르지 않음(직접 입력) —</option>
+                {ChaksuDoc.tools.projOpts(projects, pq, pid).map(function(p) { return <option key={p.id} value={p.id}>{p.name}{p.client ? ' · ' + p.client : ''}{Sysbar.projStatus.isInactive(p.status) ? ' (' + p.status + ')' : ''}</option>; })}
+              </select></div></div>
+            {prjMsg && <div className="jg-small" role="status">{prjMsg}</div>}
+          </div>
+
           <div className="jg-sec">
             <h3>1. 용역 / 공사 정보</h3>
             <div className="jg-small" style={{ marginTop: 0 }}>용역명 — 준공사진 페이지 상단</div>
@@ -3155,7 +3286,7 @@ function JungongEditor({ user, meta }) {
             <div style={{ fontSize: 12.5, color: '#334155', marginBottom: 4 }}>
               {st.page_policy === 'split' ? '사용자 선택: ' + st.split_pages + '장으로 분할 · 장수 변경 가능' : '한 장으로 유지 · 전체 수량 겹침 허용 · 자동 분할 없음'}
             </div>
-            <div className="jg-small">수량이 많으면 먼저 묻습니다. 분할은 선택한 경우에만 적용됩니다.</div>
+            <div className="jg-small">수량이 많아도 묻지 않고 한 장에 겹쳐 놓습니다. 나누기는 [장수 / 분할 선택]에서 고른 경우에만 적용됩니다.</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <button className="jg-b" style={{ flex: 1 }} onClick={keepSingle} disabled={busy}>한 장에 겹쳐 놓기</button>
               <button className="jg-b" style={{ flex: 1 }} onClick={configurePagination} disabled={busy}>장수 / 분할 선택…</button>
