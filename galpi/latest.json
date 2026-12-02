@@ -1,11 +1,11 @@
 {
-  "version": "1.0.3",
-  "notes": "ND갈피 1.0.3 — 왼쪽 트리·탭·주소창 아이콘을 Windows 탐색기처럼(바탕 화면·문서·다운로드·드라이브·NAS) · 폴더별 아이콘(문서\\카카오톡 받은 파일)",
-  "pub_date": "2026-11-27T06:02:17Z",
+  "version": "1.0.4",
+  "notes": "",
+  "pub_date": "2026-12-02T02:17:30Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUFLdExFelh5dmZYdWRYbzJFWEZzRnZySDRMTllVNDhyV21VQllIZEdrekJOMjhiYndNRC9WcGRodXhOb2ZOb3hzb1E2c05RRWROL3c2ZFR4MTVseUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NzU5MzM2CWZpbGU6TkTqsIjtlLxfMS4wLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC4zCld3Z3RoMHN3eEhudDFwb2dZbUVhdTBNREN3ZnhMcG0rZU4wd09oTy9jTWw3dTZnZTNkVDM5anVYNmFqODN6cXBjT0YvUGl2KzJXNjN6aDl4N1FJNUJ3PT0K",
-      "url": "https://kwanboeng.com/galpi/1.0.3/ndgalpi_1.0.3_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUlmYkEvTlVOYkNFaDJsQU05RldBYW5raFpyWXZ2elJMWHd0V0lSZDNNbUlJVURQY0U3UU1LY1c4S3hMa0loZnByamNuUWpHamV5TmZiOUpHMHRrdHdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTc3ODUwCWZpbGU6TkTqsIjtlLxfMS4wLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC40CkYySlFRNVNYN2ptVzBVZ0ZHQS9hVCtCajV1c1FPTXVPNm10MGxweE9FUkFkVmNXMlpNNWRsV0Qwd3B0c2lmc2d6Rlp3TG9iNGEwbElpcmw1NDdVckRnPT0K",
+      "url": "https://kwanboeng.com/galpi/1.0.4/ndgalpi_1.0.4_x64-setup.exe"
     }
   }
 }
