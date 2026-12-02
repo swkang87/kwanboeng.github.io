@@ -567,6 +567,12 @@
 - 글꼴은 나눔고딕 고정(표지 글꼴 선택 숨김). PC(맑은 고딕·FreeType 2.13)와 글자 테두리 픽셀만 조금 다르다(사진·배치·쪽수·슬라이드 수는 같음).
 - 화이트라벨 한계: 엔진 안 PPTX 작성자·State 기본 발주처는 엔진 값 그대로(엔진 무수정 원칙) — 화면 기본값은 config 로 덮는다. 백업 `backup/*_20261109*`.
 
+### ND갈피 1.0.6 — 사용권 계약 · 저작권 표시 · 정품 확인 · 화면 난독화 (2026-12-02, 웹 = galpi/1.0.6 · latest.json · index.html · eula.html)
+- 사용권 계약 원문 = desktop-app `legal/EULA.ko.txt`(칸 = `galpi.config.json` `legal` — 회사·제품 이름 하드코딩 없음) → 설치 프로그램 동의 화면(RTF, 자동 업데이트 `/P /UPDATE` 때는 안 나옴) · 정보 창 「사용권 계약 보기」 · `galpi/eula.html`. **법률 검토 전 초안**(`security-fix\report_galpi_1.0.6\EULA_draft.md`).
+- 정품 확인 = 배포 빌드가 실행 파일을 ND갈피 업데이트 서명키로 서명(Tauri 「묶음 종류」 표시를 UNK 로 되돌린 내용) → 설치 폴더 `integrity\`, 켤 때 작업 스레드로 확인 → 아니면 닫을 수 없는 빨간 띠(막지 않음). 배포형 화면 JS = terser 압축(소스맵 없음).
+- **`galpi/index.html` 의 `<!-- galpi:legal -->` · `<!-- galpi:versions -->`(버전별 sha256) · `<!-- galpi:copyright -->` 사이와 `galpi/eula.html` 은 `npm run release:galpi` 가 다시 쓴다 — 손으로 고치지 말 것.**
+- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「15단계」. 시험 = `kbsys\galpi-test\`(이번부터 오래 두는 시험 폴더, scratchpad 아님). **GitHub 백업 아직 — gh 로그인 필요.** 백업 `backup/CLAUDE_20261202_7.md` · 저장소 밖 `kbsys\backup\galpi_1.0.5\`.
+
 ### ND갈피 1.0.5 — 드라이브 이름을 Windows 탐색기처럼 · 왼쪽 트리 「네트워크」 (2026-12-02, 웹 = galpi/1.0.5 · latest.json 만)
 - 드라이브 이름 = 셸 표시 이름(nd-explorer `netplace.rs` `files_drive_names`, 빠른 이름 먼저 → 작업 스레드로 셸 이름), `files.driveNameStyle` windows(기본) | short(예전 「서버 · 공유 (Z:)」). 드라이브 감시 1.5초 → `files-drives-changed`.
 - 「이 PC」 아래 「네트워크」 = 셸 네트워크 폴더 열거(컴퓨터만 — WNetEnumResource 는 SMB1 브라우저 기반이라 안 씀), 펼칠 때만 찾기 · 받는 대로 · `files.network {enabled, timeoutSeconds:8}` 뒤 「다시 찾기」,
