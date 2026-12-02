@@ -19,6 +19,7 @@
     계약·계약서 PDF) · `leave_approve`(연차 최종 승인) · `leave_admin`(연차 통계·감사 로그) · `worklog_all`(다른 사람 업무일지 보기) ·
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
+  - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
   - 5차(2026-11-30): `letter_delete`(공문 대장 줄 삭제 — 기본 admin + 관리팀, DB `official_letter_delete` 와 화면 「삭제」 단추가 같은 키)
   - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
     `docs_chaksu`(착수계 + 준공계(2.19.0~) — 기술자 명부·회사 도장·장비·서식·발급 이력·프로젝트별 서류 기본값, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
@@ -100,6 +101,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.22.1 · 2026-12-02 · 「계약취소」로 바꾸기·되돌리기 = perf(수금관리) 권한만 — DB 트리거 projects_cancel_guard_trg(42501) · 수정 창 항목 숨김·계약취소 프로젝트 상태 칸 잠금 · 삭제 막힘 창은 권한 없으면 요청 안내
   - 2.22.0 · 2026-12-01 · 프로젝트 상태 「계약취소」(삭제 대신, 사유·바뀐 시각 projects.status_note·status_changed_at) — 진행 목록·주간보고·달력·서류 고르기에서 빠지고 수금관리 미수·지급할 외주비·예상 수금·확인 필요에서 제외(이미 오간 돈은 그대로) · 프로젝트 삭제가 막히면 이유 안내 + [계약취소로 바꾸기](막혀도 주간보고 등이 먼저 지워지던 문제 수정) · 휘도기 임대 업무 구분 비움 · 내부 외주처 이름 한동이엔지
   - 2.21.2 · 2026-12-01 · 수금관리 화면 줄바꿈 정리 — 버튼·배지·날짜·금액 한 줄, 용역명·품목명·연결 프로젝트 한 줄 말줄임 + title(휴대폰 480px 이하 두 줄), 예상 수금 3칸 그리드
   - 2.21.1 · 2026-12-01 · 서버 부담 줄이기 — 연차관리 자동 새로 읽기 = 화면이 보일 때만 · 120초(config LEAVE_POLL_SECONDS) · 최근 연차 신청(90일) + 결재 숫자만, 탭 바꿀 때·저장 직후 전체 · my_perms 같은 창 30초 캐시 · official_letter_deletions 보기 정책 행마다 함수 호출 없앰
@@ -212,6 +214,16 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 「계약취소」 상태 변경 권한 제한 (2026-12-02, v2.22.1, sysbar.js `?v=2026120201`)
+- **계약취소로 바꾸기 · 계약취소에서 되돌리기 · 처음부터 계약취소로 만들기 = `has_perm('perf')`(기본 admin + 관리팀)만** — 계약취소는 수금관리의 미수를 지우는 효과라 돈 관리 권한과 묶음.
+  그 밖의 상태 변경(진행중·중지·완료)과 프로젝트 수정 권한은 그대로(projects_update = 내부 직원).
+- DB(저장소 밖 `security-fix/215~218_cancel_perm_*`, psql): 상수 함수 `project_status_canceled()` + 트리거 `projects_cancel_guard_trg`(BEFORE INSERT OR UPDATE OF status) → 42501 「계약취소 변경은 수금관리 권한이 있는 사람만 할 수 있습니다」.
+  `current_user` 가 authenticated·anon 이 아니면(postgres·service_role 스크립트) 통과. 시험 33/33(관리자·관리팀 팀장·직원 / 설계1팀·지반팀 팀장·직원 / 협력업체 0행 / postgres).
+- 화면: `Sysbar.projStatus.canCancel()`(= `can(config PROJECT_STATUS.CANCEL_PERM)`) · `options(지금 상태)`(권한 없으면 계약취소 항목 빼기) · `locked(지금 상태)`(계약취소인데 권한 없음 → 상태·사유 칸 잠금, 저장 때 상태·사유 안 보냄) ·
+  `isDenied(err)`/`deniedMsg()`(서버 거부 = 같은 안내). 삭제 막힘 창: 권한 있으면 [계약취소로 바꾸기], 없으면 `requestMsg()`(config `CANCEL_REQUEST`, 「{팀}」 = ADMIN_TEAM_NAME).
+  `DELETE_BLOCKED_*` = 이유만, 「계약취소로 바꿔 주세요」(`CANCEL_HINT`)는 권한 있을 때만 붙음. **새 화면에서 상태 고르기를 만들면 `PS.options`·`PS.locked` 를 쓸 것.**
+- 헤드리스(가짜 DB) 17/17 — `security-fix/cancel_perm_test/`, 회귀 cancel_test 22/22. 보고서 `security-fix/report_latest.md`. 백업 `backup/*_20261202_1.*`.
 
 ### 프로젝트 상태 「계약취소」 + 삭제 막힘 안내 (2026-12-01, v2.22.0, sysbar.js `?v=2026120104`)
 - **상태 = `진행중` · `중지` · `완료` · `계약취소`**(DB `projects_status_check`). 값·색·안내 문구 = config **`PROJECT_STATUS`**(`INACTIVE` = 진행 목록에서 빼는 상태, `NO_DUE` = 받을 돈·줄 돈 계산에서 빼는 상태),

@@ -93,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.22.0';
+  var APP_VERSION = '2.22.1';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -213,7 +213,22 @@
     isInactive: function(s) { return (_PS.INACTIVE || ['계약취소']).indexOf(s) >= 0; },
     // 받을 돈·줄 돈 계산에서 빼는 상태
     noDue:      function(s) { return (_PS.NO_DUE || ['계약취소']).indexOf(s) >= 0; },
-    deleteMsg:  function(kind) { return kind === 'doc' ? (_PS.DELETE_BLOCKED_DOC || '서류 발급 이력이 있어 삭제할 수 없습니다.') : (_PS.DELETE_BLOCKED_MONEY || '수금·지출 기록이 있어 삭제할 수 없습니다.'); },
+    // 삭제가 막힌 이유(+ 계약취소 권한이 있으면 「상태를 계약취소로」 안내)
+    deleteMsg:  function(kind) {
+      var m = kind === 'doc' ? (_PS.DELETE_BLOCKED_DOC || '서류 발급 이력이 있어 삭제할 수 없습니다.') : (_PS.DELETE_BLOCKED_MONEY || '수금·지출 기록이 있어 삭제할 수 없습니다.');
+      return projStatus.canCancel() ? m + ' ' + (_PS.CANCEL_HINT || "계약이 취소된 경우 상태를 '계약취소'로 바꿔 주세요.") : m;
+    },
+    // 「계약취소」로 바꾸기·되돌리기 권한(2026-12-02) — DB projects_cancel_guard_trg 와 같은 키(config CANCEL_PERM, 기본 perf)
+    canCancel:  function() { return can(_PS.CANCEL_PERM || 'perf'); },
+    // 상태 고르기 목록 — 권한이 없으면 계약취소 항목을 뺀다(지금 값이 계약취소면 그대로 — 화면이 칸을 잠금)
+    options:    function(cur) { var c = projStatus.CANCELED; return projStatus.canCancel() || cur === c ? projStatus.LIST : projStatus.LIST.filter(function(s) { return s !== c; }); },
+    // 이 프로젝트의 상태 칸을 잠가야 하나(계약취소인데 권한 없음)
+    locked:     function(cur) { return cur === projStatus.CANCELED && !projStatus.canCancel(); },
+    lockedMsg:  function() { return _PS.CANCEL_LOCKED || '계약취소 — 수금관리 권한자만 변경'; },
+    requestMsg: function() { return (_PS.CANCEL_REQUEST || '계약이 취소된 경우 {팀}에 계약취소 처리를 요청하세요.').replace('{팀}', (global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || '관리팀'); },
+    // 서버 거부(트리거 42501 「계약취소 …」)
+    isDenied:   function(err) { return !!err && err.code === '42501' && /계약취소/.test(err.message || ''); },
+    deniedMsg:  function() { return (_PS.CANCEL_DENIED || '계약취소 변경은 수금관리 권한이 있는 사람만 할 수 있습니다.') + ' ' + projStatus.requestMsg(); },
   };
 
   // ── 기능 권한 표 (2026-10-22~) ─────────────────────────────────────────
@@ -224,7 +239,7 @@
   var PERM_GROUPS = ['관리포털', '공정관리', '연차', '업무관리', '서류작성', '메인메뉴'];
   var PERM_DEFS = [
     { key:'worklog_admin', group:'관리포털', label:((global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || '관리포털') + ' 업무일지', desc:'관리포털 업무일지 화면',                        pages:['admin-worklog.html'] },
-    { key:'perf',          group:'관리포털', label:'수금관리',        desc:'수금관리(현황·프로젝트 정산·수금·지급 내역·실적)', pages:['admin-perf.html'] },
+    { key:'perf',          group:'관리포털', label:'수금관리',        desc:'수금관리(현황·프로젝트 정산·수금·지급 내역·실적) · 공정관리 프로젝트 상태 「계약취소」로 바꾸기·되돌리기', pages:['admin-perf.html'] },
     { key:'tax',           group:'관리포털', label:'세금계산서',      desc:'수금관리 안 세금계산서 탭(올리기·매칭·매입 연결)', pages:['admin-perf.html'] },
     { key:'payroll',       group:'관리포털', label:'급여 작성·명세서', desc:'급여관리 화면(명세서 작성·확정·메일)',          pages:['admin-payroll.html'] },
     { key:'payroll_bank',  group:'관리포털', label:'송금·계좌',       desc:'송금내역 엑셀·송금 계좌·추가 송금 (급여 권한도 있어야 함)', pages:['admin-payroll.html'] },
