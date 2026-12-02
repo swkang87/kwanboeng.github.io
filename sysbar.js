@@ -93,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.23.0';
+  var APP_VERSION = '2.23.1';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -230,6 +230,12 @@
     isDenied:   function(err) { return !!err && err.code === '42501' && /계약취소/.test(err.message || ''); },
     deniedMsg:  function() { return (_PS.CANCEL_DENIED || '계약취소 변경은 수금관리 권한이 있는 사람만 할 수 있습니다.') + ' ' + projStatus.requestMsg(); },
   };
+
+  // ── 주간보고 제외(2026-12-02) — config WEEKLY_EXCLUDE_WORK_TYPES 에 든 업무 구분(감리 등)이면 true ──
+  function weeklyExcluded(p) {
+    var list = (global.APP_CONFIG && global.APP_CONFIG.WEEKLY_EXCLUDE_WORK_TYPES) || [];
+    return !!p && !!p.work_type && list.indexOf(p.work_type) >= 0;
+  }
 
   // ── 기능 권한 표 (2026-10-22~) ─────────────────────────────────────────
   //   키 목록은 DB 함수 public.perm_keys() 와 같아야 한다(키를 더하면 두 곳 모두).
@@ -3518,6 +3524,7 @@
     clearPerms:    clearPerms,
     invalidatePerms: invalidatePerms,
     projStatus:  projStatus,
+    weeklyExcluded: weeklyExcluded,
     injectCss:   injectCss,
     isMobile:    isMobile,
     MOBILE_MAX_WIDTH: MOBILE_MAX,

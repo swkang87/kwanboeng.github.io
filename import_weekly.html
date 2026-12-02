@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>📥 주간보고 일괄 가져오기</title>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120202"></script>
+<script src="sysbar.js?v=2026120203"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -319,13 +319,16 @@ function buildMatches(rows) {
   return rows.map(row => {
     const res = matchProject(row.name);
     const pmUser = findUser(row.pmRaw);
+    // 감리 등 주간보고 대상이 아닌 업무 구분(config WEEKLY_EXCLUDE_WORK_TYPES, 2026-12-02) — 가져오지 않음
+    const weeklyOut = !!(res && Sysbar.weeklyExcluded(res.project));
     return {
       ...row,
       matchResult: res,
       matched:     res?.project || null,
       confidence:  res?.confidence || null,
       isNew:       !res,
-      skip:        false,
+      skip:        weeklyOut,
+      weeklyOut,
       category:    defaultCat,
       pmUser,
     };
@@ -361,10 +364,12 @@ function renderPreview(results) {
 
     tr.innerHTML = `
       <td style="text-align:center">
-        <input type="checkbox" class="row-cb" data-idx="${idx}" checked>
+        <input type="checkbox" class="row-cb" data-idx="${idx}" ${r.weeklyOut ? 'disabled' : 'checked'}>
       </td>
       <td>
-        ${r.isNew
+        ${r.weeklyOut
+          ? `<span class="badge bg-gray">주간보고 제외</span><br><span style="font-size:9px;color:#64748b">${escapeHtml(r.matched.work_type)}</span>`
+          : r.isNew
           ? '<span class="badge bg-blue">🆕 신규</span>'
           : r.confidence === 'partial'
             ? '<span class="badge bg-green">✅ 업데이트</span><br><span style="font-size:9px;color:#d97706">부분매칭</span>'

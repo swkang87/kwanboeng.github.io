@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120202"></script>
+<script src="sysbar.js?v=2026120203"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -846,6 +846,8 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
         if (p.status === '완료') return false;
         // 계약취소: 주간보고에 올리지 않음(2026-12-01)
         if (isOff(p)) return false;
+        // 감리 등 주간보고 대상이 아닌 업무 구분(config WEEKLY_EXCLUDE_WORK_TYPES, 2026-12-02)
+        if (Sysbar.weeklyExcluded(p)) return false;
         // 중지 프로젝트는 무조건 표시
         if (p.status === '중지') return true;
         // 이전 최신 보고가 100%면 제외
@@ -883,7 +885,8 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
   const todayStr = today();
 
   const activeProjects = sortedProjects.filter(p => p.status !== '완료' && !isOff(p));
-  const thisWeekReports = reports.filter(r => r.week_date === selWeek);
+  const weeklyOutIds = new Set(projects.filter(p => Sysbar.weeklyExcluded(p)).map(p => p.id));   // 주간보고 제외(감리 등, 2026-12-02)
+  const thisWeekReports = reports.filter(r => r.week_date === selWeek && !weeklyOutIds.has(r.project_id));
   const avgPct = activeProjects.length > 0 ? Math.round(activeProjects.reduce((s,p) => { const r = getReport(p.id); return s + (r?.progress_pct || 0); }, 0) / activeProjects.length) : 0;
   const issueCount = thisWeekReports.filter(r => r.issues).length;
 
@@ -893,7 +896,8 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
     e.event_date >= selWeek &&
     e.event_date <= twoWeeksLater &&
     (memberPids === null || memberPids.has(e.project_id)) &&
-    !isOff(projects.find(p => p.id === e.project_id))   // 계약취소 프로젝트 공정은 올리지 않음
+    !isOff(projects.find(p => p.id === e.project_id)) &&   // 계약취소 프로젝트 공정은 올리지 않음
+    !weeklyOutIds.has(e.project_id)                         // 감리 등 주간보고 제외 프로젝트 공정도(2026-12-02)
   ).sort((a,b) => a.event_date.localeCompare(b.event_date));
 
   const handlePrint = () => {
