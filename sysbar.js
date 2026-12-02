@@ -93,7 +93,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.23.1';
+  var APP_VERSION = '2.24.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -3479,7 +3479,42 @@
     });
   }
 
+  // ── 시각 표시(2026-12-02) — DB 시각(timestamptz, UTC 로 옴)을 화면에 보일 때는 이 함수로만. config TIME_ZONE(기본 Asia/Seoul) 기준.
+  //    'YYYY-MM-DD'(날짜만 — date 칸)은 그대로 돌려준다(시간대로 옮기지 않음). 시간대 표시가 없는 시각 문자열은 UTC 로 본다(Supabase 저장 방식).
+  //    ⚠ ISO 문자열을 slice(0,10)·slice(0,16) 로 잘라 보여 주지 말 것 — UTC 라 00~09시(한국)는 하루·9시간 밀린다.
+  var _dtFmt = null;
+  function dtParts(v) {
+    if (v == null || v === '') return null;
+    var s = String(v);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { y: s.slice(0, 4), m: s.slice(5, 7), d: s.slice(8, 10), hh: '', mi: '', ss: '', dateOnly: true };
+    if (!(v instanceof Date) && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) s = s.replace(' ', 'T') + 'Z';
+    var t = v instanceof Date ? v : new Date(s);
+    if (isNaN(t.getTime())) return null;
+    var tz = (global.APP_CONFIG && global.APP_CONFIG.TIME_ZONE) || 'Asia/Seoul', o = {};
+    try {
+      if (!_dtFmt || _dtFmt.tz !== tz) _dtFmt = { tz: tz, f: new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }) };
+      _dtFmt.f.formatToParts(t).forEach(function(p) { o[p.type] = p.value; });
+      return { y: o.year, m: o.month, d: o.day, hh: o.hour === '24' ? '00' : o.hour, mi: o.minute, ss: o.second };
+    } catch (e) {   // Intl 시간대가 없는 환경: 한국시간(+9) 고정
+      var k = new Date(t.getTime() + 9 * 3600000);
+      var p2 = function(n) { return String(n).padStart(2, '0'); };
+      return { y: String(k.getUTCFullYear()), m: p2(k.getUTCMonth() + 1), d: p2(k.getUTCDate()), hh: p2(k.getUTCHours()), mi: p2(k.getUTCMinutes()), ss: p2(k.getUTCSeconds()) };
+    }
+  }
+  // 'YYYY-MM-DD HH:mm'(opt.sep = 날짜 구분 문자, opt.seconds = 초까지). 값이 없으면 ''
+  function dtText(v, opt) {
+    var p = dtParts(v); if (!p) return v ? String(v) : '';
+    var sep = opt && opt.sep != null ? opt.sep : '-', ds = p.y + sep + p.m + sep + p.d;
+    if (p.dateOnly) return ds;
+    return ds + ' ' + p.hh + ':' + p.mi + (opt && opt.seconds ? ':' + p.ss : '');
+  }
+  // 'YYYY-MM-DD'(그 시각의 한국 날짜)
+  function dtDate(v) { var p = dtParts(v); return p ? p.y + '-' + p.m + '-' + p.d : ''; }
+
   global.Sysbar = {
+    dtParts:             dtParts,
+    dtText:              dtText,
+    dtDate:              dtDate,
     authPolicy:          authPolicy,
     loginLocalFromInput: loginLocalFromInput,
     checkLoginId:        checkLoginId,

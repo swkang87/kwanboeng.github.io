@@ -19,7 +19,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120203"></script>
+<script src="sysbar.js?v=2026120204"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha384-tMH8h3BGESGckSAVGZ82T9n90ztNXxvdwvdM6UoR56cYcf+0iGXBliJ29D+wZ/x8" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha384-bm7MnzvK++ykSwVJ2tynSE5TRdN+xL418osEVF2DE/L/gfWHj91J2Sphe582B1Bh" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
@@ -150,17 +150,7 @@ const daysLabel=n=>n===0.25?'반반차(2h)':n===0.5?'반차(4h)':n===0.75?'3/4�
 const fmtDate=d=>{if(!d)return'';const[y,m,dd]=d.split('-');return`${+m}/${+dd}`;};
 const fmtFull=d=>{if(!d)return'';const[y,m,dd]=d.split('-');return`${y}년 ${+m}월 ${+dd}일`;};
 const fmtPhone=p=>{if(!p)return'';const n=p.replace(/\D/g,'');return n.length===11?`${n.slice(0,3)}-${n.slice(3,7)}-${n.slice(7)}`:p;};
-const fmtDT=s=>{
-  if(!s)return'';
-  // 타임존 정보와 무관하게 숫자만 뽑아서 UTC로 재구성 후 +9
-  // Supabase 예: "2026-05-08T04:30:11.988936+00:00" 또는 "2026-05-08T04:30:11"
-  const m=s.match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
-  if(!m)return s;
-  // m[1..6] = 년,월,일,시,분,초 (항상 UTC 기준으로 Supabase가 저장)
-  const utcMs=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]);
-  const kst=new Date(utcMs+32400000);
-  return`${kst.getUTCFullYear()}.${String(kst.getUTCMonth()+1).padStart(2,'0')}.${String(kst.getUTCDate()).padStart(2,'0')} ${String(kst.getUTCHours()).padStart(2,'0')}:${String(kst.getUTCMinutes()).padStart(2,'0')}`;
-};
+const fmtDT=s=>s?Sysbar.dtText(s,{sep:'.'}):'';   // 한국시간(config TIME_ZONE) 'YYYY.MM.DD HH:mm' — 공통 함수(2026-12-02)
 
 // 칩 라벨 — 시간(2H/4H)은 바 길이로 표현하므로 이름만 표시. 공가 마커만 유지
 const calLabel=(p)=>{
@@ -1636,7 +1626,7 @@ function App(){
     const gen=loadGen.current;
     const d=new Date();d.setDate(d.getDate()-POLL_RECENT_DAYS);
     const cut=localDateStr(d);
-    const inRange=x=>(x.end_date&&x.end_date>=cut)||(x.created_at&&String(x.created_at).slice(0,10)>=cut);
+    const inRange=x=>(x.end_date&&x.end_date>=cut)||(x.created_at&&Sysbar.dtDate(x.created_at)>=cut);
     const r=await sb.from('leave_requests').select('*').or('end_date.gte.'+cut+',created_at.gte.'+cut).order('created_at',{ascending:false});
     Sysbar.refreshApprovals(sb);
     if(r.error){Sysbar.logError(r.error,'연차 신청 새로 읽기');return;}

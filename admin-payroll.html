@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120203"></script>
+<script src="sysbar.js?v=2026120204"></script>
 <script src="payslip-render.js?v=20261116"></script>
 <script src="payroll-excel.js?v=20261002"></script>
 <script src="payroll-transfer.js?v=20261009"></script>
@@ -168,11 +168,7 @@ function defaultPayDate(p) {
   return localDateStr(new Date(first.getFullYear(), first.getMonth(), Math.min(PAY_DAY, last)));
 }
 function fmtPeriodKo(p) { return p.slice(0, 4) + '년 ' + parseInt(p.slice(5, 7), 10) + '월'; }
-function fmtDateTime(ts) {
-  if (!ts) return '';
-  var d = new Date(ts);
-  return localDateStr(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-}
+function fmtDateTime(ts) { return ts ? Sysbar.dtText(ts) : ''; }   // 한국시간(config TIME_ZONE) 'YYYY-MM-DD HH:mm'
 function won(n) { return (Number(n) || 0).toLocaleString('ko-KR'); }
 function amt(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
 function cleanAmt(raw) {

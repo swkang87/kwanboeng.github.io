@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120203"></script>
+<script src="sysbar.js?v=2026120204"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -147,12 +147,8 @@ function fmtBytes(b) {
 // "2026.10.22 12:31 (오늘)" — 날짜 비교는 로컬 날짜(localDateStr) 기준
 function fmtWhen(iso) {
   if (!iso) return '-';
-  var d = new Date(iso);
-  var ds = localDateStr(d);
-  var hm = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-  var today = new Date(); today.setHours(0,0,0,0);
-  var day = new Date(d.getTime()); day.setHours(0,0,0,0);
-  var diff = Math.round((today - day) / 86400000);
+  var ds = Sysbar.dtDate(iso), hm = Sysbar.dtText(iso).slice(11, 16);   // 한국시간(config TIME_ZONE)
+  var diff = Math.round((Date.parse(Sysbar.dtDate(new Date()) + 'T00:00:00Z') - Date.parse(ds + 'T00:00:00Z')) / 86400000);
   var rel = diff <= 0 ? '오늘' : (diff === 1 ? '어제' : diff + '일 전');
   return ds.replace(/-/g, '.') + ' ' + hm + ' (' + rel + ')';
 }

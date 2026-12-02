@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120203"></script>
+<script src="sysbar.js?v=2026120204"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -27,7 +27,7 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <script src="contract-parser.js?v=2026102907"></script>
 <script src="hwpx-engine.js?v=2026113005"></script>
 <script src="doc-defs.js?v=2026113005"></script>
-<script src="doc-letters.js?v=2026113006"></script>
+<script src="doc-letters.js?v=2026120204"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
@@ -1100,7 +1100,7 @@ function TemplateBar({ def, onState }) {
     <div className="row" style={{ fontSize: 12, color: '#64748b' }}>
       서식 <b style={{ color: '#0f172a' }}>{def.template}</b>
       {info === undefined ? '…' : (info
-        ? <span className="tag tag-ok">올림 · {(info.updated_at || info.created_at || '').slice(0, 10)}</span>
+        ? <span className="tag tag-ok">올림 · {Sysbar.dtDate(info.updated_at || info.created_at)}</span>
         : <span className="tag tag-no">없음 — 올려 주세요</span>)}
       {info && ver === undefined && <span className="tag tag-g">버전 확인 중…</span>}
       {info && ver !== undefined && (ver === def.templateVersion
@@ -1178,6 +1178,50 @@ function ChaksuView() {
   const [ask, setAsk] = useState(null);            // { title, text, buttons:[{label, value, primary}], done(value) }
   const loadRef = useRef({ eq: null, seals: null });
   function askBox(o) { return new Promise(function(res) { setAsk(Object.assign({}, o, { done: function(v) { setAsk(null); res(v); } })); }); }
+  // 같은 용역 다시 만들기(2026-12-02): 이 프로젝트로 이 서류를 만든 적이 있으면 이미 받은 번호를 다시 쓸지 묻는다
+  const remadeRef = useRef(null);   // { log, used, drop, vias, note } — 이번 만들기가 번호 재사용이면
+  function makeDate() { return f.issueDate || (def.key === 'chaksu' ? f.startDate : f.actualDate) || ''; }
+  function askReuse() {
+    if (!f.project_id || f.vias.some(function(v) { return v.letter; })) return Promise.resolve(null);
+    var autoN = f.vias.filter(function(v) { return v.mode !== 'manual'; }).length;
+    if (!autoN) return Promise.resolve(null);
+    return DocLetters.prior(sb, def, f.project_id).then(function(pr) {
+      if (!pr || pr.year !== DocLetters.yearOf(makeDate())) return null;
+      var a = DocLetters.assign(f.vias, pr), nm = def.name || '서류';
+      var more = autoN - a.used.length;
+      var diff = more > 0 ? ' 이번 경유가 ' + more + '곳 더 많아 그만큼만 새 번호를 받아요.'
+        : a.drop.length ? ' 이번 경유가 적어 남는 번호 ' + DocLetters.noText(a.drop) + '은(는) 공문 대장에서 정리해요(그해 마지막 번호면 삭제, 아니면 취소).' : '';
+      return askBox({ title: '같은 용역으로 만든 ' + nm + '가 있어요',
+        text: Sysbar.dtText(pr.at) + ' 에 만든 ' + nm + '가 공문 번호 ' + DocLetters.noText(pr.letters) + '을(를) 받았어요.' + diff,
+        buttons: [{ label: '이미 받은 번호(' + DocLetters.noText(a.used) + ')로 다시 만들기(추천)', value: 'reuse', primary: true },
+                  { label: '새 번호 받기', value: 'new' }, { label: '취소', value: 'cancel' }] })
+        .then(function(ans) {
+          if (ans === 'cancel' || ans == null) throw 'cancel';
+          return ans === 'reuse' ? { log: pr.log, used: a.used, drop: a.drop, vias: a.vias } : null;
+        });
+    });
+  }
+  function startNumbers() {
+    remadeRef.current = null;
+    if (reissue) return ensureNumbers();
+    return askReuse().then(function(rp) { remadeRef.current = rp; return ensureNumbers(rp ? rp.vias : null); });
+  }
+  // 만든 뒤 대장 고치기: 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 삭제(마지막 번호)/취소
+  function fixLedger(vias, warns) {
+    return function(logId) {
+      var rp = remadeRef.current; if (!rp) return logId;
+      var keep = vias.filter(function(v) { return v.letter && v.letter.reuse && v.letter.id; }).map(function(v) {
+        return { id: v.letter.id, title: viaTitle(v), recipient: f.receiver.trim(), via: v.name, issued_date: makeDate() };
+      });
+      return DocLetters.reuse(sb, def, f.project_id, keep, rp.drop.map(function(l) { return l.id; })).then(function(res) {
+        var s = [];
+        if (res && res.deleted && res.deleted.length) s.push('남는 번호 삭제: ' + res.deleted.join(', '));
+        if (res && res.canceled && res.canceled.length) s.push('남는 번호 취소: ' + res.canceled.join(', '));
+        rp.note = '대장 제목·날짜를 새 값으로 고쳤어요.' + (s.length ? ' ' + s.join(' · ') : '');
+        return logId;
+      }, function(ex) { warns.push('공문 대장의 제목·날짜를 고치지 못했어요(번호는 그대로): ' + errText(ex)); return logId; });
+    };
+  }
 
   function reloadLogs() {
     sb.from('doc_issue_logs').select('id,created_at,created_by_name,doc_type,title,doc_numbers,detail').order('created_at', { ascending: false }).limit(30)
@@ -1320,11 +1364,11 @@ function ChaksuView() {
   // 7) 만들기: ① 경유처마다 번호(자동 발급 / 직접 입력 확인) ② 서류 만들기 ③ 발급 이력 저장 ④ 대장 줄에 이력 연결
   //    다시 내려받기(reissue)는 번호를 새로 받지 않는다(그 이력의 번호 그대로)
   function errText(ex) { return ex && ex.message ? ex.message : String(ex); }
-  function ensureNumbers() {
+  function ensureNumbers(pre) {
     // 다시 내려받기: 번호 그대로. 대장에서 지운 번호의 경유(letter 없음)만 새로 받거나 직접 입력
     if (reissue && f.vias.every(function(v) { return v.letter; })) return Promise.resolve(f.vias);
     var year = DocLetters.yearOf(f.issueDate || f.startDate);
-    var vias = f.vias.map(function(v) { return Object.assign({}, v); });
+    var vias = (pre || f.vias).map(function(v) { return Object.assign({}, v); });
     var base = { recipient: f.receiver.trim(), issued_date: f.issueDate || f.startDate || '', project_id: f.project_id || '' };
     var manual = [];
     for (var i = 0; i < vias.length; i++) {
@@ -1375,7 +1419,7 @@ function ChaksuView() {
     if (!lead) { setResult({ cls: 'al-e', list: ['사업책임기술자를 고르세요.'] }); return; }
     if (f.vias.some(function(v) { return !v.name.trim(); })) { setResult({ cls: 'al-e', list: ['경유처 이름이 빈 줄이 있어요.'] }); return; }
     setBusy(true); setResult(null);
-    ensureNumbers().then(build, function(ex) {
+    startNumbers().then(build, function(ex) {
       setBusy(false);
       if (ex === 'cancel') { setResult({ cls: 'al-i', list: ['번호를 받지 않았어요. 고친 뒤 다시 만드세요.'] }); return; }
       setResult({ cls: 'al-e', list: ['공문 번호를 받지 못했어요: ' + errText(ex)] });
@@ -1424,7 +1468,7 @@ function ChaksuView() {
       var r = res[0], l = r.data, gone = l ? DocLetters.goneFor(res[1], l) : [];
       if (r.error || !l) { setResult({ cls: 'al-e', list: ['발급 이력을 찾지 못했어요' + (r.error ? ': ' + r.error.message : '.')] }); return; }
       var inp = l.detail && l.detail.input;
-      if (!inp) { setResult({ cls: 'al-w', list: ['이 발급 이력(' + String(l.created_at).slice(0, 10) + ' · ' + (l.title || '') + ')은 예전 방식이라 다시 내려받기 정보가 없어요. 문서번호: ' + ((l.doc_numbers || []).join(', ') || '없음')] }); return; }
+      if (!inp) { setResult({ cls: 'al-w', list: ['이 발급 이력(' + Sysbar.dtText(l.created_at) + ' · ' + (l.title || '') + ')은 예전 방식이라 다시 내려받기 정보가 없어요. 문서번호: ' + ((l.doc_numbers || []).join(', ') || '없음')] }); return; }
       var ff = Object.assign({}, EMPTY_FORM, inp.f, { vias: (inp.f.vias || []).map(function(v) {
         var g = DocLetters.isGone(gone, v.letter);
         return Object.assign(newVia(v.name), { mode: g ? 'auto' : (v.mode || 'manual'), docNo: g ? '' : (v.docNo || ''), title: v.title || '', titleAuto: !!v.titleAuto,
@@ -1437,7 +1481,7 @@ function ChaksuView() {
       setCertSep(!!inp.certSep); setCertJoin(!!inp.certJoin);
       var goneNos = gone.map(function(d) { return d.doc_no; });
       setReissue({ id: (l.detail && l.detail.reissue_of) || l.id, at: l.created_at, title: l.title, numbers: l.doc_numbers || [], gone: goneNos });
-      setResult({ cls: goneNos.length ? 'al-w' : 'al-i', list: ['발급 이력(' + String(l.created_at).slice(0, 16).replace('T', ' ') + ')을 불러왔어요. 아래 「다시 내려받기」는 번호를 새로 받지 않고 ' + ((l.doc_numbers || []).join(', ') || '같은 번호') + ' 그대로 만들어요.']
+      setResult({ cls: goneNos.length ? 'al-w' : 'al-i', list: ['발급 이력(' + Sysbar.dtText(l.created_at) + ')을 불러왔어요. 아래 「다시 내려받기」는 번호를 새로 받지 않고 ' + ((l.doc_numbers || []).join(', ') || '같은 번호') + ' 그대로 만들어요.']
         .concat(goneNos.length ? [DocLetters.goneText(goneNos)] : []) });
       try { window.scrollTo(0, 0); } catch (e) {}
     });
@@ -1514,17 +1558,18 @@ function ChaksuView() {
         equipment: inp.equipment.map(function(q) { return q.name; }),
         seal: seal ? seal.id : null, letter_seal: lseal ? lseal.id : null,
         seal_names: { doc: seal ? sealLabel(seal) : null, letter: lseal ? sealLabel(lseal) : null }, vias: vias.map(function(v) { return v.name; }), file: fname,
-        letters: vias.map(function(v) { return v.letter ? { via: v.name, seq: v.letter.seq, doc_no: v.letter.doc_no, ledger: !!(v.letter.link || v.letter.fixed) } : { via: v.name, seq: null }; }),
+        letters: vias.map(function(v) { return v.letter ? { via: v.name, seq: v.letter.seq, doc_no: v.letter.doc_no, ledger: !!(v.letter.link || v.letter.fixed || v.letter.reuse) } : { via: v.name, seq: null }; }),
         input: snapshot(vias)
       };
       if (reissue) detail.reissue_of = reissue.id;
+      if (remadeRef.current) detail.remade_of = remadeRef.current.log;   // 같은 용역 다시 만들기(번호 그대로)
       return sb.from('doc_issue_logs').insert({ doc_type: def.key, project_id: f.project_id || null, title: f.title.trim(), doc_numbers: docNos, detail: detail }).select('id').single()
         .then(function(lr) {
           if (lr.error) { warns.push('발급 이력을 저장하지 못했어요: ' + lr.error.message + (reissue ? '' : ' — 받은 번호는 대장에 남아 있어요. 다시 만들면 같은 번호로 만들어요.')); return null; }
           var ids = vias.filter(function(v) { return v.letter && v.letter.link && v.letter.id && !v.letter.fixed; }).map(function(v) { return v.letter.id; });
           return DocLetters.link(sb, def, lr.data.id, ids).then(function() { return lr.data.id; },
             function(ex) { warns.push('공문 대장에 이 착수계를 연결하지 못했어요: ' + errText(ex)); return lr.data.id; });
-        }).then(function(logId) {
+        }).then(fixLedger(vias, warns)).then(function(logId) {
           setBusy(false); reloadLogs();
           if (logId) {
             // 만든 뒤에는 「다시 내려받기」 상태(같은 번호) — 새 착수계는 「새로 만들기」
@@ -1532,7 +1577,7 @@ function ChaksuView() {
             setReissue(reissue ? Object.assign({}, reissue, { numbers: docNos, gone: [] }) : { id: logId, at: new Date().toISOString(), title: f.title.trim(), numbers: docNos });
           }
           var nos = vias.filter(function(v) { return v.letter; }).map(function(v) { return v.letter.doc_no; });
-          setResult({ cls: warns.length ? 'al-w' : 'al-s', list: ['내려받았어요: ' + fname + ' — 한글에서 열어 확인하세요.' + (nos.length ? ' 문서번호 ' + nos.join(', ') + (reissue ? '(그대로)' : '') : '')].concat(warns) });
+          setResult({ cls: warns.length ? 'al-w' : 'al-s', list: ['내려받았어요: ' + fname + ' — 한글에서 열어 확인하세요.' + (nos.length ? ' 문서번호 ' + nos.join(', ') + (reissue ? '(그대로)' : remadeRef.current ? '(다시 만듦 — 받은 번호 그대로' + (remadeRef.current.used.length < nos.length ? ', 모자란 만큼만 새 번호' : '') + ')' : '') : '') + (remadeRef.current && remadeRef.current.note ? ' ' + remadeRef.current.note : '')].concat(warns) });
         }, function(ex) { setBusy(false); setResult({ cls: 'al-w', list: ['내려받았어요: ' + fname, '발급 이력을 저장하지 못했어요: ' + errText(ex)] }); });
     }
   }
@@ -1624,7 +1669,7 @@ function ChaksuView() {
         <label className="fl">경유 · 문서번호 (경유처마다 공문 1장 — 번호는 공문 대장과 같이 써요)</label>
         <div className="note" style={{ marginBottom: 6 }}>
           「자동 발급」 = 만들기를 누를 때 공문 대장에서 다음 번호를 받아 넣고 대장에 남겨요. 「직접 입력」 = 이미 받아 둔 번호를 적으면 대장의 그 줄에 이 착수계를 연결해요.
-          {last ? <span> · 직전 착수계 번호: <b>{last.text}</b> ({String(last.at || '').slice(0, 10)})</span> : null}
+          {last ? <span> · 직전 착수계 번호: <b>{last.text}</b> ({Sysbar.dtDate(last.at)})</span> : null}
         </div>
         {f.vias.map(function(v, i) {
           var locked = !!v.letter;
@@ -1791,7 +1836,7 @@ function ChaksuView() {
       <div className="card">
         <div className="st"><span className="no">6</span>만들기</div>
         <Warn list={preWarn} />
-        {reissue && <div className="al al-i" style={{ marginBottom: 10 }}>지금은 <b>다시 내려받기</b>예요 — 발급 이력({String(reissue.at || '').slice(0, 10)})의 번호 {(reissue.numbers || []).join(', ') || '(없음)'} 그대로 만들고 새 번호를 받지 않아요.{reissue.gone && reissue.gone.length ? ' 다만 공문 대장에서 삭제된 번호(' + reissue.gone.join(', ') + ')의 경유는 새 번호를 받거나 직접 입력해요.' : ''}</div>}
+        {reissue && <div className="al al-i" style={{ marginBottom: 10 }}>지금은 <b>다시 내려받기</b>예요 — 발급 이력({Sysbar.dtDate(reissue.at)})의 번호 {(reissue.numbers || []).join(', ') || '(없음)'} 그대로 만들고 새 번호를 받지 않아요.{reissue.gone && reissue.gone.length ? ' 다만 공문 대장에서 삭제된 번호(' + reissue.gone.join(', ') + ')의 경유는 새 번호를 받거나 직접 입력해요.' : ''}</div>}
         <div className="row">
           <button className="btn btn-p" onClick={generate} disabled={busy || !tpl.ok}>{busy ? '만드는 중…' : reissue ? (f.vias.every(function(v) { return v.letter; }) ? '⬇ 다시 내려받기 (번호 그대로)' : '⬇ 다시 내려받기 (삭제된 번호는 새로)')
             : f.vias.some(function(v) { return !v.letter && v.mode !== 'manual'; }) ? '⬇ 번호 받고 HWPX 만들기' : '⬇ HWPX 만들기'}</button>
@@ -1869,7 +1914,7 @@ function ChaksuView() {
               {logs.map(function(l) {
                 var d = DocDefs.get(l.doc_type);
                 var dt = l.detail || {}, gn = DocLetters.goneFor(logGone, l).map(function(d) { return d.doc_no; });
-                return <tr key={l.id}><td>{String(l.created_at).slice(0, 16).replace('T', ' ')}</td><td>{d ? d.name : l.doc_type}{dt.reissue_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 내려받음</span> : null}</td>
+                return <tr key={l.id}><td>{Sysbar.dtText(l.created_at)}</td><td>{d ? d.name : l.doc_type}{dt.reissue_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 내려받음</span> : null}{dt.remade_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 만듦</span> : null}</td>
                   <td style={{ whiteSpace: 'normal' }}>{l.title}</td><td>{(l.doc_numbers || []).join(', ')}{gn.length ? <span className="via-gone" style={{ marginLeft: 4 }} title="공문 대장에서 삭제된 번호 — 다시 내려받으면 그 경유는 새 번호를 받거나 직접 입력해요">번호 삭제됨: {gn.join(', ')}</span> : null}</td><td>{l.created_by_name}</td>
                   <td>{dt.input && l.doc_type === def.key ? <button className="btn btn-s sm" disabled={busy} title="번호를 새로 받지 않고 이 이력 그대로 다시 만들기" onClick={function() { loadLog(l.id); }}>다시 내려받기</button> : null}</td></tr>;
               })}
@@ -1985,6 +2030,50 @@ function JungongView() {
   const [ask, setAsk] = useState(null);
   const loadRef = useRef({ seals: null });
   function askBox(o) { return new Promise(function(res) { setAsk(Object.assign({}, o, { done: function(v) { setAsk(null); res(v); } })); }); }
+  // 같은 용역 다시 만들기(2026-12-02): 이 프로젝트로 이 서류를 만든 적이 있으면 이미 받은 번호를 다시 쓸지 묻는다
+  const remadeRef = useRef(null);   // { log, used, drop, vias, note } — 이번 만들기가 번호 재사용이면
+  function makeDate() { return f.issueDate || (def.key === 'chaksu' ? f.startDate : f.actualDate) || ''; }
+  function askReuse() {
+    if (!f.project_id || f.vias.some(function(v) { return v.letter; })) return Promise.resolve(null);
+    var autoN = f.vias.filter(function(v) { return v.mode !== 'manual'; }).length;
+    if (!autoN) return Promise.resolve(null);
+    return DocLetters.prior(sb, def, f.project_id).then(function(pr) {
+      if (!pr || pr.year !== DocLetters.yearOf(makeDate())) return null;
+      var a = DocLetters.assign(f.vias, pr), nm = def.name || '서류';
+      var more = autoN - a.used.length;
+      var diff = more > 0 ? ' 이번 경유가 ' + more + '곳 더 많아 그만큼만 새 번호를 받아요.'
+        : a.drop.length ? ' 이번 경유가 적어 남는 번호 ' + DocLetters.noText(a.drop) + '은(는) 공문 대장에서 정리해요(그해 마지막 번호면 삭제, 아니면 취소).' : '';
+      return askBox({ title: '같은 용역으로 만든 ' + nm + '가 있어요',
+        text: Sysbar.dtText(pr.at) + ' 에 만든 ' + nm + '가 공문 번호 ' + DocLetters.noText(pr.letters) + '을(를) 받았어요.' + diff,
+        buttons: [{ label: '이미 받은 번호(' + DocLetters.noText(a.used) + ')로 다시 만들기(추천)', value: 'reuse', primary: true },
+                  { label: '새 번호 받기', value: 'new' }, { label: '취소', value: 'cancel' }] })
+        .then(function(ans) {
+          if (ans === 'cancel' || ans == null) throw 'cancel';
+          return ans === 'reuse' ? { log: pr.log, used: a.used, drop: a.drop, vias: a.vias } : null;
+        });
+    });
+  }
+  function startNumbers() {
+    remadeRef.current = null;
+    if (reissue) return ensureNumbers();
+    return askReuse().then(function(rp) { remadeRef.current = rp; return ensureNumbers(rp ? rp.vias : null); });
+  }
+  // 만든 뒤 대장 고치기: 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 삭제(마지막 번호)/취소
+  function fixLedger(vias, warns) {
+    return function(logId) {
+      var rp = remadeRef.current; if (!rp) return logId;
+      var keep = vias.filter(function(v) { return v.letter && v.letter.reuse && v.letter.id; }).map(function(v) {
+        return { id: v.letter.id, title: viaTitle(v), recipient: f.receiver.trim(), via: v.name, issued_date: makeDate() };
+      });
+      return DocLetters.reuse(sb, def, f.project_id, keep, rp.drop.map(function(l) { return l.id; })).then(function(res) {
+        var s = [];
+        if (res && res.deleted && res.deleted.length) s.push('남는 번호 삭제: ' + res.deleted.join(', '));
+        if (res && res.canceled && res.canceled.length) s.push('남는 번호 취소: ' + res.canceled.join(', '));
+        rp.note = '대장 제목·날짜를 새 값으로 고쳤어요.' + (s.length ? ' ' + s.join(' · ') : '');
+        return logId;
+      }, function(ex) { warns.push('공문 대장의 제목·날짜를 고치지 못했어요(번호는 그대로): ' + errText(ex)); return logId; });
+    };
+  }
 
   function reloadLogs() {
     sb.from('doc_issue_logs').select('id,created_at,created_by_name,doc_type,title,doc_numbers,detail').eq('doc_type', def.key).order('created_at', { ascending: false }).limit(30)
@@ -2025,7 +2114,7 @@ function JungongView() {
       var l = (r.data || [])[0], d = l && l.detail;
       var inF = d && d.input && d.input.f;
       var vias = inF && inF.vias ? inF.vias.map(function(v) { return v.name; }) : (d && d.vias) || null;
-      if (l && vias && vias.length) return { receiver: (inF && inF.receiver) || '', vias: dedupeVias(vias), at: String(l.created_at).slice(0, 10) };
+      if (l && vias && vias.length) return { receiver: (inF && inF.receiver) || '', vias: dedupeVias(vias), at: Sysbar.dtDate(l.created_at) };
       return null;
     }, function() { return null; });
   }
@@ -2041,7 +2130,7 @@ function JungongView() {
       var d = r.data && r.data.data;
       if (d && Object.prototype.hasOwnProperty.call(d, 'deliv')) {
         setDeliv(d.deliv || null); if (d.attach) setAttach(d.attach);
-        setDelivSaved('이 프로젝트에 저장된 성과품 목록을 불러왔어요(' + String(r.data.updated_at || '').slice(0, 10) + ').');
+        setDelivSaved('이 프로젝트에 저장된 성과품 목록을 불러왔어요(' + Sysbar.dtDate(r.data.updated_at) + ').');
       } else guessDeliv(title, p.client, p.category, jgIsCm(p, title));
     });
   }
@@ -2174,11 +2263,11 @@ function JungongView() {
 
   // 번호 받기 · 실패 처리는 착수계와 같은 흐름(doc-letters.js)
   function errText(ex) { return ex && ex.message ? ex.message : String(ex); }
-  function ensureNumbers() {
+  function ensureNumbers(pre) {
     // 다시 내려받기: 번호 그대로. 대장에서 지운 번호의 경유(letter 없음)만 새로 받거나 직접 입력
     if (reissue && f.vias.every(function(v) { return v.letter; })) return Promise.resolve(f.vias);
     var year = DocLetters.yearOf(f.issueDate || f.actualDate);
-    var vias = f.vias.map(function(v) { return Object.assign({}, v); });
+    var vias = (pre || f.vias).map(function(v) { return Object.assign({}, v); });
     var base = { recipient: f.receiver.trim(), issued_date: f.issueDate || f.actualDate || '', project_id: f.project_id || '' };
     var manual = [];
     for (var i = 0; i < vias.length; i++) {
@@ -2224,7 +2313,7 @@ function JungongView() {
     if (missList.length) { setResult({ cls: 'al-e', list: ['빈칸을 채워 주세요: ' + missList.join(' · ')] }); return; }
     if (f.vias.some(function(v) { return !v.name.trim(); })) { setResult({ cls: 'al-e', list: ['경유처 이름이 빈 줄이 있어요.'] }); return; }
     setBusy(true); setResult(null);
-    ensureNumbers().then(build, function(ex) {
+    startNumbers().then(build, function(ex) {
       setBusy(false);
       if (ex === 'cancel') { setResult({ cls: 'al-i', list: ['번호를 받지 않았어요. 고친 뒤 다시 만드세요.'] }); return; }
       setResult({ cls: 'al-e', list: ['공문 번호를 받지 못했어요: ' + errText(ex)] });
@@ -2278,7 +2367,7 @@ function JungongView() {
       setSrcMsg(''); setDelivSaved('');
       var goneNos = gone.map(function(d) { return d.doc_no; });
       setReissue({ id: (l.detail && l.detail.reissue_of) || l.id, at: l.created_at, title: l.title, numbers: l.doc_numbers || [], gone: goneNos });
-      setResult({ cls: goneNos.length ? 'al-w' : 'al-i', list: ['발급 이력(' + String(l.created_at).slice(0, 16).replace('T', ' ') + ')을 불러왔어요. 「다시 내려받기」는 번호를 새로 받지 않고 ' + ((l.doc_numbers || []).join(', ') || '같은 번호') + ' 그대로 만들어요.']
+      setResult({ cls: goneNos.length ? 'al-w' : 'al-i', list: ['발급 이력(' + Sysbar.dtText(l.created_at) + ')을 불러왔어요. 「다시 내려받기」는 번호를 새로 받지 않고 ' + ((l.doc_numbers || []).join(', ') || '같은 번호') + ' 그대로 만들어요.']
         .concat(goneNos.length ? [DocLetters.goneText(goneNos)] : []) });
       try { window.scrollTo(0, 0); } catch (e) {}
     });
@@ -2336,10 +2425,11 @@ function JungongView() {
         attach: data.attachList, deliv_rows: def.delivRows(deliv || []).length,
         seal: seal ? seal.id : null, letter_seal: lseal ? lseal.id : null,
         seal_names: { doc: seal ? sealLabel(seal) : null, letter: lseal ? sealLabel(lseal) : null }, vias: vias.map(function(v) { return v.name; }), file: fname,
-        letters: vias.map(function(v) { return v.letter ? { via: v.name, seq: v.letter.seq, doc_no: v.letter.doc_no, ledger: !!(v.letter.link || v.letter.fixed) } : { via: v.name, seq: null }; }),
+        letters: vias.map(function(v) { return v.letter ? { via: v.name, seq: v.letter.seq, doc_no: v.letter.doc_no, ledger: !!(v.letter.link || v.letter.fixed || v.letter.reuse) } : { via: v.name, seq: null }; }),
         input: snapshot(vias)
       };
       if (reissue) detail.reissue_of = reissue.id;
+      if (remadeRef.current) detail.remade_of = remadeRef.current.log;   // 같은 용역 다시 만들기(번호 그대로)
       // 성과품 목록은 프로젝트별로 저장(다음에 이 프로젝트를 고르면 불러옴) — 실패해도 서류는 이미 내려받음
       var savePrefs = f.project_id && !reissue
         ? sb.from('doc_project_prefs').upsert({ project_id: f.project_id, doc_type: def.key, data: { deliv: deliv, attach: attach } }, { onConflict: 'project_id,doc_type' })
@@ -2352,14 +2442,14 @@ function JungongView() {
         var ids = vias.filter(function(v) { return v.letter && v.letter.link && v.letter.id && !v.letter.fixed; }).map(function(v) { return v.letter.id; });
         return DocLetters.link(sb, def, lr.data.id, ids).then(function() { return lr.data.id; },
           function(ex) { warns.push('공문 대장에 이 준공계를 연결하지 못했어요: ' + errText(ex)); return lr.data.id; });
-      }).then(function(logId) {
+      }).then(fixLedger(vias, warns)).then(function(logId) {
         setBusy(false); reloadLogs();
         if (logId) {
           setF(function(cur) { return Object.assign({}, cur, { vias: vias.map(function(v) { return v.letter ? Object.assign({}, v, { letter: Object.assign({}, v.letter, { fixed: true, created: false }) }) : v; }) }); });
           setReissue(reissue ? Object.assign({}, reissue, { numbers: docNos, gone: [] }) : { id: logId, at: new Date().toISOString(), title: f.title.trim(), numbers: docNos });
         }
         var nos = vias.filter(function(v) { return v.letter; }).map(function(v) { return v.letter.doc_no; });
-        setResult({ cls: warns.length ? 'al-w' : 'al-s', list: ['내려받았어요: ' + fname + ' — 한글에서 열어 확인하세요.' + (nos.length ? ' 문서번호 ' + nos.join(', ') + (reissue ? '(그대로)' : '') : '')].concat(warns) });
+        setResult({ cls: warns.length ? 'al-w' : 'al-s', list: ['내려받았어요: ' + fname + ' — 한글에서 열어 확인하세요.' + (nos.length ? ' 문서번호 ' + nos.join(', ') + (reissue ? '(그대로)' : remadeRef.current ? '(다시 만듦 — 받은 번호 그대로' + (remadeRef.current.used.length < nos.length ? ', 모자란 만큼만 새 번호' : '') + ')' : '') : '') + (remadeRef.current && remadeRef.current.note ? ' ' + remadeRef.current.note : '')].concat(warns) });
       }, function(ex) { setBusy(false); setResult({ cls: 'al-w', list: ['내려받았어요: ' + fname, '발급 이력을 저장하지 못했어요: ' + errText(ex)] }); });
     }
   }
@@ -2553,7 +2643,7 @@ function JungongView() {
         <div className="st"><span className="no">6</span>만들기</div>
         <Warn list={preWarn} />
         {missList.length > 0 && <div className="al al-e" style={{ marginBottom: 10 }}>빈칸이 있어 만들 수 없어요: <b>{missList.join(' · ')}</b> — 위 「내용 확인」에서 직접 넣으면 풀려요.</div>}
-        {reissue && <div className="al al-i" style={{ marginBottom: 10 }}>지금은 <b>다시 내려받기</b>예요 — 발급 이력({String(reissue.at || '').slice(0, 10)})의 번호 {(reissue.numbers || []).join(', ') || '(없음)'} 그대로 만들고 새 번호를 받지 않아요.{reissue.gone && reissue.gone.length ? ' 다만 공문 대장에서 삭제된 번호(' + reissue.gone.join(', ') + ')의 경유는 새 번호를 받거나 직접 입력해요.' : ''}</div>}
+        {reissue && <div className="al al-i" style={{ marginBottom: 10 }}>지금은 <b>다시 내려받기</b>예요 — 발급 이력({Sysbar.dtDate(reissue.at)})의 번호 {(reissue.numbers || []).join(', ') || '(없음)'} 그대로 만들고 새 번호를 받지 않아요.{reissue.gone && reissue.gone.length ? ' 다만 공문 대장에서 삭제된 번호(' + reissue.gone.join(', ') + ')의 경유는 새 번호를 받거나 직접 입력해요.' : ''}</div>}
         <div className="row">
           <button className="btn btn-p" onClick={generate} disabled={busy || !tpl.ok || missList.length > 0}>{busy ? '만드는 중…' : reissue ? (f.vias.every(function(v) { return v.letter; }) ? '⬇ 다시 내려받기 (번호 그대로)' : '⬇ 다시 내려받기 (삭제된 번호는 새로)')
             : f.vias.some(function(v) { return !v.letter && v.mode !== 'manual'; }) ? '⬇ 번호 받고 HWPX 만들기' : '⬇ HWPX 만들기'}</button>
@@ -2630,7 +2720,7 @@ function JungongView() {
             <tbody>
               {logs.map(function(l) {
                 var dt = l.detail || {}, gn = DocLetters.goneFor(logGone, l).map(function(d) { return d.doc_no; });
-                return <tr key={l.id}><td>{String(l.created_at).slice(0, 16).replace('T', ' ')}{dt.reissue_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 내려받음</span> : null}</td>
+                return <tr key={l.id}><td>{Sysbar.dtText(l.created_at)}{dt.reissue_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 내려받음</span> : null}{dt.remade_of ? <span className="tag tag-g" style={{ marginLeft: 4 }}>다시 만듦</span> : null}</td>
                   <td style={{ whiteSpace: 'normal' }}>{l.title}</td><td>{(l.doc_numbers || []).join(', ')}{gn.length ? <span className="via-gone" style={{ marginLeft: 4 }} title="공문 대장에서 삭제된 번호 — 다시 내려받으면 그 경유는 새 번호를 받거나 직접 입력해요">번호 삭제됨: {gn.join(', ')}</span> : null}</td><td>{l.created_by_name}</td>
                   <td>{dt.input ? <button className="btn btn-s sm" disabled={busy} onClick={function() { loadLog(l.id); }}>다시 내려받기</button> : null}</td></tr>;
               })}
@@ -2694,7 +2784,7 @@ ChaksuDoc.tools = {
   jungongDeliv: function(pid) {
     return sb.from('doc_project_prefs').select('data,updated_at').eq('project_id', pid).eq('doc_type', DocDefs.get('jungonggye').key).maybeSingle().then(function(r) {
       var d = r.data && r.data.data;
-      return d && d.deliv && d.deliv.length ? { deliv: d.deliv, at: String(r.data.updated_at || '').slice(0, 10) } : null;
+      return d && d.deliv && d.deliv.length ? { deliv: d.deliv, at: Sysbar.dtDate(r.data.updated_at) } : null;
     }, function() { return null; });
   }
 };

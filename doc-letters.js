@@ -116,6 +116,56 @@
     return row.doc_no + ' — ' + what + (row.status === 'canceled' ? '(취소됨)' : '') + (row.title ? ' 「' + row.title + '」' : '');
   }
 
+  // ── 같은 용역 다시 만들기(2026-12-02) ───────────────────────────────────────
+  // 그 프로젝트로 이 서류를 만든 마지막 발급 이력의 번호 중 대장에 아직 살아 있는 것(발급 상태 · 이 서류 공문)
+  //  → { log, at, year, letters:[{id, seq, doc_no, via}] } 또는 null
+  function prior(sb, def, projectId) {
+    if (!projectId) return Promise.resolve(null);
+    var c = cfg(def);
+    return sb.from('doc_issue_logs').select('id, created_at, detail').eq('doc_type', def.key).eq('project_id', projectId)
+      .order('created_at', { ascending: false }).limit(20).then(function (r) {
+        if (r.error) return null;
+        var log = (r.data || []).filter(function (l) { return ((l.detail && l.detail.letters) || []).some(function (x) { return x && x.seq; }); })[0];
+        if (!log) return null;
+        var ls = log.detail.letters.filter(function (x) { return x && x.seq; });
+        var m = /(\d{2})-\d+/.exec(String(ls[0].doc_no || ''));
+        var year = m ? 2000 + Number(m[1]) : Number(String(log.created_at).slice(0, 4));
+        return lookup(sb, def, year, ls.map(function (x) { return x.seq; }).slice(0, 20)).then(function (look) {
+          var by = {}; (look.rows || []).forEach(function (x) { by[x.seq] = x; });
+          var alive = ls.map(function (x) { return by[x.seq]; }).filter(function (x) {
+            return x && x.status === 'issued' && x.kind === 'doc' && x.doc_type === c.docType;
+          });
+          return alive.length ? { log: log.id, at: log.created_at, year: year,
+            letters: alive.map(function (x) { return { id: x.id, seq: x.seq, doc_no: x.doc_no, via: x.via }; }) } : null;
+        }, function () { return null; });
+      }, function () { return null; });
+  }
+  // 「관보26-246호, 247호」
+  function noText(letters) {
+    return (letters || []).map(function (l, i) {
+      var s = i ? String(l.seq) : String(l.doc_no || l.seq);
+      return /호$/.test(s) ? s : s + '호';
+    }).join(', ');
+  }
+  // 다시 쓰기: 자동 발급 경유(직접 입력 · 이미 번호 있는 경유 빼고)에 앞에서부터 예전 번호를 붙인다
+  //  → { vias(복사본), used:[letter], drop:[letter](경유가 줄어 남는 번호) }
+  function assign(vias, pr) {
+    var out = vias.map(function (v) { return Object.assign({}, v); }), k = 0;
+    out.forEach(function (v) {
+      if (v.letter || v.mode === 'manual' || k >= pr.letters.length) return;
+      var l = pr.letters[k++];
+      v.letter = { id: l.id, seq: l.seq, doc_no: l.doc_no, reuse: true };
+    });
+    return { vias: out, used: pr.letters.slice(0, k), drop: pr.letters.slice(k) };
+  }
+  // 대장 고치기: keep = [{id, title, recipient, via, issued_date}](번호 그대로 · 제목·수신·경유·시행일만), drop = [id]
+  //  (그해 마지막 번호면 삭제, 아니면 취소 — DB doc_letters_reuse) → { kept, deleted:[doc_no], canceled:[doc_no] }
+  function reuse(sb, def, projectId, keep, drop) {
+    if (!(keep && keep.length) && !(drop && drop.length)) return Promise.resolve({ kept: 0, deleted: [], canceled: [] });
+    return sb.rpc('doc_letters_reuse', { p_doc: cfg(def).docType, p_project: projectId, p_keep: keep || [], p_drop: drop || [] }).then(err);
+  }
+
   root.DocLetters = { yearOf: yearOf, parseNo: parseNo, titleOf: titleOf, issue: issue, lookup: lookup, register: register,
-    link: link, cancel: cancel, classify: classify, describe: describe, removed: removed, goneFor: goneFor, isGone: isGone, goneText: goneText };
+    link: link, cancel: cancel, classify: classify, describe: describe, removed: removed, goneFor: goneFor, isGone: isGone, goneText: goneText,
+    prior: prior, noText: noText, assign: assign, reuse: reuse };
 })(typeof window !== 'undefined' ? window : this);

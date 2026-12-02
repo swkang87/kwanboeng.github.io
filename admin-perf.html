@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120203"></script>
+<script src="sysbar.js?v=2026120204"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -1621,7 +1621,7 @@ function PerfView({ user }) {
                 <div style={{maxHeight:220,overflowY:'auto'}}>
                   {detailLogs.map(function(l) { return (
                     <div key={l.id} style={{fontSize:11,color:'#475569',padding:'4px 0',borderBottom:'1px solid #f1f5f9'}}>
-                      <span className="num" style={{color:'#94a3b8'}}>{String(l.changed_at || '').slice(0,16).replace('T',' ')}</span> · {uName(l.changed_by)} · {String(l.field_name).indexOf('수금관리:') === 0 ? logSummary(l) : (l.field_name + ' · ' + String(l.new_value || '').slice(0, 120))}
+                      <span className="num" style={{color:'#94a3b8'}}>{Sysbar.dtText(l.changed_at)}</span> · {uName(l.changed_by)} · {String(l.field_name).indexOf('수금관리:') === 0 ? logSummary(l) : (l.field_name + ' · ' + String(l.new_value || '').slice(0, 120))}
                     </div>
                   ); })}
                 </div>
