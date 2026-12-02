@@ -565,6 +565,12 @@
 - 글꼴은 나눔고딕 고정(표지 글꼴 선택 숨김). PC(맑은 고딕·FreeType 2.13)와 글자 테두리 픽셀만 조금 다르다(사진·배치·쪽수·슬라이드 수는 같음).
 - 화이트라벨 한계: 엔진 안 PPTX 작성자·State 기본 발주처는 엔진 값 그대로(엔진 무수정 원칙) — 화면 기본값은 config 로 덮는다. 백업 `backup/*_20261109*`.
 
+### ND갈피 1.0.5 — 드라이브 이름을 Windows 탐색기처럼 · 왼쪽 트리 「네트워크」 (2026-12-02, 웹 = galpi/1.0.5 · latest.json 만)
+- 드라이브 이름 = 셸 표시 이름(nd-explorer `netplace.rs` `files_drive_names`, 빠른 이름 먼저 → 작업 스레드로 셸 이름), `files.driveNameStyle` windows(기본) | short(예전 「서버 · 공유 (Z:)」). 드라이브 감시 1.5초 → `files-drives-changed`.
+- 「이 PC」 아래 「네트워크」 = 셸 네트워크 폴더 열거(컴퓨터만 — WNetEnumResource 는 SMB1 브라우저 기반이라 안 씀), 펼칠 때만 찾기 · 받는 대로 · `files.network {enabled, timeoutSeconds:8}` 뒤 「다시 찾기」,
+  검색 꺼짐(방화벽 「네트워크 검색」 그룹 읽기만)·결과 없음·권한 없음 안내, `\\컴퓨터` = NetShareEnum 공유 목록(hiddenShares). 켜져 있으면 다른 서버의 보통 공유도 범위 안(**$ 공유는 늘 밖**).
+- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「14단계」, 시험 사본·기록 `security-fix\report_galpi_1.0.5\scripts\` · `results\`. **시험 설정 `test.config.json` 은 시험값**(회사값으로 바뀌어 있던 것을 되돌림 — 14단계 자율 판단 12). **GitHub 백업은 아직 — gh 로그인 필요.** 백업 `backup/CLAUDE_20261202_5.md` · 저장소 밖 `kbsys\backup\galpi_1.0.4\`.
+
 ### ND갈피 1.0.4 — 실행 취소(Ctrl+Z) · 끊긴 작업 복구 · 외부 검토 3차 (2026-12-02, 웹 = galpi/1.0.4 · latest.json 만)
 - 실행 취소 = nd-explorer `undo.rs` — 기록은 앱 데이터 `undo\undo.json`(프로그램 공통 — 모든 창, 최근 20개 · 24시간 · 다시 켜도 남음, `files.tools.undo`). 복사·이동·이름(일괄 포함)·새 폴더·새로 만들기·휴지통 삭제(`$Recycle.Bin` `$I` 로 되살림)·도구 결과.
   완전 삭제 제외, NAS 삭제는 안내만, 만든 것은 휴지통으로(그 뒤 바뀐 파일은 남김). 이름 일괄 바꾸기 「되돌리기」도 같은 기록. 다시 실행(Ctrl+Y) 없음.
