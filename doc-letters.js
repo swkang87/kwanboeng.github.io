@@ -159,7 +159,7 @@
     return { vias: out, used: pr.letters.slice(0, k), drop: pr.letters.slice(k) };
   }
   // 대장 고치기: keep = [{id, title, recipient, via, issued_date}](번호 그대로 · 제목·수신·경유·시행일만), drop = [id]
-  //  (그해 마지막 번호면 삭제, 아니면 취소 — DB doc_letters_reuse) → { kept, deleted:[doc_no], canceled:[doc_no] }
+  //  (늘 취소 — 대장은 공식 기록이라 지우지 않음, DB doc_letters_reuse) → { kept, deleted:[](늘 빈 배열), canceled:[doc_no] }
   function reuse(sb, def, projectId, keep, drop) {
     if (!(keep && keep.length) && !(drop && drop.length)) return Promise.resolve({ kept: 0, deleted: [], canceled: [] });
     return sb.rpc('doc_letters_reuse', { p_doc: cfg(def).docType, p_project: projectId, p_keep: keep || [], p_drop: drop || [] }).then(err);

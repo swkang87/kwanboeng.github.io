@@ -101,7 +101,8 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
-  - 2.24.0 · 2026-12-02 · 시각 표시 한국시간 공통 함수(Sysbar.dtText·dtDate, config TIME_ZONE — 발급 이력·로그·공지 등 UTC 자르기 없앰, 공정관리 로그 날짜 필터) · 착수계·준공계 같은 프로젝트 다시 만들기 = 이미 받은 번호 다시 쓰기 물음(DB doc_letters_reuse — 대장 제목·날짜 갱신, 늘면 모자란 만큼 새 번호, 줄면 마지막 번호 삭제·아니면 취소, 이력 「다시 만듦」)
+  - 2.24.1 · 2026-12-02 · 서류 다시 만들기 — 경유가 줄어 남는 공문 번호는 삭제 없이 늘 「취소」(DB doc_letters_reuse, audit_logs 「공문취소」 · 물음 문구 「취소 처리됩니다」)
+  - 2.24.0 · 2026-12-02 · 시각 표시 한국시간 공통 함수(Sysbar.dtText·dtDate, config TIME_ZONE — 발급 이력·로그·공지 등 UTC 자르기 없앰, 공정관리 로그 날짜 필터) · 착수계·준공계 같은 프로젝트 다시 만들기 = 이미 받은 번호 다시 쓰기 물음(DB doc_letters_reuse — 대장 제목·날짜 갱신, 늘면 모자란 만큼 새 번호, 줄면 남는 번호 취소(2.24.1 — 처음엔 마지막 번호 삭제), 이력 「다시 만듦」)
   - 2.23.1 · 2026-12-02 · 공정관리 주간보고에서 감리(업무 구분, config WEEKLY_EXCLUDE_WORK_TYPES) 제외 — 표·향후 2주 공정·금주 보고 숫자·인쇄·주간보고 가져오기 · 혜원복합 선문화센터 건설사업관리 업무 구분 감리로 채움
   - 2.23.0 · 2026-12-02 · 준공사진 「프로젝트에서 가져오기」(용역명·발주처(계약서 기관명 → 공정관리 발주처)·표기 년월·준공계 성과품조서 → 성과품 행, doc_project_prefs 준공계 줄 읽기 = docs_photo 추가) · 성과품 배치 확인창은 [장수 / 분할 선택]을 누를 때만(기본 한 장 겹침 + 상태 줄 안내)
   - 2.22.1 · 2026-12-02 · 「계약취소」로 바꾸기·되돌리기 = perf(수금관리) 권한만 — DB 트리거 projects_cancel_guard_trg(42501) · 수정 창 항목 숨김·계약취소 프로젝트 상태 칸 잠금 · 삭제 막힘 창은 권한 없으면 요청 안내
@@ -218,13 +219,14 @@
 
 ## ✅ 완료된 작업
 
-### 서류작성 시각 한국시간 + 같은 용역 다시 만들기 번호 재사용 (2026-12-02, v2.24.0, sysbar.js `?v=2026120204`)
+### 서류작성 시각 한국시간 + 같은 용역 다시 만들기 번호 재사용 (2026-12-02, v2.24.0 · v2.24.1, sysbar.js `?v=2026120205`)
 - **DB 시각(timestamptz)을 화면에 보일 때는 `Sysbar.dtText(값, {sep, seconds})`(「YYYY-MM-DD HH:mm」) · `Sysbar.dtDate(값)` 으로만** — config `TIME_ZONE`(기본 Asia/Seoul) 기준, PC 시간대와 무관.
   `created_at.slice(0,10)`·`slice(0,16)` 처럼 ISO 문자열을 잘라 보이지 말 것(UTC 라 한국 00~09시가 하루·9시간 밀린다). 날짜 필터도 `dtDate(시각) >= 'YYYY-MM-DD'` 로 비교. `date` 칸('YYYY-MM-DD')은 그대로 돌려줌.
   고친 곳: docs(착수계·준공계 이력·불러오기 안내·다시 내려받기 띠·서식 올림·성과품 날짜) · admin-perf 돈 변경 기록 · home 공지 · project 변경 로그(표시·날짜 필터) · leave 최근 N일 · admin-payroll · admin-system · worklog · leave fmtDT.
 - **같은 프로젝트·같은 서류(착수계/준공계) 새로 만들기**: 그 프로젝트의 마지막 발급 이력 번호가 대장에 발급 상태로 남아 있고 연도가 같으면 묻는다 — 「이미 받은 번호(…)로 다시 만들기(추천)」 / 「새 번호 받기」 / 「취소」.
   공통 = `doc-letters.js` `DocLetters.prior` · `assign`(자동 발급 경유에 앞에서부터) · `noText` · `reuse`, 화면 = docs.html 두 서류 공통 블록(`askReuse` · `startNumbers` · `fixLedger`, `remadeRef`).
-  내려받은 뒤 DB **`doc_letters_reuse(p_doc, p_project, p_keep, p_drop)`**(SECURITY DEFINER, `doc_letter_can`, 연도 잠금): 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 그해 마지막이면 삭제(audit_logs·official_letter_deletions 기록, letter_delete 권한 불필요), 아니면 취소.
+  내려받은 뒤 DB **`doc_letters_reuse(p_doc, p_project, p_keep, p_drop)`**(SECURITY DEFINER, `doc_letter_can`, 연도 잠금): 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = **늘 취소**(사유 「다시 만들기 — 경유가 줄어 쓰지 않는 번호」, audit_logs 「공문취소」 = 취소 전 줄 값 — **2.24.1 승우 결정: 공문 대장은 공식 기록이라 이 경로에서는 지우지 않음**, 반환 `deleted` 는 늘 빈 배열).
+  대장 줄 삭제는 `official_letter_delete`(letter_delete 권한)뿐. 2.24.1 DB = 저장소 밖 `security-fix/227~230_letter_reuse_cancel_*`(시험 25/25 적용 전·후).
   늘면 모자란 만큼만 새 번호(새 이력에 연결). 발급 이력은 새 줄 `detail.remade_of`(표 「다시 만듦」), 다시 쓴 번호의 `doc_log_id` 는 처음 이력 그대로.
 - DB 저장소 밖 `security-fix/223~226_letter_reuse_*`(시험 20/20 적용 전·후, 롤백). 헤드리스(가짜 DB · 브라우저 UTC) 23/23 — `security-fix/remake_test/`. 백업 `backup/*_20261202_3.*`.
 

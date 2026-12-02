@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120204"></script>
+<script src="sysbar.js?v=2026120205"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -27,7 +27,7 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <script src="contract-parser.js?v=2026102907"></script>
 <script src="hwpx-engine.js?v=2026113005"></script>
 <script src="doc-defs.js?v=2026113005"></script>
-<script src="doc-letters.js?v=2026120204"></script>
+<script src="doc-letters.js?v=2026120205"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
@@ -1190,7 +1190,7 @@ function ChaksuView() {
       var a = DocLetters.assign(f.vias, pr), nm = def.name || '서류';
       var more = autoN - a.used.length;
       var diff = more > 0 ? ' 이번 경유가 ' + more + '곳 더 많아 그만큼만 새 번호를 받아요.'
-        : a.drop.length ? ' 이번 경유가 적어 남는 번호 ' + DocLetters.noText(a.drop) + '은(는) 공문 대장에서 정리해요(그해 마지막 번호면 삭제, 아니면 취소).' : '';
+        : a.drop.length ? ' 이번 경유가 적어 남는 번호 ' + DocLetters.noText(a.drop) + '은(는) 공문 대장에서 취소 처리됩니다(삭제하지 않아요).' : '';
       return askBox({ title: '같은 용역으로 만든 ' + nm + '가 있어요',
         text: Sysbar.dtText(pr.at) + ' 에 만든 ' + nm + '가 공문 번호 ' + DocLetters.noText(pr.letters) + '을(를) 받았어요.' + diff,
         buttons: [{ label: '이미 받은 번호(' + DocLetters.noText(a.used) + ')로 다시 만들기(추천)', value: 'reuse', primary: true },
@@ -1206,7 +1206,7 @@ function ChaksuView() {
     if (reissue) return ensureNumbers();
     return askReuse().then(function(rp) { remadeRef.current = rp; return ensureNumbers(rp ? rp.vias : null); });
   }
-  // 만든 뒤 대장 고치기: 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 삭제(마지막 번호)/취소
+  // 만든 뒤 대장 고치기: 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 취소(삭제하지 않음)
   function fixLedger(vias, warns) {
     return function(logId) {
       var rp = remadeRef.current; if (!rp) return logId;
@@ -2042,7 +2042,7 @@ function JungongView() {
       var a = DocLetters.assign(f.vias, pr), nm = def.name || '서류';
       var more = autoN - a.used.length;
       var diff = more > 0 ? ' 이번 경유가 ' + more + '곳 더 많아 그만큼만 새 번호를 받아요.'
-        : a.drop.length ? ' 이번 경유가 적어 남는 번호 ' + DocLetters.noText(a.drop) + '은(는) 공문 대장에서 정리해요(그해 마지막 번호면 삭제, 아니면 취소).' : '';
+        : a.drop.length ? ' 이번 경유가 적어 남는 번호 ' + DocLetters.noText(a.drop) + '은(는) 공문 대장에서 취소 처리됩니다(삭제하지 않아요).' : '';
       return askBox({ title: '같은 용역으로 만든 ' + nm + '가 있어요',
         text: Sysbar.dtText(pr.at) + ' 에 만든 ' + nm + '가 공문 번호 ' + DocLetters.noText(pr.letters) + '을(를) 받았어요.' + diff,
         buttons: [{ label: '이미 받은 번호(' + DocLetters.noText(a.used) + ')로 다시 만들기(추천)', value: 'reuse', primary: true },
@@ -2058,7 +2058,7 @@ function JungongView() {
     if (reissue) return ensureNumbers();
     return askReuse().then(function(rp) { remadeRef.current = rp; return ensureNumbers(rp ? rp.vias : null); });
   }
-  // 만든 뒤 대장 고치기: 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 삭제(마지막 번호)/취소
+  // 만든 뒤 대장 고치기: 다시 쓴 번호 = 제목·수신·경유·시행일만 새 값, 남는 번호 = 취소(삭제하지 않음)
   function fixLedger(vias, warns) {
     return function(logId) {
       var rp = remadeRef.current; if (!rp) return logId;
