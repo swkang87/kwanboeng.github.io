@@ -7,6 +7,7 @@
 <title>ND갈피 내려받기</title>
 <!-- ND갈피(나든기술 파일 탐색기) 설치 파일 안내(2026-11-25 ~ 1.0). 설치 파일·업데이트 정보(latest.json)는 이 폴더에 있다.
      latest.json · <버전>/ 은 desktop-app 의 `npm run release:galpi` 가 만든다(손으로 고치지 말 것 — 서명이 깨지면 업데이트가 거부된다).
+     1.0.6~: <!-- galpi:… --> 표시 사이(버전별 sha256 · 공식 배포처 · 저작권)와 eula.html 은 같은 명령(scripts/galpi-page.mjs)이 다시 쓴다.
      회사 값(관보 이름·설정)을 넣지 않는다 — 다른 곳으로 옮길 때 이 폴더를 그대로 옮기면 된다(desktop-app README 「ND갈피 주소 옮기기」). -->
 <style>
   :root { --ink: #1e293b; --mu: #64748b; --bg: #f1f5f9; --card: #fff; --line: #dbe2ea; --pri: #0f766e; --code: #eef2f7; }
@@ -23,6 +24,12 @@
   ol, ul { padding-left: 22px; }
   li { margin: 4px 0; }
   code { background: var(--code); padding: 1px 6px; border-radius: 4px; }
+  .official { border-color: var(--pri); }
+  table.vers { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.vers th, table.vers td { border-top: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
+  table.vers td.num { white-space: nowrap; }
+  code.sha { font-size: 11px; word-break: break-all; }
+  @media (max-width: 600px) { table.vers th:nth-child(3), table.vers td:nth-child(3) { display: none; } }
 </style>
 </head>
 <body>
@@ -30,12 +37,20 @@
   <h1><img src="icon.png" alt="">ND갈피</h1>
   <div class="mu">파일 탐색기 · Windows 10 · 11 전용 · 개발 나든기술 · 무료</div>
 
+  <!-- galpi:legal -->
+  <div class="card official">
+    <b>공식 배포처는 이곳뿐이에요</b> — <a href="https://kwanboeng.com/galpi/">https://kwanboeng.com/galpi/</a>
+    <div>다른 곳(자료실·메신저·다른 누리집)에서 받은 파일은 고쳐졌을 수 있어요. 이 프로그램은 켤 때 자기 파일이 공식 배포본인지 확인하고, 아니면 창 위에 「공식 배포본이 아니에요」를 띄웁니다.</div>
+    <div>설치하면 <a href="eula.html">사용권 계약</a>에 동의하는 것이에요(수정·재배포 금지 등).</div>
+  </div>
+  <!-- /galpi:legal -->
+
   <div class="card">
     <b>설치 파일</b>
     <div><a class="dl" id="dl" href="#" aria-disabled="true">불러오는 중…</a></div>
     <div class="mu" id="ver"></div>
     <ol>
-      <li>위 단추로 설치 파일을 받아 실행합니다(관리자 권한 필요 없음 — 사용자 폴더에 설치).</li>
+      <li>위 단추로 설치 파일을 받아 실행합니다(관리자 권한 필요 없음 — 사용자 폴더에 설치). 설치할 때 <a href="eula.html">사용권 계약</a>에 동의해야 합니다.</li>
       <li>「Windows의 PC 보호」 창이 뜨면 <b>추가 정보 → 실행</b>을 누릅니다(아직 코드 서명 인증서가 없어 뜨는 안내입니다).</li>
       <li>바탕 화면·시작 메뉴의 <b>ND갈피</b>로 엽니다. 창을 닫으면 프로그램도 끝납니다(트레이에 남지 않음). <b>Ctrl+N</b> = 새 창.</li>
       <li>새 버전은 ND갈피가 알아서 받아 두고 창 위에 알려 줍니다. <b>다시 시작</b>을 누르면 적용됩니다.</li>
@@ -50,7 +65,24 @@
       <li>도움말 = 창 오른쪽 위 <b>?</b> 또는 <b>F1</b>. 프로그램 정보·함께 들어간 소프트웨어의 라이선스는 도움말의 <b>정보</b>.</li>
     </ul>
   </div>
-  <p class="mu">© 나든기술. 함께 들어간 소프트웨어: PDFium(BSD-3-Clause) · 나눔고딕(SIL OFL 1.1) · Rust 라이브러리(MIT · Apache-2.0 등) — 설치 폴더 <code>licenses</code>.</p>
+  <!-- galpi:versions -->
+  <h2>버전별 설치 파일 · SHA-256</h2>
+  <div class="card">
+    <p class="mu">받은 파일이 아래 값과 같은지 확인할 수 있어요 — PowerShell <code>Get-FileHash 파일이름</code>. 값이 다르면 설치하지 마세요.</p>
+    <table class="vers"><thead><tr><th>버전</th><th>설치 파일</th><th>크기</th><th>SHA-256</th></tr></thead><tbody>
+      <tr><td>1.0.6</td><td><a href="1.0.6/ndgalpi_1.0.6_x64-setup.exe">ndgalpi_1.0.6_x64-setup.exe</a></td><td class="num">7,404,590 B</td><td><code class="sha">b07e6717cf8ddd2179cf922a8947e308cb0c95f04c198ac22a03a096ac13acc4</code></td></tr>
+      <tr><td>1.0.5</td><td><a href="1.0.5/ndgalpi_1.0.5_x64-setup.exe">ndgalpi_1.0.5_x64-setup.exe</a></td><td class="num">7,419,156 B</td><td><code class="sha">0bed879d0283adc6e82ec137f80a1bc3fa72709fda273ff1f2674daf945758fa</code></td></tr>
+      <tr><td>1.0.4</td><td><a href="1.0.4/ndgalpi_1.0.4_x64-setup.exe">ndgalpi_1.0.4_x64-setup.exe</a></td><td class="num">7,389,768 B</td><td><code class="sha">361ec20e950cc79caeab6035cf431ae24bc1f38e33fd86a4c96b598bfe011362</code></td></tr>
+      <tr><td>1.0.3</td><td><a href="1.0.3/ndgalpi_1.0.3_x64-setup.exe">ndgalpi_1.0.3_x64-setup.exe</a></td><td class="num">7,310,408 B</td><td><code class="sha">3a5257fb7a582a1e63806eb3fdd1ebd1c702efa18ad5e935aa278e2781840521</code></td></tr>
+      <tr><td>1.0.2</td><td><a href="1.0.2/ndgalpi_1.0.2_x64-setup.exe">ndgalpi_1.0.2_x64-setup.exe</a></td><td class="num">7,288,683 B</td><td><code class="sha">09794c948a4ebd69787c8249a2614b366ad59efb928990fe2b753041cd5b987a</code></td></tr>
+      <tr><td>1.0.1</td><td><a href="1.0.1/ndgalpi_1.0.1_x64-setup.exe">ndgalpi_1.0.1_x64-setup.exe</a></td><td class="num">7,275,571 B</td><td><code class="sha">43b9e20dd7683795d604cf5b60494e5d45c41f80b8744bd241be94658b5cba64</code></td></tr>
+      <tr><td>1.0.0</td><td><a href="1.0.0/ndgalpi_1.0.0_x64-setup.exe">ndgalpi_1.0.0_x64-setup.exe</a></td><td class="num">7,268,951 B</td><td><code class="sha">7d5ee546145facd754df0ef87f794674ff1d0da7fb607db59f1056d3245852a0</code></td></tr>
+    </tbody></table>
+  </div>
+  <!-- /galpi:versions -->
+  <!-- galpi:copyright -->
+  <p class="mu">© 2026 나든기술. All rights reserved. 함께 들어간 소프트웨어: PDFium(BSD-3-Clause) · 나눔고딕(SIL OFL 1.1) · Rust 라이브러리(MIT · Apache-2.0 등) — 설치 폴더 <code>licenses</code>, 각 라이선스를 따릅니다.</p>
+  <!-- /galpi:copyright -->
 </main>
 <script>
 (function () {
