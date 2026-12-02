@@ -534,6 +534,12 @@
 - 글꼴은 나눔고딕 고정(표지 글꼴 선택 숨김). PC(맑은 고딕·FreeType 2.13)와 글자 테두리 픽셀만 조금 다르다(사진·배치·쪽수·슬라이드 수는 같음).
 - 화이트라벨 한계: 엔진 안 PPTX 작성자·State 기본 발주처는 엔진 값 그대로(엔진 무수정 원칙) — 화면 기본값은 config 로 덮는다. 백업 `backup/*_20261109*`.
 
+### ND갈피 1.0.4 — 실행 취소(Ctrl+Z) · 끊긴 작업 복구 · 외부 검토 3차 (2026-12-02, 웹 = galpi/1.0.4 · latest.json 만)
+- 실행 취소 = nd-explorer `undo.rs` — 기록은 앱 데이터 `undo\undo.json`(프로그램 공통 — 모든 창, 최근 20개 · 24시간 · 다시 켜도 남음, `files.tools.undo`). 복사·이동·이름(일괄 포함)·새 폴더·새로 만들기·휴지통 삭제(`$Recycle.Bin` `$I` 로 되살림)·도구 결과.
+  완전 삭제 제외, NAS 삭제는 안내만, 만든 것은 휴지통으로(그 뒤 바뀐 파일은 남김). 이름 일괄 바꾸기 「되돌리기」도 같은 기록. 다시 실행(Ctrl+Y) 없음.
+- 끊긴 이름 일괄 바꾸기 · PDF 회전 원본 바꾸기 = `undo\journal\` 계획 → 다음 시작 때 되돌림 + 알림. files_rename·open·reveal·transfer·watch 작업 스레드. 열기 막는 확장자 기본 37개(관보ERP 와 같음) · 압축 풀기 목적지 검사 `arc::dest_in` 한 곳 · 전자서명 PDF 경고(원본은 늘 그대로).
+- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「13단계」, 시험 스크립트 사본 `security-fix\report_galpi_1.0.4\scripts\`(scratchpad 옛 파일이 지워진 일이 있어 보관). **desktop-app 소스 GitHub 백업은 아직 — gh 로그인 필요.** 백업 `backup/CLAUDE_20261202.md` · 저장소 밖 `kbsys\backup\galpi_1.0.3\`.
+
 ### ND갈피 1.0.3 — 왼쪽 트리 아이콘을 Windows 탐색기처럼 + 폴더별 아이콘 규칙 (2026-11-27, 웹 = galpi/1.0.3 · latest.json 만)
 - 트리 모든 항목·구역 제목(내 PC·네트워크)·NAS 공유(네트워크 드라이브 그림)·탭·주소창 = Windows 셸이 주는 그림(nd-explorer `icons.rs` `files_path_icons`, 실행 중에 받음 — 프로그램에 그림 없음).
   크기 = 16 × 화면 배율, 작업 스레드 + 2.5초 넘으면 다음에(느린 NAS 가 트리를 멈추지 않음). 오른쪽 목록은 특별한 폴더(규칙·알려진·desktop.ini)만.
