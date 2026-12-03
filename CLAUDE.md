@@ -572,7 +572,9 @@
   늘 클립보드(PNG + DIB) + 지금 폴더 `캡처_YYYYMMDD_HHMMSS.png`(실행 취소 「만든 것」), 전부 검으면 「보안 프로그램이 캡처를 막고 있어요」(저장 안 함). 설정 `files.tools.capture { enabled, saveToFolder, namePattern }`.
 - 저작권·사용권 안내 한 줄(설정에서 만듦, 사실만) = 배포형 화면 JS 맨 위 `/*! … */`(빠지면 빌드 멈춤) · 실행 파일 안 글자(`app_about.notice`) · 설치 폴더 `NOTICE.txt`. 한 줄 파일 이름은 `gen-legal/notice-line.txt` — `notice.txt` 는 Windows 에서 `NOTICE.txt` 와 같은 파일이라 덮어쓰였음.
   desktop-app `CLAUDE.md`(새) · `README.md` 맨 위 = 저작권자 안내.
-- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「16단계」, 사진·시험 사본 `security-fix\report_galpi_1.0.7\`. 시험 t16(창 메시지로 고르기 창 조종 — 진짜 마우스 없음, `galpi-test/g/capctl.py`). **GitHub 백업 아직 — gh 로그인 필요.** 백업 `backup/CLAUDE_20261203.md` · 저장소 밖 `kbsys\backup\galpi_1.0.6\`.
+- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「16단계」, 사진·시험 사본 `security-fix\report_galpi_1.0.7\`. 시험 t16(창 메시지로 고르기 창 조종 — 진짜 마우스 없음, `test/galpi/g/capctl.py`). 백업 `backup/CLAUDE_20261203.md` · 저장소 밖 `kbsys\backup\galpi_1.0.6\`.
+- **desktop-app GitHub 비공개 백업(2026-12-03~)** = `https://github.com/swkang87/kbsys-desktop`(private). **ND갈피·관보ERP 를 배포할 때마다 desktop-app 커밋 뒤 `npm run backup`**(release 끝 `[backup]` 줄이 남은 것을 알림).
+  시험 폴더는 `desktop-app/test/galpi/`(예전 `kbsys/galpi-test` — 스크립트·시험 설정만 저장소에, venv·결과·로그 제외). 서명키(`.kbsys-desktop-keys` · `.ndgalpi-keys`)는 저장소 밖, `.gitignore` 에 `*.key` · `.env`.
 
 ### ND갈피 1.0.6 — 사용권 계약 · 저작권 표시 · 정품 확인 · 화면 난독화 (2026-12-02, 웹 = galpi/1.0.6 · latest.json · index.html · eula.html)
 - 사용권 계약 원문 = desktop-app `legal/EULA.ko.txt`(칸 = `galpi.config.json` `legal` — 회사·제품 이름 하드코딩 없음) → 설치 프로그램 동의 화면(RTF, 자동 업데이트 `/P /UPDATE` 때는 안 나옴) · 정보 창 「사용권 계약 보기」 · `galpi/eula.html`. **법률 검토 전 초안**(`security-fix\report_galpi_1.0.6\EULA_draft.md`).
