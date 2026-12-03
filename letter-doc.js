@@ -38,6 +38,8 @@
   function pad2(n) { return ('0' + n).slice(-2); }
   function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
   function yy(year) { return pad2(Number(year) % 100); }
+  // 임시(확정 대기) 공문 표시 — 시행 칸 「관보26-○○호(확정 전)」, 파일 이름에도(그대로 발송하지 않게, 2026-12-03)
+  var DRAFT_MARK = '(확정 전)';
   function docNo(year, seq) { return CO.DOC_PREFIX + yy(year) + '-' + seq; }
   function docNoPlaceholder(year) { return CO.DOC_PREFIX + yy(year) + '-'; }
   // ( 2026. 11. 13. )
@@ -289,7 +291,7 @@
     T(f.x, fb, '협조', f.size);
     if (letter.coop) T(f.sign1, fb, letter.coop, f.size);
     fb += f.pitch;
-    var no = '시행  ' + (letter.docNo || docNoPlaceholder(yearOf(letter))) + '호';
+    var no = '시행  ' + (letter.docNo || docNoPlaceholder(yearOf(letter))) + '호' + (letter.draft ? DRAFT_MARK : '');
     T(f.x, fb, no, f.size);
     T(Math.max(f.date, f.x + fm(no) + 12), fb, fmtDate(letter.date), f.size);
     T(f.recv, fb, '접수', f.size);
@@ -573,7 +575,7 @@
         sec = sec.replace(signRe, function (a0, p1, p2) { return p1 + sg.xml + p2; });
         sec = sec.replace('<hp:t> 협조  </hp:t>', '<hp:t> 협조  ' + xesc(letter.coop ? '            ' + letter.coop : '') + '</hp:t>');
         var no = letter.docNo || docNoPlaceholder(yearOf(letter));
-        sec = sec.replace(/<hp:t> 시행  [^<]*?(<hp:tab)/, '<hp:t> 시행  ' + xesc(no) + '호     ' + xesc(fmtDate(letter.date)) + '            $1');
+        sec = sec.replace(/<hp:t> 시행  [^<]*?(<hp:tab)/, '<hp:t> 시행  ' + xesc(no) + '호' + (letter.draft ? xesc(DRAFT_MARK) : '') + '     ' + xesc(fmtDate(letter.date)) + '            $1');
         sec = sec.replace(/<hp:t> 우 \d+[^<]*<\/hp:t>/, '<hp:t> 우 ' + CO.POSTCODE + '   ' + xesc(CO.ADDRESS) + '      </hp:t>');
         sec = sec.replace(/mailto:[^;"<]+/g, 'mailto:' + CO.EMAIL);
         sec = sec.replace(/(<hp:run charPrIDRef="27"><hp:t>)[^<]*(<\/hp:t>)/, '$1' + xesc(CO.EMAIL) + '$2');
@@ -664,6 +666,8 @@
     rows.forEach(function (r) {
       var note = r.note || '';
       if (r.status === 'canceled') note = '(취소' + (r.cancel_reason ? ': ' + r.cancel_reason : '') + ')' + (note ? ' ' + note : '');
+      else if (r.status === 'rejected') note = '(반려' + (r.cancel_reason ? ': ' + r.cancel_reason : '') + ')' + (note ? ' ' + note : '');
+      else if (r.status === 'draft') note = '(임시 — 확정 대기)' + (note ? ' ' + note : '');
       aoa.push([ledgerNo(r), ledgerDate(r.issued_date), r.recipient || '', r.title || '', r.author_name || '', note]);
     });
     return aoa;
@@ -671,7 +675,7 @@
 
   var API = {
     CO: CO, DISCLOSURE: DISCLOSURE, DEFAULT_DISCLOSURE: DEFAULT_DISCLOSURE, ARAE: ARAE, G: G,
-    todayIso: todayIso, docNo: docNo, fmtDate: fmtDate, ledgerDate: ledgerDate, fileName: fileName,
+    todayIso: todayIso, docNo: docNo, DRAFT_MARK: DRAFT_MARK, fmtDate: fmtDate, ledgerDate: ledgerDate, fileName: fileName,
     guessHonorific: guessHonorific, greeting: greeting, labelFor: labelFor, composeParas: composeParas, attachLines: attachLines,
     makeMeasure: makeMeasure, wrap: wrap, layout: layout, pageSvg: pageSvg, buildPdf: buildPdf, buildHwpx: buildHwpx,
     pngSize: pngSize, ledgerNo: ledgerNo, ledgerAoa: ledgerAoa, dupOf: dupOf,

@@ -113,7 +113,7 @@
   function describe(row) {
     if (!row) return '';
     var what = row.doc_log_id ? '다른 서류' : row.kind === 'letter' ? '공문 작성' : row.imported ? '예전 대장' : '번호만 받은 공문';
-    return row.doc_no + ' — ' + what + (row.status === 'canceled' ? '(취소됨)' : '') + (row.title ? ' 「' + row.title + '」' : '');
+    return row.doc_no + ' — ' + what + (row.status === 'canceled' ? '(취소됨)' : row.status === 'rejected' ? '(반려됨)' : row.status === 'draft' ? '(임시)' : '') + (row.title ? ' 「' + row.title + '」' : '');
   }
 
   // ── 같은 용역 다시 만들기(2026-12-02) ───────────────────────────────────────
@@ -133,7 +133,7 @@
         return lookup(sb, def, year, ls.map(function (x) { return x.seq; }).slice(0, 20)).then(function (look) {
           var by = {}; (look.rows || []).forEach(function (x) { by[x.seq] = x; });
           var alive = ls.map(function (x) { return by[x.seq]; }).filter(function (x) {
-            return x && x.status === 'issued' && x.kind === 'doc' && x.doc_type === c.docType;
+            return x && (x.status === 'issued' || x.status === 'draft') && x.kind === 'doc' && x.doc_type === c.docType;   // 임시 번호도 다시 씀(DB doc_letters_reuse 와 같게, 2026-12-03)
           });
           return alive.length ? { log: log.id, at: log.created_at, year: year,
             letters: alive.map(function (x) { return { id: x.id, seq: x.seq, doc_no: x.doc_no, via: x.via }; }) } : null;

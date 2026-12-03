@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120205"></script>
+<script src="sysbar.js?v=2026120301"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -22,12 +22,12 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js" integrity="sha384-2p6U+1mmqF10USehFeRiyG2ESG9FwIqN+jxULn5w9jjQIihSn9Pt13dVCn/Hawjn" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="seal-prep.js?v=2026111301"></script>
-<script src="letter-doc.js?v=2026113006"></script>
+<script src="letter-doc.js?v=2026120301"></script>
 <!-- 착수계(2026-11-30 관리포털에서 옮김): 계약서 PDF 읽기 · HWPX 엔진 · 서류 정의 -->
 <script src="contract-parser.js?v=2026102907"></script>
 <script src="hwpx-engine.js?v=2026113005"></script>
 <script src="doc-defs.js?v=2026113005"></script>
-<script src="doc-letters.js?v=2026120205"></script>
+<script src="doc-letters.js?v=2026120301"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
@@ -149,6 +149,17 @@ body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
 .lt-badge.x{background:#f1f5f9;color:#475569;}
 .lt-badge.d{background:#ede9fe;color:#5b21b6;}
 .lt-badge.u{background:#fef3c7;color:#92400e;}
+.lt-badge.t{background:#ffedd5;color:#9a3412;border:1px dashed #fb923c;}
+.lt-badge.g{background:#dcfce7;color:#166534;}
+.lt-tabs .n{display:inline-block;margin-left:5px;background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10.5px;line-height:16px;vertical-align:1px;}
+.lt-views{display:flex;gap:4px;flex-wrap:wrap;}
+.lt-views button{padding:5px 11px;border:1px solid #cbd5e1;border-radius:16px;background:#fff;font-size:12px;font-weight:700;color:#475569;cursor:pointer;font-family:inherit;}
+.lt-views button.on{background:#1e3a8a;border-color:#1e3a8a;color:#fff;}
+.lt-views .n{display:inline-block;margin-left:4px;background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10.5px;line-height:16px;}
+.lt-notice{border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;color:#1e3a8a;}
+.lt-notice .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;}
+.lt-cf-prev{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;max-height:46vh;overflow:auto;padding:6px;margin-top:8px;}
+.lt-cf-prev .lt-page{margin:0 auto 6px;}
 .jg-b.del{color:#b91c1c;border-color:#fecaca;background:#fff;}
 .jg-b.del:hover:not(:disabled){background:#fef2f2;}
 .jg-b.dp{background:#b91c1c;border-color:#b91c1c;color:#fff;}
@@ -3625,7 +3636,7 @@ function SiteDialog({ value, onDone }) {
 const LT_HON = ['청', '공사', '본부', '공단', '원', '사업소', '사'];
 const LT_SIGN_KEY = PREFIX + '_letter_sign_';      // + 부서 → [{pos,name}] (칸 수 그대로, 최대 LetterDoc.SIGN_MAX)
 const LT_HEAD_MSG = '수신이 기관의 장인지 확인해 주세요.';
-const LT_COLS = 'id,year,seq,doc_no,issued_date,kind,recipient,via,title,body,attachments,opts,dept,sign_lines,cooperation,disclosure,project_id,author_id,author_name,note,status,cancel_reason,imported,doc_type,doc_log_id,created_at,updated_at';
+const LT_COLS = 'id,year,seq,doc_no,issued_date,kind,recipient,via,title,body,attachments,opts,dept,sign_lines,cooperation,disclosure,project_id,author_id,author_name,note,status,cancel_reason,imported,doc_type,doc_log_id,created_at,updated_at,drafted,confirmed_by_name,confirmed_at,author_notice';
 
 // 글꼴·서식·로고·직인 — 한 번만 받는다(화면이 바뀌어도 그대로)
 const LT_RES = (function() {
@@ -3681,7 +3692,7 @@ function ltYear(iso) { var m = /^(\d{4})/.exec(String(iso || '')); return m ? Nu
 function ltEmptyForm() {
   return { id: null, docNo: '', date: LetterDoc.todayIso(), recipient: '', via: '', title: '', greet: true, hon: '', honAuto: true,
     body: [{ t: '', lv: 1 }], attachments: [], dept: LetterDoc.CO.DEPTS[0], signLines: [], coop: '', disclosure: LetterDoc.DEFAULT_DISCLOSURE,
-    authorId: null, status: 'issued' };
+    authorId: null, status: 'issued', drafted: false };
 }
 function ltFromRow(row, copy) {
   var o = row.opts || {};
@@ -3692,21 +3703,44 @@ function ltFromRow(row, copy) {
     attachments: (row.attachments || []).map(function(a) { return Object.assign({}, a); }),
     dept: row.dept || LetterDoc.CO.DEPTS[0], signLines: (row.sign_lines || []).map(function(a) { return Object.assign({}, a); }),
     coop: row.cooperation || '', disclosure: row.disclosure || LetterDoc.DEFAULT_DISCLOSURE,
-    authorId: copy ? null : row.author_id, status: copy ? 'issued' : row.status
+    authorId: copy ? null : row.author_id, status: copy ? 'issued' : row.status, drafted: copy ? false : !!row.drafted
   };
   if (!f.hon) f.hon = LetterDoc.guessHonorific(f.recipient);
   return f;
 }
-// 화면 값 → LetterDoc 이 쓰는 공문 값
-function ltLetter(f) {
-  return { docNo: f.docNo, date: f.date, recipient: f.recipient.trim(), via: f.via.trim(), title: f.title.trim(), greet: f.greet,
+// 화면 값 → LetterDoc 이 쓰는 공문 값. draft = 임시(확정 대기) — 시행 칸·파일 이름에 「(확정 전)」
+function ltLetter(f, draft) {
+  return { draft: !!draft, docNo: f.docNo, date: f.date, recipient: f.recipient.trim(), via: f.via.trim(), title: f.title.trim(), greet: f.greet,
     hon: f.hon || LetterDoc.guessHonorific(f.recipient), body: f.body.filter(function(p) { return p.arae || String(p.t || '').trim(); }),
     attachments: f.attachments.filter(function(a) { return String(a.name || '').trim(); }), dept: f.dept,
     signLines: f.signLines.filter(function(q) { return q && (String(q.pos || '').trim() || String(q.name || '').trim()); })
       .slice(0, LetterDoc.SIGN_MAX).map(function(q) { return { pos: String(q.pos || '').trim(), name: String(q.name || '').trim() }; }),
     coop: f.coop.trim(), disclosure: f.disclosure };
 }
-function ltRowLetter(row) { return ltLetter(ltFromRow(row, false)); }
+function ltRowLetter(row) { return ltLetter(ltFromRow(row, false), row.status === 'draft'); }
+// ── 임시 번호 → 관리부 확정(2026-12-03, v2.25.0) ──
+//   letter_confirm 권한(관리부)이 없으면 공문·번호만 받기 = 「임시」(DB issue_letter_numbers 가 정함). 확정·반려 = 관리부, 회수 = 작성자(DB 함수만)
+function ltCanConfirm() { return Sysbar.can('letter_confirm'); }
+function ltCx(r) { return r.status === 'canceled' || r.status === 'rejected'; }          // 줄 긋기(번호는 남고 다시 쓰지 않음)
+function ltWithdrawn(r) { return r.status === 'canceled' && r.drafted && !r.confirmed_at; }
+function ltLockedConfirmed(r) { return r.drafted && r.status === 'issued' && !ltCanConfirm(); }   // 확정된 내용 그대로(관리부만 고침)
+// 내 공문 상태: 확정 대기 / 확정 / 반려 / 회수 / 취소 / 발급
+function ltState(r) {
+  if (r.status === 'draft') return '확정 대기';
+  if (r.status === 'rejected') return '반려';
+  if (ltWithdrawn(r)) return '회수';
+  if (r.status === 'canceled') return '취소';
+  return r.drafted ? '확정' : '발급';
+}
+function ltStateBadge(r) {
+  if (r.status === 'draft') return <span className="lt-badge t" title="관리부 확정 전 — 그대로 발송하지 마세요">임시(확정 대기)</span>;
+  if (r.status === 'rejected') return <span className="lt-badge c" title={r.cancel_reason || ''}>반려{r.cancel_reason ? ': ' + r.cancel_reason : ''}</span>;
+  if (ltWithdrawn(r)) return <span className="lt-badge c" title={r.cancel_reason || ''}>회수</span>;
+  if (r.status === 'canceled') return <span className="lt-badge c" title={r.cancel_reason || ''}>취소{r.cancel_reason ? ': ' + r.cancel_reason : ''}</span>;
+  if (r.drafted) return <span className="lt-badge g" title={'확정 ' + (r.confirmed_by_name || '') + (r.confirmed_at ? ' · ' + Sysbar.dtText(r.confirmed_at) : '')}>확정</span>;
+  return null;
+}
+function ltDraftMsg(row) { return row.doc_no + '호 임시 배정 — 관리부 확정 후 발송 가능'; }
 function ltPayload(f) {
   var l = ltLetter(f);
   return { kind: 'letter', issued_date: f.date, recipient: l.recipient, via: l.via, title: l.title, body: l.body, attachments: l.attachments,
@@ -3722,9 +3756,10 @@ function ltBuild(letter, res, seal) {
   ]);
 }
 function ltDownload(letter, res, seal, which) {
+  var no = letter.docNo + (letter.draft ? LetterDoc.DRAFT_MARK : '');
   return ltBuild(letter, res, seal).then(function(r) {
-    if (which !== 'hwpx') downloadBytes(r[0], LetterDoc.fileName(letter.docNo, letter.title, 'pdf'), 'application/pdf');
-    if (which !== 'pdf') setTimeout(function() { downloadBytes(r[1], LetterDoc.fileName(letter.docNo, letter.title, 'hwpx'), 'application/hwp+zip'); }, which ? 0 : 400);
+    if (which !== 'hwpx') downloadBytes(r[0], LetterDoc.fileName(no, letter.title, 'pdf'), 'application/pdf');
+    if (which !== 'pdf') setTimeout(function() { downloadBytes(r[1], LetterDoc.fileName(no, letter.title, 'hwpx'), 'application/hwp+zip'); }, which ? 0 : 400);
   });
 }
 function ltErr(e) {
@@ -3747,6 +3782,9 @@ function LetterView({ user }) {
   const [seal, setSeal] = useState(undefined);  // undefined = 받는 중, null = 없음
   const [sealErr, setSealErr] = useState('');
   const [canAdmin, setCanAdmin] = useState(Sysbar.can('letter_admin'));
+  const [canConfirm, setCanConfirm] = useState(ltCanConfirm());
+  const [pendingN, setPendingN] = useState(0);   // 확정 대기(관리부)
+  const [notices, setNotices] = useState([]);    // 내 공문 확정·반려 알림
   const [depts, setDepts] = useState([]);
   const [book, setBook] = useState([]);          // 수신처록 + 예전 대장 수신처
   const [editRow, setEditRow] = useState(null);  // 대장에서 「고치기」·「복사」 → 작성 탭 {row, copy, n}
@@ -3756,7 +3794,8 @@ function LetterView({ user }) {
   useEffect(function() {
     LT_RES.load().then(setRes, function(e) { setResErr('글꼴·서식을 불러오지 못했습니다. (' + ltErr(e) + ')'); });
     LT_RES.loadSeal().then(function(s) { setSeal(s); }, function(e) { setSeal(null); setSealErr(ltErr(e)); });
-    Sysbar.loadPerms(sb).then(function() { setCanAdmin(Sysbar.can('letter_admin')); });
+    Sysbar.loadPerms(sb).then(function() { setCanAdmin(Sysbar.can('letter_admin')); setCanConfirm(ltCanConfirm()); loadPending(); });
+    loadNotices();
     sb.from('letter_depts').select('name,fixed,sign_lines,sort_order').order('sort_order').then(function(r) { if (!r.error) setDepts(r.data || []); });
     loadBook();
   }, []);
@@ -3773,27 +3812,66 @@ function LetterView({ user }) {
     });
   }
   function canEdit(row) { return !!row && (row.author_id === user.id || canAdmin); }
+  function loadPending() {
+    if (!ltCanConfirm()) { setPendingN(0); return; }
+    sb.from('official_letters').select('id', { count: 'exact', head: true }).eq('status', 'draft').then(function(r) { if (!r.error) setPendingN(r.count || 0); });
+  }
+  function loadNotices() {
+    sb.from('official_letters').select(LT_COLS).eq('author_id', user.id).eq('author_notice', true).order('updated_at', { ascending: false }).limit(20)
+      .then(function(r) { if (!r.error) setNotices(r.data || []); });
+  }
+  // 확정·반려·회수·새 임시 번호 뒤 — 숫자(왼쪽 메뉴 포함)·알림·대장을 다시 읽음
+  function changed() { loadPending(); loadNotices(); Sysbar.refreshApprovals(sb); setLedgerRev(function(x) { return x + 1; }); }
+  function seenNotices() {
+    var ids = notices.map(function(n) { return n.id; });
+    if (!ids.length) return;
+    sb.rpc('letter_notice_seen', { p_ids: ids }).then(function() { setNotices([]); Sysbar.refreshApprovals(sb); });
+  }
+  function noticeDownload(row, which) {
+    if (!res) return;
+    ltDownload(ltRowLetter(row), res, seal, which).catch(function(e) { dlg.info('파일을 만들지 못했습니다', ltErr(e)); });
+  }
   function openEdit(row, copy) { setEditRow({ row: row, copy: copy, n: Date.now() }); setTab('write'); }
 
   return (
     <div>
       <div className="lt-tabs" role="tablist" aria-label="공문">
         {[['write', '✏️ 공문 작성'], ['number', '🔢 번호만 받기'], ['ledger', '📒 공문 대장']].map(function(t) {
-          return <button key={t[0]} role="tab" aria-selected={tab === t[0]} className={tab === t[0] ? 'on' : ''} onClick={function() { setTab(t[0]); }}>{t[1]}</button>;
+          return <button key={t[0]} role="tab" aria-selected={tab === t[0]} className={tab === t[0] ? 'on' : ''} onClick={function() { setTab(t[0]); }}>{t[1]}
+            {t[0] === 'ledger' && canConfirm && pendingN > 0 && <span className="n" title="확정 대기">{pendingN}</span>}</button>;
         })}
       </div>
+      {notices.length > 0 && <div className="lt-notice" role="status">
+        <b>내 공문 처리 알림</b>
+        {notices.map(function(n) {
+          return (
+            <div key={n.id} className="r">
+              {n.status === 'issued'
+                ? <span>✅ <b>{n.doc_no}</b> 「{n.title}」 확정됐습니다{n.confirmed_by_name ? ' (' + n.confirmed_by_name + ')' : ''} — 시행 {n.issued_date}. 최종본을 내려받아 발송하세요.</span>
+                : n.status === 'rejected'
+                  ? <span>↩️ <b>{n.doc_no}</b> 「{n.title}」 반려됐습니다 — 사유: {n.cancel_reason}. 번호는 취소로 남습니다(다시 쓰지 않음).</span>
+                  : <span><b>{n.doc_no}</b> 「{n.title}」 {ltState(n)}</span>}
+              {n.status === 'issued' && n.kind === 'letter' && <span style={{ display: 'flex', gap: 4 }}>
+                <button className="jg-b" disabled={!res} onClick={function() { noticeDownload(n, 'pdf'); }}>⬇ 최종본 PDF</button>
+                <button className="jg-b" disabled={!res} onClick={function() { noticeDownload(n, 'hwpx'); }}>⬇ HWPX</button></span>}
+            </div>
+          );
+        })}
+        <div style={{ marginTop: 4 }}><button className="jg-b p" onClick={seenNotices}>확인했어요</button></div>
+      </div>}
       {resErr && <div className="dc-al e" style={{ marginBottom: 10 }}>{resErr}</div>}
       {tab === 'write' && <LetterWrite user={user} res={res} seal={seal} sealErr={sealErr} depts={depts} book={book}
-        editRow={editRow} canEdit={canEdit} dlg={dlg} onSaved={function() { loadBook(); setLedgerRev(ledgerRev + 1); }} />}
-      {tab === 'number' && <LetterNumbers book={book} dlg={dlg} onSaved={function() { loadBook(); setLedgerRev(ledgerRev + 1); }} />}
-      {tab === 'ledger' && <LetterLedger user={user} res={res} seal={seal} canEdit={canEdit} rev={ledgerRev} dlg={dlg} onEdit={openEdit} />}
+        editRow={editRow} canEdit={canEdit} canConfirm={canConfirm} dlg={dlg} onSaved={function() { loadBook(); changed(); }} />}
+      {tab === 'number' && <LetterNumbers book={book} dlg={dlg} canConfirm={canConfirm} onSaved={function() { loadBook(); changed(); }} />}
+      {tab === 'ledger' && <LetterLedger user={user} res={res} seal={seal} canEdit={canEdit} canConfirm={canConfirm} pendingN={pendingN} rev={ledgerRev} dlg={dlg}
+        onEdit={openEdit} onChanged={changed} />}
       {dlg.node}
     </div>
   );
 }
 
 // ── ① 공문 작성 ─────────────────────────────────────────────────
-function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, dlg, onSaved }) {
+function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, canConfirm, dlg, onSaved }) {
   const [f, setF] = useState(ltEmptyForm);
   const [saved, setSaved] = useState(null);      // 마지막으로 저장한 행(같은 번호로 다시 내려받기)
   const [dirty, setDirty] = useState(false);
@@ -3806,8 +3884,8 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
     var nf = ltFromRow(editRow.row, editRow.copy);
     if (nf.dept && depts.length) applyDeptLines(nf, nf.dept, true);
     setF(nf); setSaved(editRow.copy ? null : editRow.row); setDirty(false);
-    setMsg(editRow.copy ? { k: 'i', t: editRow.row.doc_no + ' 내용을 복사했습니다. 저장하면 새 번호를 받습니다.' }
-      : { k: 'i', t: editRow.row.doc_no + ' 을(를) 고칩니다. 저장하면 같은 번호로 다시 만듭니다.' });
+    setMsg(editRow.copy ? { k: 'i', t: editRow.row.doc_no + ' 내용을 복사했습니다. 저장하면 새 번호를 받습니다' + (canConfirm ? '.' : '(임시 — 관리부 확정 후 발송).') }
+      : { k: 'i', t: editRow.row.doc_no + ' 을(를) 고칩니다. 저장하면 같은 번호로 다시 만듭니다' + (editRow.row.status === 'draft' ? '(아직 임시 — 관리부 확정 전).' : '.') });
   }, [editRow && editRow.n]);
   // 결재 부서 목록이 오면 처음 부서의 결재란 채우기 — 대장에서 연 공문(위 effect 가 채움)은 건드리지 않는다
   //   (탭을 다시 열면 두 effect 가 같이 돌아 저장된 결재 칸을 덮어쓰던 문제, v2.9.1)
@@ -3879,7 +3957,9 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
     });
   }
 
-  var letter = ltLetter(f);
+  var editing = !!f.id;
+  var isDraft = f.status === 'draft' || (!editing && !canConfirm);   // 저장하면 임시 번호를 받을 공문도 미리보기에 「(확정 전)」
+  var letter = ltLetter(f, isDraft);
   var lay = null;
   try { lay = res ? LetterDoc.layout(letter, res.measure) : null; } catch (e) { lay = null; }
   var paras = LetterDoc.composeParas(Object.assign({}, letter, { body: f.body.map(function(p) { return p.arae ? p : Object.assign({}, p, { t: p.t || ' ' }); }) }));
@@ -3887,8 +3967,8 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
   f.body.forEach(function(p) { labels.push(p.arae ? '' : ((paras[pi] && paras[pi].label) || '')); pi++; });
   var fixedDept = (deptRow(f.dept) || {}).fixed;
   var year = ltYear(f.date), curY = new Date().getFullYear();
-  var editing = !!f.id;
-  var mayEdit = !editing || canEdit({ author_id: f.authorId });
+  var lockedConfirmed = editing && ltLockedConfirmed({ drafted: f.drafted, status: f.status });
+  var mayEdit = !editing || (canEdit({ author_id: f.authorId }) && !lockedConfirmed);
   var warns = [];
   if (lay) lay.warnings.forEach(function(w) { warns.push(w); });
   if (seal === null) warns.push('직인 그림이 없어 직인 없이 만듭니다' + (sealErr ? ' (' + sealErr + ')' : '') + '. 관리포털 → 서류작성 → 회사 도장에 「직인」을 등록해 주세요.');
@@ -3901,8 +3981,10 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
     if (!letter.recipient) { setMsg({ k: 'e', t: '수신처를 적어 주세요.' }); return; }
     if (!letter.title) { setMsg({ k: 'e', t: '제목을 적어 주세요.' }); return; }
     if (!res) { setMsg({ k: 'e', t: '글꼴·서식을 아직 불러오는 중입니다.' }); return; }
+    if (editing && lockedConfirmed) { setMsg({ k: 'e', t: '관리부가 확정한 공문은 관리부만 고칠 수 있습니다. 고칠 내용은 관리부에 알려 주세요.' }); return; }
     if (editing && !mayEdit) { setMsg({ k: 'e', t: '이 공문은 작성자나 관리 권한이 있는 사람만 고칠 수 있습니다.' }); return; }
-    if (editing && f.status === 'canceled') { setMsg({ k: 'e', t: '취소된 공문은 고칠 수 없습니다. 대장에서 취소를 되돌린 뒤 고쳐 주세요.' }); return; }
+    if (editing && f.status === 'rejected') { setMsg({ k: 'e', t: '반려된 공문은 고칠 수 없습니다. 「복사」로 새 공문을 만들어 주세요.' }); return; }
+    if (editing && f.status === 'canceled') { setMsg({ k: 'e', t: ltWithdrawn({ status: f.status, drafted: f.drafted }) ? '회수한 공문은 고칠 수 없습니다. 「복사」로 새 공문을 만들어 주세요.' : '취소된 공문은 고칠 수 없습니다. 대장에서 취소를 되돌린 뒤 고쳐 주세요.' }); return; }
     if (!fixedDept) lsSet(LT_SIGN_KEY + f.dept, f.signLines.slice(0, LetterDoc.SIGN_MAX));   // 칸 수까지 기억
     setBusy(true); setMsg({ k: 'i', t: editing ? '저장하는 중…' : '번호를 받는 중…' });
     var pay = ltPayload(f), p;
@@ -3924,9 +4006,10 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
     }
     p.then(function(row) {
       setSaved(row); setDirty(false);
-      setF(function(o) { return Object.assign({}, o, { id: row.id, docNo: row.doc_no, authorId: row.author_id, status: row.status }); });
+      setF(function(o) { return Object.assign({}, o, { id: row.id, docNo: row.doc_no, authorId: row.author_id, status: row.status, drafted: !!row.drafted }); });
       onSaved();
-      setMsg({ k: notHead ? 'w' : 'i', t: (editing ? '고쳐서 저장했습니다: ' : '번호를 받았습니다: ') + row.doc_no + ' — PDF·HWPX 를 내려받습니다.' + (notHead ? ' ' + LT_HEAD_MSG : '') });
+      if (row.status === 'draft') setMsg({ k: 'w', t: ltDraftMsg(row) + (editing ? '(고친 내용 저장).' : '.') + ' 내려받은 파일의 시행 칸에 「(확정 전)」이 찍혀 있어 그대로 발송할 수 없어요. 확정되면 공문 화면 위 알림·대장에서 최종본을 내려받으세요.' + (notHead ? ' ' + LT_HEAD_MSG : '') });
+      else setMsg({ k: notHead ? 'w' : 'i', t: (editing ? '고쳐서 저장했습니다: ' : '번호를 받았습니다: ') + row.doc_no + ' — PDF·HWPX 를 내려받습니다.' + (notHead ? ' ' + LT_HEAD_MSG : '') });
       return ltDownload(ltRowLetter(row), res, seal);
     }).catch(function(e) { setMsg({ k: 'e', t: '저장하지 못했습니다. ' + ltErr(e) }); })
       .then(function() { setBusy(false); });
@@ -3944,7 +4027,8 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
       <div className="jg-left">
         <div className="jg-sec">
           <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            {editing ? <span>✏️ {f.docNo} 고치기{f.status === 'canceled' && <span className="lt-badge c">취소됨</span>}</span> : <span>✏️ 새 공문</span>}
+            {editing ? <span>✏️ {f.docNo} 고치기{f.status !== 'issued' || f.drafted ? ltStateBadge({ status: f.status, drafted: f.drafted, confirmed_at: f.status === 'canceled' ? null : 1, cancel_reason: '' }) : null}</span>
+              : <span>✏️ 새 공문{!canConfirm && <span className="lt-badge t" title="관리부가 아니면 저장할 때 임시 번호를 받고, 관리부가 확정하면 발송할 수 있어요">저장하면 임시 번호</span>}</span>}
             <span style={{ marginLeft: 'auto' }}><button className="jg-b" onClick={newLetter}>＋ 새 공문</button></span>
           </h3>
           <div className="jg-row"><label>수신</label>
@@ -4055,10 +4139,12 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
 
         {msg && <div className={'dc-al ' + msg.k}>{msg.t}</div>}
         <div className="jg-exp">
-          <button className="jg-b p" disabled={busy || !res || (editing && (!mayEdit || f.status === 'canceled'))} onClick={save}>
-            {busy ? '처리 중…' : (editing ? (dirty ? '💾 고쳐서 저장 (같은 번호) · 내려받기' : '💾 다시 저장 · 내려받기') : '💾 저장 · 번호 받기 · 내려받기')}
+          <button className="jg-b p" disabled={busy || !res || (editing && (!mayEdit || ltCx({ status: f.status })))} onClick={save}>
+            {busy ? '처리 중…' : (editing ? (dirty ? '💾 고쳐서 저장 (같은 번호) · 내려받기' : '💾 다시 저장 · 내려받기') : (canConfirm ? '💾 저장 · 번호 받기 · 내려받기' : '💾 저장 · 임시 번호 받기 · 내려받기'))}
           </button>
         </div>
+        {!editing && !canConfirm && <p className="jg-small">관리부가 아니면 저장할 때 그해 다음 번호를 바로 「임시」로 받습니다. 관리부가 확정하면 「(확정 전)」 표시가 빠진 최종본을 내려받아 발송하세요. 확정 전에는 대장에서 [회수]할 수 있어요(번호는 취소로 남음).</p>}
+        {lockedConfirmed && <p className="jg-small">관리부가 확정한 공문이라 내용은 관리부만 고칠 수 있어요. 아래 ⬇ PDF · HWPX 로 최종본을 내려받을 수 있어요.</p>}
         {saved && !dirty && <div className="jg-exp">
           <button className="jg-b" disabled={busy} onClick={function() { redownload('pdf'); }}>⬇ PDF</button>
           <button className="jg-b" disabled={busy} onClick={function() { redownload('hwpx'); }}>⬇ HWPX</button>
@@ -4081,7 +4167,7 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
 }
 
 // ── ② 번호만 받기 ───────────────────────────────────────────────
-function LetterNumbers({ book, dlg, onSaved }) {
+function LetterNumbers({ book, dlg, canConfirm, onSaved }) {
   const [date, setDate] = useState(LetterDoc.todayIso());
   const [rows, setRows] = useState([{ recipient: '', title: '', note: '' }]);
   const [busy, setBusy] = useState(false);
@@ -4103,7 +4189,8 @@ function LetterNumbers({ book, dlg, onSaved }) {
     <div style={{ maxWidth: 900 }}>
       <div className="jg-sec">
         <h3>🔢 공문 번호만 받기</h3>
-        <p className="jg-small" style={{ marginBottom: 8 }}>한글 등에서 직접 쓰는 공문의 번호만 받습니다. 여러 줄이면 이어진 번호를 한꺼번에 받습니다(최대 20건). 받은 번호는 대장에 바로 올라갑니다.</p>
+        <p className="jg-small" style={{ marginBottom: 8 }}>한글 등에서 직접 쓰는 공문의 번호만 받습니다. 여러 줄이면 이어진 번호를 한꺼번에 받습니다(최대 20건). 받은 번호는 대장에 바로 올라갑니다.
+          {!canConfirm && <b> 관리부가 아니면 「임시」 번호로 올라가고, 관리부가 확정한 뒤에 발송할 수 있어요(공문 시행 칸에는 「관보○○-○○호(확정 전)」로 적어 두세요).</b>}</p>
         <div className="jg-row"><label>발송일</label><div className="f"><input className="jg-in" type="date" style={{ width: 160 }} value={date} onChange={function(e) { setDate(e.target.value || LetterDoc.todayIso()); }} /></div></div>
         <table className="lt-tbl" style={{ marginTop: 6 }}>
           <thead><tr><th style={{ width: 28, position: 'static' }}>#</th><th style={{ position: 'static' }}>수신처</th><th style={{ position: 'static' }}>제목</th><th style={{ position: 'static' }}>비고</th><th style={{ position: 'static' }}></th></tr></thead>
@@ -4138,7 +4225,7 @@ function LetterNumbers({ book, dlg, onSaved }) {
               return (
                 <div key={r.id} className="r">
                   <span className="no">{r.doc_no}</span>
-                  <span className="t">{r.recipient ? r.recipient + ' · ' : ''}{r.title}</span>
+                  <span className="t">{r.recipient ? r.recipient + ' · ' : ''}{r.title}{r.status === 'draft' && <span><br />{ltStateBadge(r)} <b>{ltDraftMsg(r)}</b></span>}</span>
                   <button className="jg-b" onClick={function(e) { var b = e.currentTarget; ltCopy(r.doc_no).then(function() { b.textContent = '✓ 복사됨'; setTimeout(function() { b.textContent = '📋 복사'; }, 1500); }); }}>📋 복사</button>
                 </div>
               );
@@ -4161,7 +4248,7 @@ function ltDocBadge(r) {
 }
 function ltUser() { try { return Sysbar.Auth.getSession() || null; } catch (e) { return null; } }
 // ── ③ 공문 대장 ─────────────────────────────────────────────────
-function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
+function LetterLedger({ user, res, seal, canEdit, canConfirm, pendingN, rev, dlg, onEdit, onChanged }) {
   var curY = new Date().getFullYear();
   const [year, setYear] = useState(curY);
   const [rows, setRows] = useState(null);
@@ -4171,6 +4258,9 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
   const [cancel, setCancel] = useState(null);   // row
   const [delRow, setDelRow] = useState(null);   // 삭제 확인 창(row)
   const [busyId, setBusyId] = useState(null);
+  const [view, setView] = useState('all');        // all · mine(내 공문) · pending(확정 대기 — 관리부, 모든 해)
+  const [pending, setPending] = useState(null);   // 확정 대기 줄(모든 해)
+  const [confirmRow, setConfirmRow] = useState(null);
   var canDel = Sysbar.can('letter_delete');      // 공문 대장 삭제(DB official_letter_delete 와 같은 키)
   var years = []; for (var y = curY; y >= 2024; y--) years.push(y);
 
@@ -4188,6 +4278,31 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
     next().then(function(a) { setRows(a); }, function(e) { setErr('대장을 불러오지 못했습니다. ' + ltErr(e)); setRows([]); });
   }
   useEffect(load, [year, rev]);
+  function loadPending() {
+    if (!canConfirm) { setPending([]); return; }
+    sb.from('official_letters').select(LT_COLS).eq('status', 'draft').order('created_at').limit(500).then(function(r) {
+      if (r.error) { setErr('확정 대기 공문을 불러오지 못했습니다. ' + ltErr(r.error)); setPending([]); return; }
+      setPending(r.data || []);
+    });
+  }
+  useEffect(loadPending, [canConfirm, rev]);
+  // 확정·반려·회수 결과 — 그 줄만 바꾸고 숫자·알림은 위(LetterView)에서 다시 읽음
+  function decided(row) {
+    if (row) { patchRow(row); setPending(function(o) { return (o || []).filter(function(x) { return x.id !== row.id; }); }); }
+    onChanged();
+  }
+  function withdraw(row) {
+    dlg.ask({ title: row.doc_no + ' 회수', text: '확정 전에 회수하면 이 번호는 대장에 「취소(작성자 회수)」로 남고 다시 쓰지 않습니다. 회수할까요?',
+      buttons: [{ label: '회수', value: true, primary: true }, { label: '닫기', value: false }] }).then(function(ok) {
+      if (!ok) return;
+      setBusyId(row.id + 'wd');
+      sb.rpc('letter_draft_withdraw', { p_id: row.id, p_reason: null }).then(function(r) {
+        setBusyId(null);
+        if (r.error) { dlg.info('회수하지 못했습니다', ltErr(r.error)); return; }
+        decided((r.data || [])[0]);
+      });
+    });
+  }
 
   function key(r) { var n = LetterDoc.ledgerNo(r); return [n === '' ? 1e9 : n, r.issued_date || '9999', r.created_at || '']; }
   function cmp(a, b) { var x = key(a), z = key(b); for (var i = 0; i < 3; i++) { if (x[i] < z[i]) return -1; if (x[i] > z[i]) return 1; } return 0; }
@@ -4201,7 +4316,8 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
     return 0;
   }
   var ql = q.trim().toLowerCase();
-  var shown = (rows || []).slice().sort(cmpShow).filter(function(r) {
+  var base = view === 'pending' ? (pending || []) : view === 'mine' ? (rows || []).filter(function(r) { return r.author_id === user.id; }) : (rows || []);
+  var shown = base.slice().sort(cmpShow).filter(function(r) {
     if (!ql) return true;
     return [ltNoText(r), r.recipient, r.title, r.author_name, r.note, r.via, r.cancel_reason].some(function(v) { return v && String(v).toLowerCase().indexOf(ql) >= 0; });
   });
@@ -4261,7 +4377,9 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
     XLSX.writeFile(wb, '공문발송대장_' + year + '.xlsx');
   }
 
-  var nIssued = (rows || []).filter(function(r) { return r.status !== 'canceled'; }).length;
+  var nIssued = (rows || []).filter(function(r) { return !ltCx(r); }).length;
+  var nDraft = (rows || []).filter(function(r) { return r.status === 'draft'; }).length;
+  var nPend = pending ? pending.length : (pendingN || 0);
   var maxNo = (rows || []).reduce(function(m, r) { return r.seq != null && r.seq > m ? r.seq : m; }, 0);
   return (
     <div>
@@ -4270,17 +4388,24 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
           {years.map(function(y) { return <option key={y} value={y}>{y}년</option>; })}
         </select>
         <input className="jg-in" style={{ width: 260 }} placeholder="번호·수신처·제목·작성자·비고 찾기" value={q} onChange={function(e) { setQ(e.target.value); }} />
-        <span className="jg-small">{rows ? (shown.length + '건' + (ql ? ' / ' + rows.length + '건' : '') + ' · 마지막 번호 ' + (maxNo ? LetterDoc.docNo(year, maxNo) : '없음') + (rows.length !== nIssued ? ' · 취소 ' + (rows.length - nIssued) + '건' : '')) : '불러오는 중…'}</span>
+        <div className="lt-views" role="group" aria-label="대장 보기">
+          <button className={view === 'all' ? 'on' : ''} onClick={function() { setView('all'); }}>전체</button>
+          <button className={view === 'mine' ? 'on' : ''} onClick={function() { setView('mine'); }}>내 공문</button>
+          {canConfirm && <button className={view === 'pending' ? 'on' : ''} onClick={function() { setView('pending'); }}>확정 대기{nPend > 0 && <span className="n">{nPend}</span>}</button>}
+        </div>
+        <span className="jg-small">{view === 'pending' ? (pending ? shown.length + '건(모든 해) — 오래 기다린 것부터 확정·반려해 주세요' : '불러오는 중…')
+          : rows ? (shown.length + '건' + (ql || view === 'mine' ? ' / ' + rows.length + '건' : '') + ' · 마지막 번호 ' + (maxNo ? LetterDoc.docNo(year, maxNo) : '없음') + (nDraft ? ' · 임시 ' + nDraft + '건' : '') + (rows.length - nIssued - nDraft > 0 ? ' · 취소·반려 ' + (rows.length - nIssued - nDraft) + '건' : '')) : '불러오는 중…'}</span>
         <div className="r"><button className="jg-b" disabled={!rows || !rows.length} onClick={excel}>📥 엑셀 (예전 대장 모양)</button></div>
       </div>
       {err && <div className="dc-al e" style={{ marginBottom: 8 }}>{err}</div>}
       <div className="dc-card" style={{ padding: 0, overflowX: 'auto' }}>
         <table className="lt-tbl">
-          <thead><tr><th>번호</th><th>일자</th><th>수신처</th><th>제목</th><th>작성자</th><th>비고</th><th></th></tr></thead>
+          <thead><tr><th>번호</th><th>일자</th><th>수신처</th><th>제목</th><th>작성자</th><th>{view === 'mine' ? '상태 · 비고' : '비고'}</th><th></th></tr></thead>
           <tbody>
-            {rows && !shown.length && <tr><td colSpan={7} className="dc-note" style={{ padding: 20, textAlign: 'center' }}>{ql ? '찾는 공문이 없습니다.' : '이 해에는 공문이 없습니다.'}</td></tr>}
+            {(view === 'pending' ? pending : rows) && !shown.length && <tr><td colSpan={7} className="dc-note" style={{ padding: 20, textAlign: 'center' }}>{ql ? '찾는 공문이 없습니다.' : view === 'pending' ? '확정 대기 공문이 없습니다.' : view === 'mine' ? '이 해에 내가 만든 공문이 없습니다.' : '이 해에는 공문이 없습니다.'}</td></tr>}
             {shown.map(function(r) {
-              var cx = r.status === 'canceled', ed = canEdit(r);
+              var cx = ltCx(r), ed = canEdit(r), dr = r.status === 'draft', mine = r.author_id === user.id;
+              var edBody = ed && !cx && !ltLockedConfirmed(r);   // 내용 고치기(확정된 임시 공문 = 관리부만)
               return (
                 <tr key={r.id} className={cx ? 'cx' : ''}>
                   <td className="no st">{ltNoText(r)}{LetterDoc.dupOf(r) ? <span className="lt-badge u" title="같은 번호로 두 번 나간 공문(겹친 번호) — 대장 번호는 하나만 셉니다">중복</span> : null}</td>
@@ -4290,9 +4415,9 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
                     {r.kind === 'letter' && <span className="lt-badge l">공문 작성</span>}
                     {r.doc_type && ltDocBadge(r)}
                     {r.imported && <span className="lt-badge x" title="예전 엑셀 대장에서 가져온 줄 — 파일 없음">엑셀</span>}
-                    {cx && <span className="lt-badge c" title={r.cancel_reason || ''}>취소{r.cancel_reason ? ': ' + r.cancel_reason : ''}</span>}</td>
+                    {ltStateBadge(r)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{r.author_name || ''}</td>
-                  <td>{noteEd && noteEd.id === r.id
+                  <td>{view === 'mine' && <b className="jg-small" style={{ marginRight: 4 }}>{ltState(r)}</b>}{noteEd && noteEd.id === r.id
                     ? <input className="jg-in" autoFocus value={noteEd.v} onChange={function(e) { setNoteEd({ id: r.id, v: e.target.value }); }}
                         onBlur={saveNote} onKeyDown={function(e) { if (e.key === 'Enter') saveNote(); if (e.key === 'Escape') setNoteEd(null); }} />
                     : <span className={'lt-note' + (ed ? ' ed' : '')} title={ed ? '눌러서 비고 고치기' : ''}
@@ -4300,10 +4425,12 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
                   <td className="act">
                     {r.kind === 'letter' && <button className="jg-b" disabled={busyId === r.id + 'pdf'} onClick={function() { download(r, 'pdf'); }}>PDF</button>}
                     {r.kind === 'letter' && <button className="jg-b" disabled={busyId === r.id + 'hwpx'} onClick={function() { download(r, 'hwpx'); }}>HWPX</button>}
-                    {r.kind === 'letter' && ed && !cx && <button className="jg-b" onClick={function() { onEdit(r, false); }}>고치기</button>}
+                    {r.kind === 'letter' && edBody && <button className="jg-b" onClick={function() { onEdit(r, false); }}>고치기</button>}
                     {r.kind === 'letter' && <button className="jg-b" title="이 내용으로 새 공문 쓰기" onClick={function() { onEdit(r, true); }}>복사</button>}
-                    {ed && !cx && <button className="jg-b" onClick={function() { setCancel(r); }}>취소</button>}
-                    {ed && cx && <button className="jg-b" onClick={function() { undoCancel(r); }}>되돌리기</button>}
+                    {dr && canConfirm && <button className="jg-b p" onClick={function() { setConfirmRow(r); }}>확정 · 반려</button>}
+                    {dr && mine && <button className="jg-b" disabled={busyId === r.id + 'wd'} title="확정 전에 거둬들이기(번호는 취소로 남음)" onClick={function() { withdraw(r); }}>회수</button>}
+                    {ed && !cx && !dr && <button className="jg-b" onClick={function() { setCancel(r); }}>취소</button>}
+                    {ed && r.status === 'canceled' && !ltWithdrawn(r) && <button className="jg-b" onClick={function() { undoCancel(r); }}>되돌리기</button>}
                     {canDel && <button className="jg-b del" disabled={busyId === r.id + 'del'} title="대장에서 이 줄 지우기(되돌릴 수 없음)" onClick={function() { setDelRow(r); }}>삭제</button>}
                   </td>
                 </tr>
@@ -4315,9 +4442,84 @@ function LetterLedger({ user, res, seal, canEdit, rev, dlg, onEdit }) {
       <p className="jg-small" style={{ marginTop: 6 }}>공문은 보통 지우지 않고 「취소」로 남깁니다(줄이 그어져 보이고 엑셀 비고에 사유가 들어갑니다). 고치기·취소는 작성자와 관리 권한이 있는 사람만 할 수 있습니다.
         「삭제」(공문 대장 삭제 권한)는 시험 번호처럼 대장에 남기지 않을 줄을 지웁니다 — 되돌릴 수 없고, 마지막 번호를 지우면 다음 발급 때 그 번호가 다시 나옵니다. 「중복」 = 같은 번호로 두 번 나간 공문.
         「공문 작성」 표시가 없는 줄은 번호만 받은 공문(「엑셀」 = 예전 엑셀 대장에서 가져온 줄)이라 파일이 없습니다.
-        「착수계」 같은 서류 표시 줄은 그 서류 안에 공문이 들어 있어 여기서 고치지 않고, 눌러서 그 서류의 발급 이력(다시 내려받기)으로 갑니다.</p>
+        「착수계」 같은 서류 표시 줄은 그 서류 안에 공문이 들어 있어 여기서 고치지 않고, 눌러서 그 서류의 발급 이력(다시 내려받기)으로 갑니다.
+        「임시」 = 관리부가 아닌 사람이 받은 번호(관리부 확정 전 — 파일에 「(확정 전)」). 반려·회수된 번호는 줄이 그어진 채 남고 다시 쓰지 않습니다.</p>
       {cancel && <LetterCancelDialog row={cancel} onDone={function(v) { if (v) doCancel(v); else setCancel(null); }} />}
+      {confirmRow && <LetterConfirmDialog row={confirmRow} res={res} seal={seal} onDone={function(row) { setConfirmRow(null); if (row) decided(row); }} />}
       {delRow && <LetterDeleteDialog row={delRow} maxNo={maxNo} onDone={function(ok) { if (ok) doDelete(); else setDelRow(null); }} />}
+    </div>
+  );
+}
+// 확정 · 반려 창(관리부) — 미리보기 + 제목·수신·경유·시행일 간단히 고치기 → [확정] / [반려(사유 필수)]
+//   시행일 기본 = 오늘(번호 연도와 다르면 받은 날짜). DB letter_draft_confirm · letter_draft_reject 가 권한·상태를 다시 검사
+function LetterConfirmDialog({ row, res, seal, onDone }) {
+  var today = LetterDoc.todayIso();
+  const [v, setV] = useState({ title: row.title || '', recipient: row.recipient || '', via: row.via || '',
+    date: ltYear(today) === row.year ? today : (row.issued_date || today) });
+  const [mode, setMode] = useState('confirm');   // confirm · reject
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  function set(k, x) { setV(function(o) { var n = Object.assign({}, o); n[k] = x; return n; }); }
+  var patched = Object.assign({}, row, { title: v.title, recipient: v.recipient, via: v.via, issued_date: v.date });
+  var lay = null;
+  try { lay = (res && row.kind === 'letter') ? LetterDoc.layout(ltLetter(ltFromRow(patched, false), false), res.measure) : null; } catch (e) { lay = null; }
+  function confirm() {
+    if (!v.title.trim()) { setErr('제목을 적어 주세요.'); return; }
+    if (ltYear(v.date) !== row.year) { setErr('시행일은 번호 연도(' + row.year + '년) 안에서 골라 주세요.'); return; }
+    var patch = { issued_date: v.date };
+    if (v.title.trim() !== (row.title || '')) patch.title = v.title.trim();
+    if (v.recipient.trim() !== (row.recipient || '')) patch.recipient = v.recipient.trim();
+    if (v.via.trim() !== (row.via || '')) patch.via = v.via.trim();
+    setBusy(true); setErr('');
+    sb.rpc('letter_draft_confirm', { p_id: row.id, p_patch: patch }).then(function(r) {
+      setBusy(false);
+      if (r.error) { setErr('확정하지 못했습니다. ' + ltErr(r.error)); return; }
+      onDone((r.data || [])[0] || null);
+    });
+  }
+  function reject() {
+    if (!reason.trim()) { setErr('반려 사유를 적어 주세요.'); return; }
+    setBusy(true); setErr('');
+    sb.rpc('letter_draft_reject', { p_id: row.id, p_reason: reason.trim() }).then(function(r) {
+      setBusy(false);
+      if (r.error) { setErr('반려하지 못했습니다. ' + ltErr(r.error)); return; }
+      onDone((r.data || [])[0] || null);
+    });
+  }
+  return (
+    <div className="modal-bg" role="dialog" aria-modal="true" onKeyDown={function(e) { if (e.key === 'Escape' && !busy) onDone(null); }}>
+      <div className="modal" style={{ maxWidth: 720, width: '96vw' }}>
+        <h3>{row.doc_no} 확정 · 반려 <span className="lt-badge t">임시</span></h3>
+        <p className="jg-small" style={{ marginTop: 4 }}>작성 {row.author_name || ''} · {Sysbar.dtText(row.created_at)} · {row.kind === 'letter' ? '공문 작성' : '번호만 받기(파일 없음)'}{row.note ? ' · 비고 ' + row.note : ''}</p>
+        <div className="jg-row" style={{ marginTop: 8 }}><label>제목</label><div className="f"><input className="jg-in" value={v.title} disabled={mode !== 'confirm'} onChange={function(e) { set('title', e.target.value); }} /></div></div>
+        <div className="jg-row"><label>수신</label><div className="f"><input className="jg-in" value={v.recipient} disabled={mode !== 'confirm'} onChange={function(e) { set('recipient', e.target.value); }} /></div></div>
+        <div className="jg-row"><label>(경유)</label><div className="f"><input className="jg-in" value={v.via} disabled={mode !== 'confirm'} placeholder="없으면 비움" onChange={function(e) { set('via', e.target.value); }} /></div></div>
+        <div className="jg-row"><label>시행일</label><div className="f" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input className="jg-in" type="date" style={{ width: 160 }} value={v.date} disabled={mode !== 'confirm'} onChange={function(e) { set('date', e.target.value || today); }} />
+          <span className="jg-small">기본 = 확정하는 날. 작성일 {row.issued_date}</span></div></div>
+        {row.kind === 'letter' && <div className="lt-cf-prev">
+          {!lay ? <div className="jg-empty">{res ? '미리보기를 만들 수 없습니다.' : '글꼴·서식을 불러오는 중…'}</div>
+            : lay.pages.map(function(items, i) {
+                return <div key={i} className="lt-page" dangerouslySetInnerHTML={{ __html: LetterDoc.pageSvg(items, { logo: res.logoImg, seal: seal || null }, 'LetterNanum') }} />;
+              })}
+        </div>}
+        {mode === 'reject' && <div style={{ marginTop: 10 }}>
+          <input className="jg-in" autoFocus value={reason} maxLength={300} placeholder="반려 사유(작성자에게 보입니다) — 예: 수신처를 기관의 장으로 고쳐 다시 작성"
+            onChange={function(e) { setReason(e.target.value); }} onKeyDown={function(e) { if (e.key === 'Enter' && reason.trim()) reject(); }} />
+          <p className="jg-small" style={{ marginTop: 4 }}>반려하면 이 번호는 대장에 「반려」로 줄이 그어져 남고 다시 쓰지 않습니다.</p></div>}
+        {err && <div className="dc-al e" style={{ marginTop: 8 }}>{err}</div>}
+        <div className="acts">
+          {mode === 'confirm'
+            ? <span style={{ display: 'flex', gap: 6 }}>
+                <button className="jg-b p" disabled={busy} onClick={confirm}>{busy ? '처리 중…' : '✅ 확정 (같은 번호로 발급)'}</button>
+                <button className="jg-b del" disabled={busy} onClick={function() { setMode('reject'); setErr(''); }}>반려…</button></span>
+            : <span style={{ display: 'flex', gap: 6 }}>
+                <button className="jg-b dp" disabled={busy || !reason.trim()} onClick={reject}>{busy ? '처리 중…' : '반려'}</button>
+                <button className="jg-b" disabled={busy} onClick={function() { setMode('confirm'); setErr(''); }}>← 확정으로</button></span>}
+          <button className="jg-b" disabled={busy} onClick={function() { onDone(null); }}>닫기</button>
+        </div>
+      </div>
     </div>
   );
 }

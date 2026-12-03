@@ -20,6 +20,7 @@
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
+  - 6차(2026-12-03): `letter_confirm`(공문 확정 — 이 키가 없는 사람이 만든 공문·번호만 받기는 「임시」(확정 대기)로 저장되고, 이 키가 있는 사람이 확정·반려. 기본 admin + 관리팀 = 「관리부」. DB `issue_letter_numbers`·`letter_draft_confirm`·`letter_draft_reject` 와 화면이 같은 키)
   - 5차(2026-11-30): `letter_delete`(공문 대장 줄 삭제 — 기본 admin + 관리팀, DB `official_letter_delete` 와 화면 「삭제」 단추가 같은 키)
   - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
     `docs_chaksu`(착수계 + 준공계(2.19.0~) — 기술자 명부·회사 도장·장비·서식·발급 이력·프로젝트별 서류 기본값, doc_* 표와 버킷 doc-templates·seals·engineer-files) · `docs_contract`(계약서류 — 화면 준비 중, 키만)
@@ -101,6 +102,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.25.0 · 2026-12-03 · 공문 번호 위계(B안) — 관리부(letter_confirm) 외 작성자의 공문·번호만 받기 = 그해 다음 번호를 바로 「임시」로 받음(파일 시행 칸 「(확정 전)」) → 관리부 확정(같은 번호, 시행일 기본 = 확정일, 제목·수신·경유 고침)/반려(사유)·작성자 회수 = 번호 취소로 남김 · 대장 「확정 대기」·「내 공문」 · 왼쪽 메뉴 서류작성·공문 숫자 · 작성자 확정·반려 알림 띠 · 착수계·준공계·관리부 공문은 즉시 발급 그대로
   - 2.24.1 · 2026-12-02 · 서류 다시 만들기 — 경유가 줄어 남는 공문 번호는 삭제 없이 늘 「취소」(DB doc_letters_reuse, audit_logs 「공문취소」 · 물음 문구 「취소 처리됩니다」)
   - 2.24.0 · 2026-12-02 · 시각 표시 한국시간 공통 함수(Sysbar.dtText·dtDate, config TIME_ZONE — 발급 이력·로그·공지 등 UTC 자르기 없앰, 공정관리 로그 날짜 필터) · 착수계·준공계 같은 프로젝트 다시 만들기 = 이미 받은 번호 다시 쓰기 물음(DB doc_letters_reuse — 대장 제목·날짜 갱신, 늘면 모자란 만큼 새 번호, 줄면 남는 번호 취소(2.24.1 — 처음엔 마지막 번호 삭제), 이력 「다시 만듦」)
   - 2.23.1 · 2026-12-02 · 공정관리 주간보고에서 감리(업무 구분, config WEEKLY_EXCLUDE_WORK_TYPES) 제외 — 표·향후 2주 공정·금주 보고 숫자·인쇄·주간보고 가져오기 · 혜원복합 선문화센터 건설사업관리 업무 구분 감리로 채움
@@ -218,6 +220,19 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 공문 번호 위계 — 관리부 외 작성자는 「임시」 → 관리부 확정 (2026-12-03, v2.25.0, sysbar.js `?v=2026120301`)
+- **관리부 = 권한 키 `letter_confirm`(기본 admin + 관리팀)**. 팀명으로 판정하지 않는다. 이 키가 없으면 공문 작성·번호만 받기(`kind letter · number_only`)가 **`status 'draft'`(임시, `drafted = true`)** — 번호는 작성할 때 바로(B안, 같은 연도 잠금·같은 순번). 서류 공문(`kind doc` — 착수계·준공계)은 누구든 즉시 발급 그대로.
+  DB `issue_letter_numbers` 가 상태를 정하고, 키 없이 `'status':'issued'` 를 달라고 하면 42501.
+- **상태 = `draft` · `issued` · `canceled` · `rejected`**(새 칸 `drafted` · `confirmed_by` · `confirmed_by_name` · `confirmed_at` · `author_notice`). 바꾸기는 함수로만 — `letter_draft_confirm(id, patch{title,recipient,via,issued_date})`(시행일 기본 = 확정일, 번호 연도 안) ·
+  `letter_draft_reject(id, 사유)`(→ rejected, 사유 = `cancel_reason`) · `letter_draft_withdraw(id, 사유?)`(작성자만 → canceled 「작성자 회수」) · `letter_notice_seen(ids)`(작성자 알림 읽음). 모두 audit_logs(「공문확정」·「공문반려」·「공문회수」).
+  수정 지킴이 트리거 = 임시·반려 상태와 확정 칸은 GUC `kbsys.letter_decide` 가 있을 때만 바뀜, **회수한 번호는 「취소 되돌리기」 불가, 임시로 시작해 확정된 공문 내용은 letter_confirm 만 고침**(비고·취소는 됨). 반려·회수 번호는 지우지도 다시 쓰지도 않는다.
+- **알림**: `my_pending_approvals` 에 `letter`(확정 대기 수, letter_confirm) · `letter_list` · `letter_mine`(내 공문 확정·반려 알림). **`total` 은 연차만**(연차 숫자·푸시·데스크탑 트레이 그대로). 화면 `Sysbar.letterBadge(a)` = letter + letter_mine → 왼쪽 메뉴 「서류작성」·하위 「공문」 숫자.
+  직원 휴대폰 푸시는 아직 없음(알림 발송 추가 = 승우 결정).
+- **화면(docs.html 공문)**: 파일 시행 칸·파일 이름 = `LetterDoc` `letter.draft` → 「관보26-○○호(확정 전)」(`DRAFT_MARK`) · 저장 결과 「…호 임시 배정 — 관리부 확정 후 발송 가능」 · 대장 보기 [전체][내 공문(상태)][확정 대기(관리부 · 모든 해)] · 확정 창 `LetterConfirmDialog`(미리보기 + 간단 고치기 → [확정]/[반려(사유)]) ·
+  임시 줄 = 작성자 [회수], 관리부 [확정 · 반려] · 작성자 알림 띠(최종본 내려받기 · 확인했어요). 배지 `ltStateBadge`(임시 · 확정 · 반려 · 회수 · 취소), 판정 `ltCx` · `ltWithdrawn` · `ltLockedConfirmed` — 새 코드에서 `status === 'canceled'` 만 보지 말 것.
+  `doc_letters_reuse`·`DocLetters.prior` 는 임시 번호도 다시 씀(상태 그대로). 엑셀 비고 「(반려: …)」·「(임시 — 확정 대기)」.
+- DB 저장소 밖 `security-fix/231~235_letter_draft_*`(시험 43/43 적용 전·후, 동시 받기 = 연도 잠금으로 줄 섬, 롤백 233 = 함수 되돌림·칸 남김). 헤드리스(가짜 DB) 31/31 — `security-fix/letter_draft_test/`, 회귀 remake 23/23 · letter_delete 23/23. 백업 `backup/*_20261203.*`(CLAUDE `_2`).
 
 ### 서류작성 시각 한국시간 + 같은 용역 다시 만들기 번호 재사용 (2026-12-02, v2.24.0 · v2.24.1, sysbar.js `?v=2026120205`)
 - **DB 시각(timestamptz)을 화면에 보일 때는 `Sysbar.dtText(값, {sep, seconds})`(「YYYY-MM-DD HH:mm」) · `Sysbar.dtDate(값)` 으로만** — config `TIME_ZONE`(기본 Asia/Seoul) 기준, PC 시간대와 무관.

@@ -1,7 +1,9 @@
 /**
- * SYSBAR MODULE v3.24
+ * SYSBAR MODULE v3.25
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.25 (2026-12-03): APP_VERSION 2.25.0 — 권한 키 letter_confirm(공문 확정 — 관리부 외 작성자의 임시 번호를 확정·반려, 기본 admin + 관리팀).
+ *   결재 숫자에 공문 확정 대기(letter)·내 공문 확정·반려 알림(letter_mine) — 왼쪽 메뉴 「서류작성」·하위 「공문」 숫자(연차 total 과 따로).
  * v3.24 (2026-11-30): APP_VERSION 2.20.0 — 권한 키 letter_delete(공문 대장 삭제, 기본 admin + 관리팀) 추가. 화면 = docs.html 공문 대장 「삭제」.
  * v3.23 (2026-11-30): APP_VERSION 2.19.1 — 새 버전 자동 반영: 서버 APP_VERSION 이 새것이면 화면이 한 번 스스로 다시 불러온다(화면마다 한 번, 입력 중이면 안내 띠만, 데스크탑 앱 포함).
  * v3.22 (2026-11-30): APP_VERSION 2.18.0 — 공문 대장 엑셀(2026) 가져오기 + 서류(착수계) ↔ 공문 대장 번호 연동(docs.html · doc-letters.js). 이 파일 기능 변경 없음.
@@ -93,7 +95,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.24.1';
+  var APP_VERSION = '2.25.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -262,6 +264,7 @@
     // 서류작성(2026-11-30): 기본값 = 공문·준공사진 관리팀 + config DOCS.WRITER_TEAMS(없으면 TEAMS 전체) / 착수계·계약서류 관리팀 (DB perm_default_for)
     { key:'docs_letter',     group:'서류작성', label:'공문',               desc:'서류작성 → 공문: 공문 작성·번호 받기·공문 대장 보기 (본인 공문 고치기 포함)',               pages:['docs.html#letter'] },
     { key:'letter_admin',    group:'서류작성', label:'공문 대장 관리',      desc:'서류작성 → 공문: 다른 사람 공문 고치기·취소, 대장 비고 고치기 (공문 권한도 있어야 함)',      pages:['docs.html#letter'] },
+    { key:'letter_confirm',  group:'서류작성', label:'공문 확정',          desc:'서류작성 → 공문: 이 권한이 없는 사람이 만든 공문·번호는 「임시」(확정 대기)로 저장되고, 이 권한이 있는 사람이 확정·반려(사유)한다. 이 권한이 있으면 바로 발급', pages:['docs.html#letter'] },
     { key:'letter_delete',   group:'서류작성', label:'공문 대장 삭제',      desc:'서류작성 → 공문 대장: 줄 삭제(되돌릴 수 없음 — 지운 줄 전체 값은 감사 로그에 남음, 마지막 번호를 지우면 그 번호가 다시 나옴)', pages:['docs.html#letter'] },
     { key:'docs_photo',      group:'서류작성', label:'준공사진',           desc:'서류작성 → 준공사진 생성기',                                                           pages:['docs.html#jungong'] },
     { key:'docs_chaksu',     group:'서류작성', label:'착수계·준공계',       desc:'서류작성 → 착수계·준공계: 착수계·준공계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기', pages:['docs.html#chaksu', 'docs.html#jungonggye'] },
@@ -371,8 +374,10 @@
   function approvalBadges() {
     var a = approvalCounts();
     if (!a) return {};
-    return { team_approve: a.team || 0, admin_approve: (a.final || 0) + (a.cancel || 0) };
+    return { team_approve: a.team || 0, admin_approve: (a.final || 0) + (a.cancel || 0), letter: letterBadge(a) };
   }
+  // 서류작성 → 공문 숫자(2026-12-03) = 확정 대기(letter_confirm 권한자) + 내 공문 확정·반려 알림. 연차 total 에는 넣지 않는다
+  function letterBadge(a) { return a ? (a.letter || 0) + (a.letter_mine || 0) : 0; }
   function loadApprovals(sbClient, force) {
     var u = _me();
     if (!sbClient || !sbClient.rpc || !u || u.role === 'contractor') return Promise.resolve(getApprovals());
@@ -2760,7 +2765,11 @@
       }, [user ? user.id : null]);
       var appr = user ? approvalCounts() : null;
       var apprBadges = approvalBadges();
-      function menuBadge(key) { return (key === 'leave' && appr && appr.total > 0) ? appr.total : 0; }
+      function menuBadge(key) {
+        if (key === 'leave') return (appr && appr.total > 0) ? appr.total : 0;
+        if (key === 'docs') return letterBadge(appr);   // 공문 확정 대기 + 내 공문 알림(2026-12-03)
+        return 0;
+      }
 
       // ── 다른 부서로 보기 (실제 관리자만) ──
       var isRealAdmin = !!(user && user.role === 'admin');
@@ -2894,7 +2903,7 @@
         var open = isCur ? !curClosed : openKeys.indexOf(m.key) >= 0;
         var subId = 'sys-side-sub-' + m.key;
         var mbadge = menuBadge(m.key);
-        if (mbadge) inner.push(e('span', {key:'b', className:'sys-side-badge', title:'결재 대기'}, mbadge));
+        if (mbadge) inner.push(e('span', {key:'b', className:'sys-side-badge', title: m.key === 'docs' ? '공문 확정 대기·알림' : '결재 대기'}, mbadge));
         inner.push(e('span', {key:'c', className:'sys-side-chev', 'aria-hidden':'true'}, sideIcon(React, 'chevR', 14)));
         sideItems.push(e('button', {key:m.key, type:'button', 'aria-expanded': open ? 'true' : 'false', 'aria-controls':subId,
           'aria-current': isCur ? 'page' : undefined,
@@ -2919,7 +2928,7 @@
           // 지금 화면이 다른 화면 하위 항목(url)이면(예: docs.html) 같은 메뉴의 화면 탭들도 링크로 간다
           var onUrlPage = isCur && secTabs.some(function(t) { return t.url && t.key === activeSub; });
           subs = secTabs.map(function(t) {
-            var b = (m.key === 'leave' && apprBadges[t.key] !== undefined) ? apprBadges[t.key] : (isCur ? subBadges[t.key] : 0);
+            var b = ((m.key === 'leave' || m.key === 'docs') && apprBadges[t.key] !== undefined) ? apprBadges[t.key] : (isCur ? subBadges[t.key] : 0);
             var href = t.url ? t.url : ((isCur && !onUrlPage) ? null : m.url + '#' + t.key);
             return { key:t.key, label:t.label, svg:t.svg, badge: b, href: href };
           });
@@ -3538,6 +3547,7 @@
     getApprovals:     getApprovals,
     approvalCounts:   approvalCounts,
     approvalBadges:   approvalBadges,
+    letterBadge:      letterBadge,
     isDesktopApp:     isDesktopApp,
     Pwa:              Pwa,
     openDesktopFiles: openDesktopFiles,
