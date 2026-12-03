@@ -1,11 +1,11 @@
 {
-  "version": "1.0.6",
-  "notes": "사용권 계약(설치 때 동의) · 저작권 표시 · 정품 확인(공식 배포본이 아니면 창 위 안내)",
-  "pub_date": "2026-12-02T10:05:18Z",
+  "version": "1.0.7",
+  "notes": "화면 캡처(사각형 · 창 · 전체 화면 · 자유형, Ctrl+Shift+S) · 저작권·사용권 안내 보강",
+  "pub_date": "2026-12-03T02:25:36Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUVqRUthYzd5Zk8yVUh4WWw2MkpMK2l0RW5mUWF3cjRYMXlHUHAzQWxwb0QrV1ZDUGN5WWtqTFlsN21zV2Q2Sis2dFNPelhQZ3p2NUdRdTlDcnUwS0FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjA1OTE3CWZpbGU6TkTqsIjtlLxfMS4wLjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC42CmVUK0ViQjBoV2tnZXBJd0gxMVQxYS9ZVEdkQ3U4eFg3SEo1ZCttdG5KaXdWSng0ekdHVytPanBVYVF2SFcyeXVDQzFGN2hvdHdUd2pxTnRQbDl5bkJ3PT0K",
-      "url": "https://kwanboeng.com/galpi/1.0.6/ndgalpi_1.0.6_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUdtb3NaS0poalcwU1NaT3ZyMGR1dkRuUjhpWEswd1o5TnNYTkVZOTRQS3drT0JGWUNIN01zRllOZWxrRkNQU3VJZGxqMkZFdVkzeGtVdEVpZXZ1WUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY0NzM2CWZpbGU6TkTqsIjtlLxfMS4wLjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC43CkJQai9UY3FYNkl5eGhvMnloYThHQjRqTEpPNDcwQWs5a1FIM08weE9hbENwZnlhT1YrTkE3aEFqTUVzdS9UV215MEhlQmdrUnd5azdCbGsxR3IyTkRRPT0K",
+      "url": "https://kwanboeng.com/galpi/1.0.7/ndgalpi_1.0.7_x64-setup.exe"
     }
   }
 }
