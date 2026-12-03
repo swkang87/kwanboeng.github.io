@@ -567,6 +567,13 @@
 - 글꼴은 나눔고딕 고정(표지 글꼴 선택 숨김). PC(맑은 고딕·FreeType 2.13)와 글자 테두리 픽셀만 조금 다르다(사진·배치·쪽수·슬라이드 수는 같음).
 - 화이트라벨 한계: 엔진 안 PPTX 작성자·State 기본 발주처는 엔진 값 그대로(엔진 무수정 원칙) — 화면 기본값은 config 로 덮는다. 백업 `backup/*_20261109*`.
 
+### ND갈피 1.0.7 — 화면 캡처 · 저작권·사용권 안내 보강 (2026-12-03, 웹 = galpi/1.0.7 · latest.json · index.html)
+- 화면 캡처 = nd-explorer `capture.rs`(명령 `files_capture`) — 「도구 ▾」 · Ctrl+Shift+S(PrtSc 는 안 가로챔). ND갈피 창을 모두 숨기고 가상 화면을 한 번 찍은 뒤(GDI, 물리 픽셀) 직접 그린 Win32 고르기 창에서 사각형 · 창 · 전체 화면 · 자유형, 지연 바로/3/5/10초.
+  늘 클립보드(PNG + DIB) + 지금 폴더 `캡처_YYYYMMDD_HHMMSS.png`(실행 취소 「만든 것」), 전부 검으면 「보안 프로그램이 캡처를 막고 있어요」(저장 안 함). 설정 `files.tools.capture { enabled, saveToFolder, namePattern }`.
+- 저작권·사용권 안내 한 줄(설정에서 만듦, 사실만) = 배포형 화면 JS 맨 위 `/*! … */`(빠지면 빌드 멈춤) · 실행 파일 안 글자(`app_about.notice`) · 설치 폴더 `NOTICE.txt`. 한 줄 파일 이름은 `gen-legal/notice-line.txt` — `notice.txt` 는 Windows 에서 `NOTICE.txt` 와 같은 파일이라 덮어쓰였음.
+  desktop-app `CLAUDE.md`(새) · `README.md` 맨 위 = 저작권자 안내.
+- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「16단계」, 사진·시험 사본 `security-fix\report_galpi_1.0.7\`. 시험 t16(창 메시지로 고르기 창 조종 — 진짜 마우스 없음, `galpi-test/g/capctl.py`). **GitHub 백업 아직 — gh 로그인 필요.** 백업 `backup/CLAUDE_20261203.md` · 저장소 밖 `kbsys\backup\galpi_1.0.6\`.
+
 ### ND갈피 1.0.6 — 사용권 계약 · 저작권 표시 · 정품 확인 · 화면 난독화 (2026-12-02, 웹 = galpi/1.0.6 · latest.json · index.html · eula.html)
 - 사용권 계약 원문 = desktop-app `legal/EULA.ko.txt`(칸 = `galpi.config.json` `legal` — 회사·제품 이름 하드코딩 없음) → 설치 프로그램 동의 화면(RTF, 자동 업데이트 `/P /UPDATE` 때는 안 나옴) · 정보 창 「사용권 계약 보기」 · `galpi/eula.html`. **법률 검토 전 초안**(`security-fix\report_galpi_1.0.6\EULA_draft.md`).
 - 정품 확인 = 배포 빌드가 실행 파일을 ND갈피 업데이트 서명키로 서명(Tauri 「묶음 종류」 표시를 UNK 로 되돌린 내용) → 설치 폴더 `integrity\`, 켤 때 작업 스레드로 확인 → 아니면 닫을 수 없는 빨간 띠(막지 않음). 배포형 화면 JS = terser 압축(소스맵 없음).
