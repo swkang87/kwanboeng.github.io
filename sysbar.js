@@ -1,7 +1,9 @@
 /**
- * SYSBAR MODULE v3.25
+ * SYSBAR MODULE v3.26
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.26 (2026-12-04): APP_VERSION 2.26.0 — 권한 키 project_no(용역 관리번호·계약일 고치기, 기본 admin + 관리팀).
+ *   syncAppSettings 가 config PROJECT_NO(번호대)를 app_settings.project_no 로 복사(DB 번호 받기 함수가 씀).
  * v3.25.1 (2026-12-04): APP_VERSION 2.25.1 — 수금관리 수금·지급 내역 맨 위 구분별 수금 요약(admin-perf.html, config PERF.SPLIT). sysbar 코드 변경 없음.
  * v3.25 (2026-12-03): APP_VERSION 2.25.0 — 권한 키 letter_confirm(공문 확정 — 관리부 외 작성자의 임시 번호를 확정·반려, 기본 admin + 관리팀).
  *   결재 숫자에 공문 확정 대기(letter)·내 공문 확정·반려 알림(letter_mine) — 왼쪽 메뉴 「서류작성」·하위 「공문」 숫자(연차 total 과 따로).
@@ -96,7 +98,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.25.1';
+  var APP_VERSION = '2.26.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -256,6 +258,7 @@
     { key:'account',       group:'관리포털', label:'계정관리',        desc:'계정(장부) 보기·입력',                           pages:['admin-account.html'] },
     { key:'system',        group:'관리포털', label:'시스템',          desc:'사용량·백업 상태, 권한 표 보기',                 pages:['admin-system.html'] },
     { key:'project_admin',   group:'공정관리', label:'관리 탭',           desc:'공정관리 「관리」 탭(프로젝트 등록·수정, 직원 목록)',                                  pages:['project.html#admin'] },
+    { key:'project_no',      group:'공정관리', label:'관리번호·계약일',    desc:'용역 관리번호(26-101 모양)·계약일 고치기. 번호는 계약일이 있으면 저장할 때 누구에게나 자동으로 붙는다', pages:['project.html#admin'] },
     { key:'project_manage',  group:'공정관리', label:'삭제·수정 로그·계약', desc:'프로젝트·주간보고·주요공정 삭제, 수정 로그 보기, 계약금액·계약서 PDF 저장 (관리 탭 안 기능은 관리 탭 권한도 있어야 함)', pages:['project.html#admin'] },
     { key:'leave_approve',   group:'연차',     label:'최종 승인',          desc:'연차 「승인 관리」 탭(최종 승인·반려·취소 승인). 팀장 「팀원 결재」는 직급 규칙 그대로',  pages:['leave.html#admin_approve'] },
     { key:'leave_admin',     group:'연차',     label:'통계·감사 로그',      desc:'연차 통계·감사 로그 탭 (팀 관리·직원 관리 탭은 관리자만 — 부서·계정 변경은 고정 규칙)',  pages:['leave.html#admin_stats', 'leave.html#admin_audit'] },
@@ -3427,14 +3430,28 @@
     var w = c.DOCS && Array.isArray(c.DOCS.WRITER_TEAMS) ? c.DOCS.WRITER_TEAMS : (Array.isArray(c.TEAM_NAMES) ? c.TEAM_NAMES : []);
     return w.filter(function(x) { return typeof x === 'string' && x; });
   }
+  // 용역 관리번호 번호대(config PROJECT_NO) → DB app_settings.project_no 모양 {bands, size, work_type_bands}. 설정이 없으면 null(복사 안 함)
+  function projectNoSetting() {
+    var c = global.APP_CONFIG && global.APP_CONFIG.PROJECT_NO;
+    if (!c || !c.RANGES) return null;
+    return { bands: c.RANGES, size: c.SIZE || 99, work_type_bands: c.WORK_TYPE_BANDS || [] };
+  }
+  function canonJson(v) {   // 키 순서와 상관없이 비교(jsonb 는 키 순서를 바꿔 돌려준다)
+    if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
+    return '{' + Object.keys(v).sort().map(function(k) { return JSON.stringify(k) + ':' + canonJson(v[k]); }).join(',') + '}';
+  }
   function syncAppSettings(sbClient, userId) {
     var name = (global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || null;
     var row = { id: 1, admin_team_name: name, doc_writer_teams: docWriterTeams(), synced_at: new Date().toISOString(), synced_by: userId || null };
+    var pno = projectNoSetting();
+    if (pno) row.project_no = pno;
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
       if (cur && cur.admin_team_name === row.admin_team_name
-          && JSON.stringify(cur.doc_writer_teams || []) === JSON.stringify(row.doc_writer_teams)) return { synced: true, changed: false, error: null };
+          && JSON.stringify(cur.doc_writer_teams || []) === JSON.stringify(row.doc_writer_teams)
+          && (!pno || canonJson(cur.project_no) === canonJson(pno))) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {

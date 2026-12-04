@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120401"></script>
+<script src="sysbar.js?v=2026120402"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -108,6 +108,9 @@ button{cursor:pointer}
 .proj-card:hover{transform:translateX(2px)}
 .proj-card.stopped{opacity:.65}
 .proj-name{font-size:13px;font-weight:800;color:#0f172a;margin:3px 0}
+/* 용역 관리번호 표시(2026-12-04) */
+.pno-tag{display:inline-block;font:700 11px/1.5 ui-monospace,Consolas,monospace;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px;white-space:nowrap;letter-spacing:0}
+.pno-tag-lg{font-size:13px;padding:1px 7px}
 
 /* ── TABLE ── */
 .tbl{width:100%;border-collapse:collapse;font-size:11px}
@@ -354,6 +357,119 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 function localDateStr(d){var y=d.getFullYear();var m=String(d.getMonth()+1).padStart(2,'0');var dd=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+dd;}
 // 비밀번호 최소 길이 (config.js AUTH_POLICY — 서버 함수·Supabase Auth 설정과 같은 값)
 const PW_MIN = (window.APP_CONFIG && APP_CONFIG.AUTH_POLICY && APP_CONFIG.AUTH_POLICY.PASSWORD_MIN_LENGTH) || 8;
+// ─── 용역 관리번호(2026-12-04, v2.26.0) — 번호대는 config PROJECT_NO(DB app_settings.project_no 와 같은 값) ───
+// 번호는 DB 함수 project_mgmt_no_assign 이 준다(그해·번호대 최대 + 1, 취소 건 포함). 화면은 번호대를 정하거나 고르게만 한다.
+// 관리번호·계약일 고치기 = Sysbar.can('project_no')(DB 트리거와 같은 키). 등록할 때 계약일 넣기는 누구나.
+const PNO = (window.APP_CONFIG && APP_CONFIG.PROJECT_NO) || {};
+const PNO_RE = /^[0-9]{2}-[0-9]{3}$/;
+function pnoWT() { return PNO.WORK_TYPE_BANDS || []; }
+function pnoBandOf(p) {          // 정해진 번호대, 못 정하면 ''(기술지원 등 = 화면에서 고름)
+  var r = PNO.RANGES || {}, wt = pnoWT();
+  if (p.work_type && wt.indexOf(p.work_type) >= 0 && r[p.work_type] != null) return p.work_type;
+  if (r[p.category] != null && wt.indexOf(p.category) < 0) return p.category;
+  return '';
+}
+function pnoChoices() { return Object.keys(PNO.RANGES || {}).filter(function (b) { return pnoWT().indexOf(b) < 0; }); }
+function pnoGuess(client) {      // 발주처 이름으로 공공/민간 짐작 → 번호대 이름 또는 ''
+  var c = String(client || '').trim(); if (!c) return '';
+  var pub = PNO.PUBLIC_CLIENT ? new RegExp(PNO.PUBLIC_CLIENT).test(c) : false;
+  var pri = PNO.PRIVATE_CLIENT ? new RegExp(PNO.PRIVATE_CLIENT).test(c) : false;
+  if (pub && !pri) return PNO.PUBLIC_BAND || '';
+  if (pri && !pub) return PNO.PRIVATE_BAND || '';
+  return '';
+}
+function pnoRangeText(b) { var s = (PNO.RANGES || {})[b]; return s == null ? '' : s + '~' + (s + (PNO.SIZE || 99) - 1); }
+function pnoCmp(a, b) {          // 관리번호 비교(없는 것은 늘 뒤)
+  if (!a && !b) return 0; if (!a) return 1; if (!b) return -1; return a < b ? -1 : a > b ? 1 : 0;
+}
+// 저장 뒤 번호 받기 — 반환 = 화면에 보일 한 줄('' = 알릴 것 없음), warn = 노란 안내
+async function pnoAssign(pid, band) {
+  var res = await sb.rpc('project_mgmt_no_assign', { p_id: pid, p_band: band || null });
+  if (res.error) return { warn: true, text: '관리번호를 받지 못했어요: ' + res.error.message };
+  var d = res.data || {};
+  if (d.status === 'ok') return { text: '관리번호 ' + d.mgmt_no + ' (' + d.band + ')' };
+  if (d.status === 'need_band') return { warn: true, text: '관리번호: ' + pnoChoices().join('/') + ' 중 번호대를 골라 다시 저장해 주세요' };
+  if (d.status === 'full') return { warn: true, text: '관리번호: ' + d.band + ' 번호대가 다 찼어요(' + d.last + '까지) — 번호를 주지 않았습니다. 관리팀에 알려 주세요' };
+  if (d.status === 'no_config') return { warn: true, text: '관리번호 설정(번호대)이 DB 에 없어요 — 관리자가 직원관리 화면을 한 번 열면 채워집니다' };
+  return { text: '' };
+}
+// 저장할 값 정리: 관리번호 칸(권한 있을 때만), 계약일(등록 또는 권한 있을 때만), 업무 구분
+function pnoPatch(form, project, isNew) {
+  var out = {}, can = Sysbar.can('project_no');
+  out.work_type = form.work_type || null;
+  var cd = form.contract_date || null;
+  if (isNew ? true : (can && cd !== (project.contract_date || null))) out.contract_date = cd;
+  if (can) {
+    var no = String(form.mgmt_no || '').trim() || null;
+    if (no && !PNO_RE.test(no)) return { err: '관리번호는 「26-101」 모양(숫자 2자리-숫자 3자리)이어야 해요' };
+    if (isNew ? !!no : no !== (project.mgmt_no || null)) out.mgmt_no = no;
+  }
+  return { patch: out };
+}
+function pnoSaveErr(error) {
+  if (error && error.code === '23505' && String(error.message || '').indexOf('mgmt_no') >= 0) return '이미 다른 용역이 쓰는 관리번호예요';
+  if (error && error.code === '42501' && String(error.message || '').indexOf('관리번호') >= 0) return error.message;
+  return '';
+}
+// 등록·수정 폼 공통 칸: 계약일 · 관리번호 · 업무 구분 · (기술지원) 번호대 고르기. form._band = 고른 번호대(저장 안 함)
+function MgmtNoFields({ form, set, project, isNew }) {
+  var can = Sysbar.can('project_no');
+  var lockDate = !isNew && !can;
+  var wts = ((window.APP_CONFIG && APP_CONFIG.PERF) || {}).WORK_TYPES || [];
+  var fixed = pnoBandOf(form);
+  var guess = pnoGuess(form.client);
+  var band = form._band != null ? form._band : guess;
+  var needChoice = !fixed && !(form.mgmt_no || '').trim();
+  return (
+    <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>
+      <div className="form-row">
+        <div className="form-group">
+          <label className="form-label">계약일</label>
+          <input type="date" className="form-input" value={form.contract_date || ''} disabled={lockDate} onChange={e => set('contract_date', e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label className="form-label">관리번호</label>
+          {can
+            ? <input className="form-input pno-input" value={form.mgmt_no || ''} placeholder="비우면 저장할 때 자동" onChange={e => set('mgmt_no', e.target.value)} />
+            : <div className="pno-ro" style={{ padding: '8px 2px', fontSize: 13, fontWeight: 700, color: form.mgmt_no ? '#0f172a' : '#94a3b8' }}>{form.mgmt_no || (form.contract_date ? '저장할 때 자동' : '계약일을 넣으면 자동')}</div>}
+        </div>
+        <div className="form-group">
+          <label className="form-label">업무 구분</label>
+          <select className="form-input" value={form.work_type || ''} onChange={e => set('work_type', e.target.value)}>
+            <option value="">(없음)</option>
+            {wts.map(w => <option key={w} value={w}>{w}</option>)}
+          </select>
+        </div>
+      </div>
+      {needChoice && (
+        <div className="pno-band" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12, marginTop: -4 }}>
+          <span style={{ color: '#475569', fontWeight: 700 }}>번호대</span>
+          {pnoChoices().map(b => (
+            <label key={b} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+              <input type="radio" name={'pno-band-' + (project ? project.id : 'new')} checked={band === b} onChange={() => set('_band', b)} />
+              {b} <span style={{ color: '#94a3b8' }}>({pnoRangeText(b)})</span>
+            </label>
+          ))}
+          <span style={{ color: band ? '#64748b' : '#b45309' }}>{band ? (form._band == null ? '발주처 이름으로 미리 골랐어요' : '') : '발주처가 공공기관이면 ' + (PNO.PUBLIC_BAND || '') + ', 민간이면 ' + (PNO.PRIVATE_BAND || '')}</span>
+        </div>
+      )}
+      {!needChoice && fixed && !(form.mgmt_no || '').trim() && <div style={{ fontSize: 11, color: '#94a3b8', marginTop: -4 }}>번호대 {fixed} ({pnoRangeText(fixed)})</div>}
+      {lockDate && <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>🔒 계약일·관리번호는 관리번호 권한이 있는 사람만 고칠 수 있어요</div>}
+    </div>
+  );
+}
+// 손으로 고친 관리번호·계약일·업무 구분 → change_logs(번호 받기 함수가 준 번호는 함수가 기록)
+async function pnoLogManual(project, updates, userId) {
+  var rows = [];
+  [['mgmt_no', '관리번호'], ['contract_date', '계약일'], ['work_type', '업무 구분']].forEach(function (f) {
+    if (!(f[0] in updates)) return;
+    var o = project[f[0]] || '', n = updates[f[0]] || '';
+    if (o !== n) rows.push({ project_id: project.id, field_name: f[1], old_value: o, new_value: n, changed_by: userId || null, created_at: new Date().toISOString() });
+  });
+  if (rows.length) { var r = await sb.from('change_logs').insert(rows); if (r.error) console.warn('변경 기록 실패', r.error); }
+}
+function pnoBandForSave(form) { var f = pnoBandOf(form); if (f) return null; return form._band != null ? form._band : (pnoGuess(form.client) || null); }
+
 // PM 은 참여인원(project_members)에 자동으로 포함한다.
 // 이미 배정돼 있으면 역할(support/contractor 포함)을 바꾸지 않고 그대로 둔다 —
 // 기존 배정을 덮어쓰지 않는 것이 이 헬퍼의 전제다. 이전 PM 도 건드리지 않는다.
@@ -1594,11 +1710,12 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
   const [cf, setCf] = useState(listFilter?.cf || 'all');
   const [sortKey, setSortKey] = useState(listFilter?.sortKey || 'default');
   const [sortDir, setSortDir] = useState(listFilter?.sortDir || 1);
+  const [q, setQ] = useState((listFilter && listFilter.q) || '');   // 용역명 · 발주처 · 관리번호 찾기(2026-12-04)
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (setListFilter) setListFilter(p => ({ ...p, sf, cf, sortKey, sortDir }));
-  }, [sf, cf, sortKey, sortDir]);
+    if (setListFilter) setListFilter(p => ({ ...p, sf, cf, sortKey, sortDir, q }));
+  }, [sf, cf, sortKey, sortDir, q]);
 
   useEffect(() => {
     if (!loading && listFilter?.scrollY) {
@@ -1697,6 +1814,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
 
   const SORT_OPTIONS = [
     { key: 'default',    label: '기본순',   noToggle: true },
+    { key: 'mgmt_no',    label: '관리번호순' },
     { key: 'progress',   label: '공정률'  },
     { key: 'start_date', label: '착수일순' },
     { key: 'end_date',   label: '준공일순' },
@@ -1710,6 +1828,10 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
     if (sortKey === 'default') return list;
     return [...list].sort((a, b) => {
       switch (sortKey) {
+        case 'mgmt_no': {   // 번호 없는 것은 방향과 상관없이 뒤
+          if (!a.mgmt_no || !b.mgmt_no) return pnoCmp(a.mgmt_no, b.mgmt_no);
+          return pnoCmp(a.mgmt_no, b.mgmt_no) * sortDir;
+        }
         case 'progress':
           return (getPct(b.id) - getPct(a.id)) * sortDir;
         case 'start_date':
@@ -1739,9 +1861,11 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
     for (const m of (members || [])) if (m.user_id === user.id) s.add(m.project_id);
     return s;
   }, [members, user?.id, user?.role]);
+  const qq = q.trim().toLowerCase();
   const baseFiltered = projects.filter(p =>
     (cf === 'all' || p.category === cf) &&
-    (memberProjectIds === null || memberProjectIds.has(p.id))
+    (memberProjectIds === null || memberProjectIds.has(p.id)) &&
+    (!qq || (p.name || '').toLowerCase().indexOf(qq) >= 0 || (p.client || '').toLowerCase().indexOf(qq) >= 0 || (p.mgmt_no || '').indexOf(qq) >= 0)
   );
   const active = applySort(
     baseFiltered
@@ -1785,6 +1909,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
 
       {/* 정렬 버튼 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginBottom: 10, padding: '7px 10px', background: '#fff', borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,.05)' }}>
+        <input className="form-input pl-search" value={q} onChange={e => setQ(e.target.value)} placeholder="용역명 · 발주처 · 관리번호 찾기" style={{ width: 200, maxWidth: '100%', padding: '4px 8px', fontSize: 12, marginRight: 6 }} />
         <span style={{ fontSize: 10, fontWeight: 700, color: '#94a3b8', marginRight: 2, whiteSpace: 'nowrap' }}>정렬</span>
         {SORT_OPTIONS.map(opt => {
           const isActive = sortKey === opt.key;
@@ -1822,7 +1947,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
                   <Bd bg={CAT_COLOR[p.category]}>{p.category}</Bd>
                   <Bd bg={STATUS_COLOR[p.status]}>{p.status}</Bd>
                 </div>
-                <div className="proj-name" style={{ color: stopped?'#9ca3af':'var(--theme,#0f172a)' }}>{p.name}</div>
+                <div className="proj-name" style={{ color: stopped?'#9ca3af':'var(--theme,#0f172a)' }}>{p.mgmt_no && <span className="pno-tag">{p.mgmt_no}</span>}{p.name}</div>
                 <div style={{ fontSize: 10, color: '#64748b' }}>{p.client} · PM: {uName(p.pm_id)} · {fs(p.start_date)}~{fs(p.end_date)}</div>
                 {ne && <div style={{ fontSize: 10, color: ec(ne.type).tx, marginTop: 2 }}>{EV_ICON[ne.type]} {ne.title} ({fs(ne.event_date)})</div>}
               </div>
@@ -1930,8 +2055,9 @@ function ProjectDetail({ id, user, gb }) {
           <Bd bg={stopped?'#d1d5db':CAT_COLOR[p.category]}>{p.category}</Bd>
           <Bd bg={STATUS_COLOR[p.status]}>{p.status}</Bd>
         </div>
-        <h2 style={{ fontSize: 16, fontWeight: 900, color: stopped?'#9ca3af':'var(--theme,#0f172a)', marginBottom: 8 }}>{p.name}</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 900, color: stopped?'#9ca3af':'var(--theme,#0f172a)', marginBottom: 8 }}>{p.mgmt_no && <span className="pno-tag pno-tag-lg">{p.mgmt_no}</span>}{p.name}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, fontSize: 12 }}>
+          <div className="pno-detail"><span style={{ fontSize: 9, color: '#94a3b8' }}>관리번호 / 계약일</span><br/><strong>{p.mgmt_no || '—'}</strong> <span style={{ color: '#64748b' }}>· {p.contract_date ? ff(p.contract_date) : '계약일 없음'}</span></div>
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주처</span><br/><strong>{p.client}</strong></div>
           {p.client_dept && <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주부서/담당자</span><br/><strong>{p.client_dept} / {p.client_contact}</strong></div>}
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>PM</span><br/><strong>{uName(p.pm_id)}</strong></div>
@@ -2467,9 +2593,16 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
     };
     if (PS.isCanceled(form.status) && !PS.locked(project.status)) updates.status_note = (form.status_note || '').trim() || null;   // 계약취소 사유(바뀐 시각은 DB 트리거가, 권한 없으면 사유도 그대로)
     if (PS.locked(project.status)) updates.status = project.status;   // 계약취소 잠금 — 상태는 그대로(2026-12-02)
+    const pn = pnoPatch(form, project, false);
+    if (pn.err) { setErr(pn.err); setLoading(false); return; }
+    Object.assign(updates, pn.patch);
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
-    if (error) { setErr(PS.isDenied(error) ? PS.deniedMsg() : '저장 중 오류: ' + error.message); setLoading(false); return; }
+    if (error) { setErr(pnoSaveErr(error) || (PS.isDenied(error) ? PS.deniedMsg() : '저장 중 오류: ' + error.message)); setLoading(false); return; }
     await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
+    await pnoLogManual(project, updates, userId);
+    const noNow = 'mgmt_no' in updates ? updates.mgmt_no : project.mgmt_no;
+    const cdNow = 'contract_date' in updates ? updates.contract_date : project.contract_date;
+    if (!noNow && cdNow) { const pr = await pnoAssign(project.id, pnoBandForSave(form)); if (pr.text) alert(pr.text); }
     // 프로젝트 저장은 이미 끝났으므로 PM 배정만 실패해도 목록은 갱신한다.
     const pmOldRes = await removeOldPmMember(project.id, project.pm_id, updates.pm_id);
     if (Sysbar.writeFailed(pmOldRes, '이전 PM 참여인원 해제')) { onSaved(); setLoading(false); return; }
@@ -2528,6 +2661,7 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
           <input type="date" className="form-input" value={form.end_date || ''} onChange={e => set('end_date', e.target.value)} />
         </div>
       </div>
+      <MgmtNoFields form={form} set={set} project={project} isNew={false} />
       <div className="form-group">
         <label className="form-label">비고</label>
         <textarea className="form-input" rows={2} value={form.memo || ''} onChange={e => set('memo', e.target.value)} />
@@ -3018,10 +3152,11 @@ function ContractChangePanel({ r, file, projects, userId, onDone, onCancel }) {
 
 // ─── Create Project Form ───
 function CreateProjectForm({ userId, users, projects, onSaved }) {
-  const EMPTY = { name:'', category:'관급', client:'', client_dept:'', client_contact:'', pm_id:'', start_date:'', end_date:'', status:'진행중', memo:'' };
+  const EMPTY = { name:'', category:'관급', client:'', client_dept:'', client_contact:'', pm_id:'', start_date:'', end_date:'', status:'진행중', memo:'', contract_date:'', mgmt_no:'', work_type:'' };
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+  const [note, setNote] = useState(null);        // 등록 뒤 관리번호 안내 { text, warn }
   const [imp, setImp] = useState(null);          // 신규 계약서 판독 결과 { r, file }
   const [impAmount, setImpAmount] = useState('');
   const [chg, setChg] = useState(null);          // 변경계약서 판독 결과 { r, file }
@@ -3040,6 +3175,7 @@ function CreateProjectForm({ userId, users, projects, onSaved }) {
       client: r.demandOrg || r.client,
       client_dept: '', client_contact: '',
       start_date: r.startDate || '', end_date: r.endDate || '',
+      contract_date: r.contractDate || '',
       status: CI_CFG.DEFAULT_STATUS || f.status,
       memo: ciMemoLine(r),
     }));
@@ -3050,10 +3186,16 @@ function CreateProjectForm({ userId, users, projects, onSaved }) {
 
   const save = async () => {
     if (!form.name || !form.client || !form.pm_id) { setErr('용역명, 발주처, PM은 필수입니다.'); return; }
-    setLoading(true); setErr('');
+    const pn = pnoPatch(form, null, true);
+    if (pn.err) { setErr(pn.err); return; }
+    setLoading(true); setErr(''); setNote(null);
     const insertPayload = { ...form, start_date: form.start_date || null, end_date: form.end_date || null };
+    delete insertPayload._band; delete insertPayload.mgmt_no; delete insertPayload.contract_date; delete insertPayload.work_type;
+    Object.assign(insertPayload, pn.patch);
     const { data, error } = await sb.from('projects').insert(insertPayload).select().single();
-    if (error) { setErr('등록 중 오류: ' + error.message); setLoading(false); return; }
+    if (error) { setErr(pnoSaveErr(error) || ('등록 중 오류: ' + error.message)); setLoading(false); return; }
+    const pnRes = (!data.mgmt_no && data.contract_date) ? await pnoAssign(data.id, pnoBandForSave(form)) : { text: data.mgmt_no ? '관리번호 ' + data.mgmt_no : '계약일이 없어 관리번호는 비워 뒀어요 — 계약일을 넣으면 자동으로 받아요' };
+    if (pnRes.text) setNote(pnRes);
     // Auto-add PM as project_member
     // 프로젝트는 이미 만들어졌으므로 PM 배정만 실패해도 목록은 갱신한다.
     const pmRes = await sb.from('project_members').insert({ project_id: data.id, user_id: form.pm_id, role: 'pm' });
@@ -3078,6 +3220,7 @@ function CreateProjectForm({ userId, users, projects, onSaved }) {
     <div className="card card-p">
       <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', marginBottom: 14 }}>새 프로젝트 등록</div>
       {err && <div className="alert alert-error">{err}</div>}
+      {note && <div className={'alert ' + (note.warn ? 'alert-error pno-note' : 'alert-success pno-note')}>등록했습니다 · {note.text}</div>}
       {Sysbar.can('project_manage') && <ContractImportBar onParsed={onParsed} />}   {/* 계약금액·계약서 PDF 저장 = project_manage */}
       {imp && <ContractNewInfo r={imp.r} amount={impAmount} setAmount={setImpAmount} dupNames={dupNames} onClear={clearImport} />}
       <div className="form-group">
@@ -3131,6 +3274,7 @@ function CreateProjectForm({ userId, users, projects, onSaved }) {
           <input type="date" className="form-input" value={form.end_date || ''} onChange={e => set('end_date', e.target.value)} />
         </div>
       </div>
+      <MgmtNoFields form={form} set={set} project={null} isNew={true} />
       <div className="form-group">
         <label className="form-label">비고</label>
         <textarea className="form-input" rows={2} value={form.memo} onChange={e => set('memo', e.target.value)} />
@@ -3249,16 +3393,24 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
     };
     if (PS.isCanceled(form.status) && !PS.locked(project.status)) updates.status_note = (form.status_note || '').trim() || null;   // 계약취소 사유(바뀐 시각은 DB 트리거가, 권한 없으면 사유도 그대로)
     if (PS.locked(project.status)) updates.status = project.status;   // 계약취소 잠금 — 상태는 그대로(2026-12-02)
+    const pn = pnoPatch(form, project, false);
+    if (pn.err) { setMsg(pn.err); setLoading(false); return; }
+    Object.assign(updates, pn.patch);
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
-    if (error) { if (PS.isDenied(error)) { setMsg(''); alert(PS.deniedMsg()); } else setMsg('저장 오류: ' + error.message); setLoading(false); return; }
+    if (error) { const pe = pnoSaveErr(error); if (pe) setMsg(pe); else if (PS.isDenied(error)) { setMsg(''); alert(PS.deniedMsg()); } else setMsg('저장 오류: ' + error.message); setLoading(false); return; }
     await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
+    await pnoLogManual(project, updates, userId);
+    let pnText = '';
+    const noNow = 'mgmt_no' in updates ? updates.mgmt_no : project.mgmt_no;
+    const cdNow = 'contract_date' in updates ? updates.contract_date : project.contract_date;
+    if (!noNow && cdNow) { const pr = await pnoAssign(project.id, pnoBandForSave(form)); pnText = pr.text || ''; }
     // 프로젝트 저장은 이미 끝났으므로 PM 배정만 실패해도 목록은 갱신한다.
     const pmOldRes = await removeOldPmMember(project.id, project.pm_id, updates.pm_id);
     if (Sysbar.writeFailed(pmOldRes, '이전 PM 참여인원 해제')) { onSaved(); setLoading(false); return; }
     const pmMemRes = await ensurePmMember(project.id, updates.pm_id);
     if (Sysbar.writeFailed(pmMemRes, 'PM 참여인원 등록')) { onSaved(); setLoading(false); return; }
-    setMsg('저장됐습니다.');
-    setTimeout(() => setMsg(''), 2000);
+    setMsg('저장됐습니다.' + (pnText ? ' · ' + pnText : ''));
+    setTimeout(() => setMsg(''), pnText ? 6000 : 2000);
     onSaved();
     setLoading(false);
   };
@@ -3320,6 +3472,7 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
           <input type="date" className="form-input" value={form.end_date || ''} onChange={e => set('end_date', e.target.value)} />
         </div>
       </div>
+      <MgmtNoFields form={form} set={set} project={project} isNew={false} />
       <div className="form-group">
         <label className="form-label">비고</label>
         <input className="form-input" value={form.memo || ''} onChange={e => set('memo', e.target.value)} />
@@ -3363,7 +3516,7 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
 
   const base = projects.filter(p =>
     filterText === '' || p.name.includes(filterText) ||
-    (p.client || '').includes(filterText) || uName(p.pm_id).includes(filterText)
+    (p.client || '').includes(filterText) || uName(p.pm_id).includes(filterText) || (p.mgmt_no || '').includes(filterText)
   );
   const activeA = base.filter(p => p.status !== '완료' && !isOff(p)).sort((a,b) =>
     catOrderA(a.category) - catOrderA(b.category) ||
@@ -3401,14 +3554,14 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
       {/* 왼쪽: 프로젝트 목록 */}
       <div className="card card-p">
         <div style={{ fontSize: 13, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>프로젝트 목록 ({projects.length}건)</div>
-        <input className="form-input" style={{ marginBottom: 8 }} placeholder="용역명 / 발주처 / PM 검색" value={filterText} onChange={e => setFilterText(e.target.value)} />
+        <input className="form-input" style={{ marginBottom: 8 }} placeholder="용역명 / 발주처 / PM / 관리번호 검색" value={filterText} onChange={e => setFilterText(e.target.value)} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 520, overflowY: 'auto' }}>
           {filtered.map(p => (
             <div key={p.id} onClick={() => selectProject(p.id)}
               style={{ padding: '7px 10px', background: selPid === p.id ? '#eff6ff' : '#f8fafc', borderRadius: 6, borderLeft: `3px solid ${selPid === p.id ? '#2563eb' : (CAT_COLOR[p.category]||'#e2e8f0')}`, opacity: p.status==='중지'?0.65:isOff(p)?0.5:1, cursor: 'pointer' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.mgmt_no && <span className="pno-tag">{p.mgmt_no}</span>}{p.name}</div>
                   <div style={{ fontSize: 10, color: '#94a3b8' }}>{p.client} · {uName(p.pm_id)}</div>
                 </div>
                 <Bd bg={STATUS_COLOR[p.status]}>{p.status}</Bd>

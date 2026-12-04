@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120401"></script>
+<script src="sysbar.js?v=2026120402"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -122,6 +122,8 @@ tr:hover td{background:#f8fafc;}
 td.lc{width:100%;}
 td.lc::before{content:'';display:block;width:var(--lc-min,140px);height:0;}
 .ell{display:block;width:0;min-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+/* 용역 관리번호(2026-12-04) */
+.pno{font:700 11px/1.3 ui-monospace,Consolas,monospace;color:#475569;background:#f1f5f9;border-radius:3px;padding:0 4px;margin-right:5px;letter-spacing:0}
 .fx0{display:flex;align-items:center;gap:4px;width:0;min-width:100%;}
 .ellf{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
 .drow>:first-child{min-width:0;display:flex;align-items:center;gap:4px;}
@@ -592,7 +594,7 @@ function PerfModal({ projects, users, year, editItem, initForm, onClose, onSaved
             <label className="fl">프로젝트 *</label>
             <select className="fi" value={selProjId} onChange={function(e){onProjChange(e.target.value);}}>
               <option value="">선택하세요</option>
-              {projects.map(function(p){ return <option key={p.id} value={p.id}>{p.name}</option>; })}
+              {projects.map(function(p){ return <option key={p.id} value={p.id}>{p.mgmt_no ? '[' + p.mgmt_no + '] ' : ''}{p.name}</option>; })}
             </select>
           </div>
 
@@ -717,7 +719,7 @@ function ProjectSelect({ projects, value, onChange }) {
   return (
     <select className="fi" value={value || ''} onChange={function(e){ onChange(e.target.value); }}>
       <option value="">선택하세요</option>
-      {sorted.map(function(p) { return <option key={p.id} value={p.id}>{p.name}{p.status && p.status !== '진행중' ? ' (' + p.status + ')' : ''}</option>; })}
+      {sorted.map(function(p) { return <option key={p.id} value={p.id}>{p.mgmt_no ? '[' + p.mgmt_no + '] ' : ''}{p.name}{p.status && p.status !== '진행중' ? ' (' + p.status + ')' : ''}</option>; })}
     </select>
   );
 }
@@ -1091,7 +1093,7 @@ function PerfView({ user }) {
   function load() {
     setLoading(true);
     Promise.all([
-      sb.from('projects').select('id,name,client,pm_id,status,status_note,category,work_type,end_date,start_date,completed_at').order('name'),
+      sb.from('projects').select('id,name,client,pm_id,status,status_note,category,work_type,end_date,start_date,completed_at,mgmt_no,contract_date').order('name'),
       sb.from('users').select('id,name,team_id').neq('role','contractor').order('name'),
       sb.from('teams').select('id,name'),
       fetchAllRows('collections', 'collected_at', false, 'id'),
@@ -1342,7 +1344,7 @@ function PerfView({ user }) {
   var vendorById = new Map(); vendors.forEach(function(v){ vendorById.set(v.id, v); });
   var invById = new Map(); taxInvoices.forEach(function(iv){ invById.set(iv.id, iv); });
   function uName(id) { var u = id ? userById.get(id) : null; return u ? u.name : '-'; }
-  function pName(id) { var p = projectById.get(id); return p ? p.name : '-'; }
+  function pName(id) { var p = projectById.get(id); return p ? (p.mgmt_no ? '[' + p.mgmt_no + '] ' : '') + p.name : '-'; }
   function vName(id) { var v = id ? vendorById.get(id) : null; return v ? v.name : ''; }
   // 예전 감리 수금(memo 「이름|발주처|메모」) — 2026-12-01 감리 프로젝트로 옮겨 지금은 없음. 매칭 화면 표시용으로만 남김.
   function parseSupvMemo(memo) {
@@ -1371,7 +1373,7 @@ function PerfView({ user }) {
     if (!p) return <span style={{color:'#94a3b8'}}>-</span>;
     return (
       <span style={{display:'flex',flexDirection:'column',gap:1,minWidth:0,width:'100%'}}>
-        {p.client && <span className="ell" title={p.client} style={{fontSize:'80%',color:'#94a3b8',lineHeight:1.2}}>{p.client}</span>}
+        {(p.client || p.mgmt_no) && <span className="ell" title={(p.mgmt_no ? p.mgmt_no + ' · ' : '') + (p.client || '')} style={{fontSize:'80%',color:'#94a3b8',lineHeight:1.2}}>{p.mgmt_no && <b className="pno">{p.mgmt_no}</b>}{p.client}</span>}
         <a className="ell" title={p.name} style={{color:'#1e293b',fontWeight:600,cursor:'pointer'}} onClick={function(e){ e.stopPropagation(); openDetail(p.id); }}>{p.name}</a>
         {sub}
       </span>
@@ -1483,7 +1485,7 @@ function PerfView({ user }) {
       if (stStatus !== '진행·완료' && stStatus !== '전체' && r.p.status !== stStatus) return false;
       if (stOnly === 'unpaid' && (r.noDue || !(r.contract > 0 && r.unpaid > 0))) return false;
       if (stOnly === 'outleft' && (r.noDue || !(r.outLeft > 0))) return false;
-      if (q && (normCoName(r.p.name) + '|' + normCoName(r.p.client) + '|' + normCoName(uName(r.p.pm_id))).indexOf(q) === -1) return false;
+      if (q && (normCoName(r.p.name) + '|' + normCoName(r.p.client) + '|' + normCoName(uName(r.p.pm_id)) + '|' + normCoName(r.p.mgmt_no)).indexOf(q) === -1) return false;
       return true;
     });
     if (!stSort.col) return rows.slice().sort(function(a, b) { return (a.noDue ? 1 : 0) - (b.noDue ? 1 : 0) || b.unpaid - a.unpaid || String(a.p.name).localeCompare(String(b.p.name), 'ko'); });   // 계약취소 = 아래
@@ -1497,8 +1499,8 @@ function PerfView({ user }) {
     var sum = { contract:0, received:0, unpaid:0, expOut:0, out:0, other:0, net:0 };
     rows.forEach(function(r) { sum.contract += r.contract; sum.received += r.received; if (!r.noDue && r.contract > 0 && r.unpaid > 0) sum.unpaid += r.unpaid; sum.expOut += r.expOut; sum.out += r.out; sum.other += r.other; sum.net += r.net; });
     function exp() {
-      exportXlsx('프로젝트정산', ['분류','업무','프로젝트','발주처','PM','상태','종료일','계약금액','기수금','누적수금','미수','외주계약','외주지급','지급할 외주비','기타경비','순수익(누적)'],
-        rows.map(function(r) { return [r.p.category||'', r.p.work_type||'', r.p.name, r.p.client||'', uName(r.p.pm_id), r.p.status||'', r.p.end_date||'', r.contract, r.prior, r.col, r.contract > 0 ? r.unpaid : '', r.expOut, r.out, r.outLeft, r.other, r.net]; }));
+      exportXlsx('프로젝트정산', ['관리번호','분류','업무','프로젝트','발주처','PM','상태','종료일','계약금액','기수금','누적수금','미수','외주계약','외주지급','지급할 외주비','기타경비','순수익(누적)'],
+        rows.map(function(r) { return [r.p.mgmt_no||'', r.p.category||'', r.p.work_type||'', r.p.name, r.p.client||'', uName(r.p.pm_id), r.p.status||'', r.p.end_date||'', r.contract, r.prior, r.col, r.contract > 0 ? r.unpaid : '', r.expOut, r.out, r.outLeft, r.other, r.net]; }));
     }
     return (
       <div className="card">
@@ -1613,7 +1615,7 @@ function PerfView({ user }) {
       <div className="mbg" onClick={function(){ setDetailPid(null); }}>
         <div className="mbox" style={{maxWidth:900}} onClick={function(e){ e.stopPropagation(); }}>
           <div className="mh">
-            <span className="mht" style={{display:'flex',gap:6,alignItems:'center',minWidth:0}}><CatBadge cat={p.category} /><WorkBadge wt={p.work_type} /><span className="ellf" title={p.name}>{p.name}</span></span>
+            <span className="mht" style={{display:'flex',gap:6,alignItems:'center',minWidth:0}}><CatBadge cat={p.category} /><WorkBadge wt={p.work_type} />{p.mgmt_no && <span className="pno nw">{p.mgmt_no}</span>}<span className="ellf" title={p.name}>{p.name}</span></span>
             <span style={{display:'flex',gap:6,flexShrink:0}}><XlsBtn onClick={exp} /><button className="mc" onClick={function(){ setDetailPid(null); }}>×</button></span>
           </div>
           <div className="mb">
@@ -1799,15 +1801,15 @@ function PerfView({ user }) {
       if (enMonth !== '전체' && it.date.slice(0,7) !== enMonth) return false;
       if (enType !== 'all' && it.k !== enType) return false;
       if (enSplit && splitKeyOf(projectById.get(it.pid)) !== enSplit) return false;
-      if (q) { var p = projectById.get(it.pid); if ((normCoName(p ? p.name : '') + '|' + normCoName(p ? p.client : '') + '|' + normCoName(it.vendor) + '|' + normCoName(it.memo)).indexOf(q) === -1) return false; }
+      if (q) { var p = projectById.get(it.pid); if ((normCoName(p ? p.name : '') + '|' + normCoName(p ? p.client : '') + '|' + normCoName(p ? p.mgmt_no : '') + '|' + normCoName(it.vendor) + '|' + normCoName(it.memo)).indexOf(q) === -1) return false; }
       return true;
     }).sort(function(a, b) { return String(b.date).localeCompare(String(a.date)) || (a.k === 'col' ? -1 : 1); });
     var sIn = 0, sOut = 0, sOther = 0;
     rows.forEach(function(it) { if (it.k === 'col') sIn += it.amount; else if (it.k === 'outsource') sOut += it.amount; else sOther += it.amount; });
     var TYPE_LABEL = { col:'용역수금', outsource: expLabel('outsource'), other: expLabel('other') };
     function exp() {
-      exportXlsx('수금지급내역_' + year + (enMonth !== '전체' ? '_' + enMonth : '') + (enSplit ? '_' + enSplit : ''), ['일자','구분','분류','프로젝트','발주처','외주처','메모','입금','지출'],
-        rows.map(function(it) { var p = projectById.get(it.pid); return [it.date, TYPE_LABEL[it.k], p ? (p.category||'') : '', p ? p.name : '-', p ? (p.client||'') : '', it.vendor, it.memo, it.k === 'col' ? it.amount : '', it.k === 'col' ? '' : it.amount]; }));
+      exportXlsx('수금지급내역_' + year + (enMonth !== '전체' ? '_' + enMonth : '') + (enSplit ? '_' + enSplit : ''), ['일자','구분','분류','관리번호','프로젝트','발주처','외주처','메모','입금','지출'],
+        rows.map(function(it) { var p = projectById.get(it.pid); return [it.date, TYPE_LABEL[it.k], p ? (p.category||'') : '', p ? (p.mgmt_no||'') : '', p ? p.name : '-', p ? (p.client||'') : '', it.vendor, it.memo, it.k === 'col' ? it.amount : '', it.k === 'col' ? '' : it.amount]; }));
     }
     var splitDef = enSplit ? splitDefOf(enSplit) || { label: enSplit } : null;
     return (
@@ -1888,8 +1890,8 @@ function PerfView({ user }) {
       return '';
     });
     function expUsers() { exportXlsx('실적_직원_' + year, ['순위','직원','팀','프로젝트 수','실적(원)'], ledger.userSummary.map(function(u, i){ return [i+1, u.name, u.team, u.cnt, Math.round(u.total)]; })); }
-    function expProj() { exportXlsx('실적_프로젝트_' + year, ['분류','업무','프로젝트','발주처','PM','수금','외주비','기타경비','순실적','계약 한도','실적 반영(한도 적용)'],
-      projRows.map(function(r){ return [r.p.category||'', r.p.work_type||'', r.p.name, r.p.client||'', uName(r.p.pm_id), r.colY, r.outY, r.otherY, r.netY, r.cap === null ? '' : r.cap, r.netYCapped]; })); }
+    function expProj() { exportXlsx('실적_프로젝트_' + year, ['관리번호','분류','업무','프로젝트','발주처','PM','수금','외주비','기타경비','순실적','계약 한도','실적 반영(한도 적용)'],
+      projRows.map(function(r){ return [r.p.mgmt_no||'', r.p.category||'', r.p.work_type||'', r.p.name, r.p.client||'', uName(r.p.pm_id), r.colY, r.outY, r.otherY, r.netY, r.cap === null ? '' : r.cap, r.netYCapped]; })); }
     function expPerf() { exportXlsx('기여율_' + year, ['프로젝트','직원','기여율(%)','자동','적용 실적'], pfRows.map(function(pf){ var r = ledger.rows.get(pf.project_id); return [pName(pf.project_id), uName(pf.user_id), pf.contribution_rate, pf._auto ? 'PM 자동' : '', r ? Math.round(r.netYCapped * (Number(pf.contribution_rate)||0) / 100) : 0]; })); }
     return (
       <div>

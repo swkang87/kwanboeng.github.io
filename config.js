@@ -111,6 +111,21 @@ var APP_CONFIG = {
   //   내 프로젝트·월간달력·전체 프로젝트·관리 탭·수금관리에는 그대로 보인다. 빈 배열이면 빼지 않음
   WEEKLY_EXCLUDE_WORK_TYPES: ['감리'],
 
+  // ── 용역 관리번호(2026-12-04, v2.26.0) ── [계약연도 2자리]-[번호 3자리], 예: 26-101
+  //   RANGES = 번호대 이름 → 시작 번호(크기 SIZE). 번호대 이름 = 분류(projects.category) 또는 WORK_TYPE_BANDS 의 업무 구분.
+  //   업무 구분이 WORK_TYPE_BANDS 에 있으면(감리) 분류와 상관없이 그 번호대. 분류가 RANGES 에 없으면(기술지원) 화면에서 고름 —
+  //   발주처 이름이 PUBLIC_CLIENT 에 맞으면 PUBLIC_BAND, PRIVATE_CLIENT 에 맞으면 PRIVATE_BAND 를 미리 고름(정규식 글자).
+  //   관리자가 직원관리 화면을 열면 DB app_settings.project_no 로 복사된다(번호 받기 함수가 이 값을 씀).
+  PROJECT_NO: {
+    RANGES: { '사급': 101, '관급': 201, '감리': 301 },
+    SIZE: 99,
+    WORK_TYPE_BANDS: ['감리'],
+    PUBLIC_BAND: '관급',
+    PRIVATE_BAND: '사급',
+    PUBLIC_CLIENT: '(구청|군청|시청|도청|교육청|광역시|특별시|특별자치|^\\S{1,4}[구군시]$|공사|공단|본부|사업소|학교|진흥원|국방|공공|정부|위원회|관리원)',
+    PRIVATE_CLIENT: '(\\(주\\)|㈜|주식회사|\\(유\\)|유한회사|건축|건설|엔지니어링|컨설팅|조합|교회|정사|개발|디앤씨)',
+  },
+
   PROJECT_STATUS: {
     LIST:     ['진행중', '중지', '완료', '계약취소'],
     COLORS:   { '진행중': '#2563eb', '중지': '#94a3b8', '완료': '#6b7280', '계약취소': '#a8a29e' },

@@ -13,13 +13,14 @@
   화면 `Sysbar.can('payroll')`, DB `payroll_is_admin()` = `has_perm('payroll')` — 같은 판정(아래 기능 권한 표).
   송금내역·계좌는 `payroll` + `payroll_bank` 둘 다 있어야 한다.
   **급여 열람 기록 조회만 admin 전용**(고정 규칙, 2026-10-27 작업지시서 결정) — 아래 「급여 열람 기록」.
-- **기능 권한 표(2026-10-22~)** — 키 23개. 권한 탭에서 화면 그룹(`Sysbar.PERM_GROUPS`)별로 묶어 보인다.
+- **기능 권한 표(2026-10-22~)** — 키 25개. 권한 탭에서 화면 그룹(`Sysbar.PERM_GROUPS`)별로 묶어 보인다.
   - 1차(관리포털 + 세금계산서): `worklog_admin` · `perf` · `tax` · `payroll` · `payroll_bank` · `staff` · `account` · `system`  (옛 `docs`(관리포털 서류작성, 2026-10-29)는 2026-11-30 `docs_chaksu` 로 대체·삭제)
   - 2차(공정관리·연차·업무일지·메인메뉴): `project_admin`(공정관리 관리 탭) · `project_manage`(프로젝트·주간보고·주요공정 삭제, 수정 로그,
     계약·계약서 PDF) · `leave_approve`(연차 최종 승인) · `leave_admin`(연차 통계·감사 로그) · `worklog_all`(다른 사람 업무일지 보기) ·
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
+  - 7차(2026-12-04): `project_no`(용역 관리번호·계약일 고치기 — 기본 admin + 관리팀. DB 트리거 `projects_mgmt_guard_trg` 와 화면 `MgmtNoFields` 가 같은 키. 번호 받기 자체는 내부 직원 누구나 — 함수가 줌)
   - 6차(2026-12-03): `letter_confirm`(공문 확정 — 이 키가 없는 사람이 만든 공문·번호만 받기는 「임시」(확정 대기)로 저장되고, 이 키가 있는 사람이 확정·반려. 기본 admin + 관리팀 = 「관리부」. DB `issue_letter_numbers`·`letter_draft_confirm`·`letter_draft_reject` 와 화면이 같은 키)
   - 5차(2026-11-30): `letter_delete`(공문 대장 줄 삭제 — 기본 admin + 관리팀, DB `official_letter_delete` 와 화면 「삭제」 단추가 같은 키)
   - 4차(2026-11-30, 상위 메뉴 「서류작성」): `docs_letter`(공문 — 작성·번호 받기·대장 보기, 본인 공문 고치기) · `docs_photo`(준공사진) ·
@@ -102,6 +103,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.26.0 · 2026-12-04 · 용역 관리번호(projects.mgmt_no 「26-101」 · contract_date) — 사급 101~ · 관급 201~ · 감리 301~(config PROJECT_NO), 2026 계약 66건 일괄 부여 · 저장할 때 자동(DB project_mgmt_no_assign) · 기술지원은 사급/관급 고르기(발주처로 미리) · 권한 키 project_no · 공정관리 목록·상세·찾기·관리번호순, 수금관리 표시·찾기·엑셀
   - 2.25.1 · 2026-12-04 · 수금관리 수금·지급 내역 맨 위 「구분별 수금」 — 관급·사급·감리·기술지원(+미분류) 카드(누르면 목록 거름) · 비중 막대 · 월별 표(만원, 엑셀 원) · config PERF.SPLIT
   - 2.25.0 · 2026-12-03 · 공문 번호 위계(B안) — 관리부(letter_confirm) 외 작성자의 공문·번호만 받기 = 그해 다음 번호를 바로 「임시」로 받음(파일 시행 칸 「(확정 전)」) → 관리부 확정(같은 번호, 시행일 기본 = 확정일, 제목·수신·경유 고침)/반려(사유)·작성자 회수 = 번호 취소로 남김 · 대장 「확정 대기」·「내 공문」 · 왼쪽 메뉴 서류작성·공문 숫자 · 작성자 확정·반려 알림 띠 · 착수계·준공계·관리부 공문은 즉시 발급 그대로
   - 2.24.1 · 2026-12-02 · 서류 다시 만들기 — 경유가 줄어 남는 공문 번호는 삭제 없이 늘 「취소」(DB doc_letters_reuse, audit_logs 「공문취소」 · 물음 문구 「취소 처리됩니다」)
@@ -221,6 +223,21 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 용역 관리번호 (2026-12-04, v2.26.0, sysbar.js `?v=2026120402`)
+- **`projects.mgmt_no`** = `[계약연도 2자리]-[번호 3자리]`(UNIQUE · 형식 check · NULL 허용) · **`projects.contract_date`**(계약일 = 번호 연도 기준). 번호대 = config **`PROJECT_NO`**
+  (`RANGES` 사급 101 · 관급 201 · 감리 301, `SIZE` 99, `WORK_TYPE_BANDS` ['감리'] — 업무 구분이 감리면 분류와 상관없이 301~). DB 는 `app_settings.project_no` 를 읽는다
+  (`Sysbar.syncAppSettings` 가 config 값을 복사 — 함수·코드에 101/201/301 리터럴 없음). 결번 재사용 안 함, 계약취소도 번호 유지, 변경계약은 새 번호 없음, 여러 해 용역은 처음 번호 그대로.
+- **번호 받기 = DB `project_mgmt_no_assign(p_id, p_band)` 하나**(SECURITY DEFINER, 내부 직원, 연도 잠금): 비어 있고 계약일이 있으면 그해·번호대 최대 + 1(취소 포함), change_logs 「관리번호」.
+  반환 status = ok · exists · no_date · need_band(분류가 번호대가 아님 = 기술지원 → 사급/관급 골라 다시) · full(번호대 가득 — 주지 않음, 화면 경고) · no_config.
+  화면은 등록·수정 저장 뒤 번호가 비어 있고 계약일이 있으면 부른다(`pnoAssign`). 기술지원 번호대는 폼의 사급/관급 고르기(저장 안 함) — 발주처 이름이 config `PUBLIC_CLIENT`/`PRIVATE_CLIENT` 에 맞으면 미리 고름.
+- **고치기 = `project_no` 권한만**(트리거 `projects_mgmt_guard_trg` 42501 — UPDATE 의 mgmt_no·contract_date, INSERT 의 mgmt_no. 등록 때 계약일 넣기는 누구나). 손으로 고친 값은 화면이 change_logs 에 남김(`pnoLogManual`).
+- 화면 project.html: 공통 칸 **`MgmtNoFields`**(계약일 · 관리번호(권한 없으면 읽기만) · 업무 구분 · 기술지원 번호대) = 새 프로젝트 등록 · 관리 탭 수정 · 프로젝트 수정 창. 계약서 PDF 판독이 계약일을 채움.
+  전체 프로젝트 = 이름 앞 `.pno-tag` · 찾기 칸(용역명·발주처·관리번호) · 「관리번호순」(번호 없는 것은 늘 뒤), 상세 = 「관리번호 / 계약일」, 관리 탭 목록 찾기. 판정 함수 `pnoBandOf` · `pnoGuess` · `pnoPatch`.
+  admin-perf: `ProjCell`·자세히 창·프로젝트 고르기·`pName` 에 관리번호, 정산·내역 찾기, 엑셀(정산·실적·내역) 「관리번호」 칸.
+- 2026 일괄(1회 완료): 계약일 = ① 비고 「계약일 …」 → ② contracts.start_date → ③ projects.start_date. 87건 계약일, 2026 계약 66건 번호(사급 101~120 · 관급 201~243 · 감리 301~303), 날짜 없는 13건 비움.
+  부여 목록 엑셀·③ 목록·시범 엑셀 비교는 저장소 밖 `project-numbering/mgmt_no_2026_apply.xlsx`·`security-fix/report_latest.md`. DB 저장소 밖 `security-fix/236~239_mgmt_no_*`(역할 시험 44/44, 롤백 238).
+  헤드리스(가짜 DB) 24/24 — `security-fix/mgmt_no_test/`, 캡처 `security-fix/mgmt_no_caps/`. 백업 `backup/*_20261204_2.*`.
 
 ### 수금·지급 내역 — 구분별 올해 수금 요약 (2026-12-04, v2.25.1, sysbar.js `?v=2026120401`)
 - admin-perf.html 「수금·지급 내역」 탭 맨 위 카드 = 구분마다 + 합계(그해 수금액 · 건수 · 프로젝트 수 · 비중 · 외주비지급 · 기타경비 · 순수익), 아래 비중 막대, 「월별 보기」(기본 접힘, 만원 반올림 + title 원 단위, 올해면 이번 달 뒤 열 흐림, 엑셀 = 원 단위).
