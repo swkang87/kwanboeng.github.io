@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120301"></script>
+<script src="sysbar.js?v=2026120401"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -130,6 +130,35 @@ td.lc::before{content:'';display:block;width:var(--lc-min,140px);height:0;}
 .fc-grid>div{padding:4px 0;border-bottom:1px solid #f1f5f9;min-width:0;}
 .fc-mid{font-size:11px;color:#94a3b8;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis;}
 .fc-amt{text-align:right;white-space:nowrap;}
+/* ── 구분별 수금 요약(2026-12-04) — 카드 = 구분 수 + 합계 한 줄(1024 이하 3열 · 480 이하 2열), 월별 표 = 표 안 가로 스크롤 ── */
+.sp-grid{display:grid;grid-template-columns:repeat(var(--sp-n,5),minmax(0,1fr));gap:8px;}
+.sp-card{container-type:inline-size;display:block;text-align:left;font:inherit;color:inherit;cursor:pointer;min-width:0;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--sp-c);transition:box-shadow .15s,background .15s;}
+.sp-card:hover{box-shadow:0 2px 8px rgba(15,23,42,.08);}
+.sp-card.on{background:var(--sp-bg);border-color:var(--sp-c);box-shadow:0 0 0 2px var(--sp-c) inset;}
+.sp-card:focus-visible{outline:2px solid var(--sp-c);outline-offset:2px;}
+.sp-tot{background:#f8fafc;}
+.sp-h{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:800;}
+.sp-pct{font-size:11px;color:#64748b;font-weight:700;}
+.sp-amt{display:block;font-size:20px;font-size:clamp(13px,11.5cqw,20px);font-weight:800;margin:4px 0 2px;text-align:right;overflow:hidden;text-overflow:ellipsis;}
+.sp-amt small{font-size:11px;font-weight:600;margin-left:2px;}
+.sp-cnt{font-size:11px;color:#64748b;text-align:right;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;}
+.sp-sub{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#94a3b8;line-height:1.6;border-top:1px dashed #f1f5f9;}
+.sp-sub>span:first-child{white-space:nowrap;}
+.sp-sub .num{color:#475569;}
+.sp-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:#f1f5f9;margin-top:10px;}
+.sp-bar>span{display:block;height:100%;}
+.sp-mwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px;border:1px solid #e2e8f0;border-radius:8px;}
+.sp-mtbl{width:100%;}
+.sp-mtbl th,.sp-mtbl td{white-space:nowrap;}
+.sp-mtbl .sp-first{position:sticky;left:0;background:#fff;z-index:1;text-align:left;}
+.sp-mtbl thead .sp-first{background:#f8fafc;z-index:11;}
+.sp-mtot td{font-weight:800;background:#f8fafc;}
+.sp-mtot .sp-first{background:#f8fafc;}
+.sp-fut{opacity:.4;}
+.sp-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;}
+.sp-chip{cursor:pointer;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #c4b5fd;background:#f5f3ff;color:#5b21b6;font-weight:700;}
+@media(max-width:1024px){.sp-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:480px){.sp-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:480px){
   .ell,.ellf{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all;}
   td.lc::before{width:var(--lc-min-m,96px);}
@@ -387,7 +416,55 @@ function buildLedger(d) {
   return { rows: rows, list: list, effPerfs: effPerfs, userSummary: userSummary, teamSummary: teamSummary, tot: tot };
 }
 
-// 한 달 예상 수금 = 예상수금 입력값(완료 전) + 종료일 기준 자동(미수 > 0, 그 프로젝트에 완료 전 예상수금 입력이 없을 때만 — 겹쳐 세지 않음)
+// ── 구분별 수금 요약(수금·지급 내역 맨 위, 2026-12-04) ──
+// 한 수금은 한 칸에만: 업무 구분(PERF.SPLIT.WORK_TYPE_GROUPS, 예: 감리) → 분류(PERF.CATEGORIES) → 미분류.
+// 수금 집합 = buildLedger 와 같음(수금 줄 · 장부에 있는 프로젝트 · 그해) → 합계 = 현황 「수금」(ledger.tot.colY). 계약취소 프로젝트의 받은 돈도 포함.
+const SPLIT_CFG = PERF_CFG.SPLIT || {};
+const SPLIT_WT = SPLIT_CFG.WORK_TYPE_GROUPS || [];
+const SPLIT_UNCAT = SPLIT_CFG.UNCAT || { key:'미분류', color:'#94a3b8', bg:'#f1f5f9', tx:'#475569' };
+function splitDefOf(k) {
+  for (var i = 0; i < SPLIT_WT.length; i++) if (SPLIT_WT[i].key === k) return { key:k, label:k, color:SPLIT_WT[i].color, bg:SPLIT_WT[i].bg, tx:SPLIT_WT[i].tx };
+  var c = catOf(k); if (c) return { key:k, label:catLabel(k, 'full'), color:c.color, bg:c.bg, tx:c.tx };
+  return null;
+}
+function splitDefs() {
+  var keys = (SPLIT_CFG.ORDER || []).concat(CATS.map(function(c){ return c.key; })).concat(SPLIT_WT.map(function(w){ return w.key; }));
+  var seen = {}, out = [];
+  keys.forEach(function(k) { if (seen[k]) return; var d = splitDefOf(k); if (d) { seen[k] = true; out.push(d); } });
+  out.push({ key:SPLIT_UNCAT.key, label:SPLIT_UNCAT.key, color:SPLIT_UNCAT.color, bg:SPLIT_UNCAT.bg, tx:SPLIT_UNCAT.tx, uncat:true });
+  return out;
+}
+function splitKeyOf(p) {
+  if (!p) return SPLIT_UNCAT.key;
+  for (var i = 0; i < SPLIT_WT.length; i++) if (p.work_type === SPLIT_WT[i].key) return SPLIT_WT[i].key;
+  return catOf(p.category) ? p.category : SPLIT_UNCAT.key;
+}
+function buildSplit(ledger, cols, expenses, year) {
+  var y = String(year);
+  function blank(def) { return { def:def, colY:0, n:0, pids:{}, nP:0, outY:0, otherY:0, net:0, share:0, months:[0,0,0,0,0,0,0,0,0,0,0,0] }; }
+  var defs = splitDefs(), g = {};
+  defs.forEach(function(d) { g[d.key] = blank(d); });
+  var tot = blank({ key:'__total', label:'합계', color:'#0f172a', bg:'#f8fafc', tx:'#0f172a' });
+  cols.forEach(function(c) {
+    if (!isReceipt(c) || !c.collected_at || c.collected_at.slice(0,4) !== y) return;
+    var r = ledger.rows.get(c.project_id); if (!r) return;
+    var a = Number(c.amount)||0, m = Number(c.collected_at.slice(5,7)) - 1;
+    [g[splitKeyOf(r.p)], tot].forEach(function(x) { x.colY += a; x.n++; x.pids[c.project_id] = true; if (m >= 0 && m < 12) x.months[m] += a; });
+  });
+  expenses.forEach(function(e) {
+    if (!e.paid_at || e.paid_at.slice(0,4) !== y) return;
+    var r = ledger.rows.get(e.project_id); if (!r) return;
+    var a = Number(e.amount)||0;
+    [g[splitKeyOf(r.p)], tot].forEach(function(x) { if (e.expense_type === 'outsource') x.outY += a; else x.otherY += a; });
+  });
+  var all = defs.map(function(d) { return g[d.key]; }).concat([tot]);
+  all.forEach(function(x) { x.nP = Object.keys(x.pids).length; x.net = x.colY - x.outY - x.otherY; x.share = tot.colY ? x.colY / tot.colY * 100 : 0; });
+  var groups = defs.map(function(d) { return g[d.key]; }).filter(function(x) { return !x.def.uncat || x.n > 0 || x.colY !== 0 || x.outY !== 0 || x.otherY !== 0; });
+  return { groups: groups, tot: tot };
+}
+function fmtMan(n) { var v = Math.round((Number(n)||0) / 10000); return v ? v.toLocaleString('ko-KR') : (n ? '0' : '-'); }  // 만원 단위 반올림(0원 = 「-」)
+
+// 한 달 예상 수금 =예상수금 입력값(완료 전) + 종료일 기준 자동(미수 > 0, 그 프로젝트에 완료 전 예상수금 입력이 없을 때만 — 겹쳐 세지 않음)
 function forecastMonth(ledger, expectedCols, ym) {
   var manualPids = {};
   expectedCols.forEach(function(e) { if (!e.is_done) manualPids[e.project_id] = true; });
@@ -1637,7 +1714,79 @@ function PerfView({ user }) {
   var [enType, setEnType] = useState('all');
   var [enMonth, setEnMonth] = useState('전체');
   var [enSearch, setEnSearch] = useState('');
+  var [enSplit, setEnSplit] = useState(null);     // 구분 카드로 거르기(null = 안 거름)
+  var [spMonthOpen, setSpMonthOpen] = useState(false);
   useEffect(function() { setEnMonth('전체'); }, [year]);
+  // 구분별 수금 요약 — 카드 = 구분마다 + 합계, 누르면 아래 목록을 그 구분 + 용역수금으로(다시 누르면 해제)
+  function SplitSummary() {
+    var sp = buildSplit(ledger, cols, expenses, year);
+    var isNow = String(year) === TODAY().slice(0,4), nowM = Number(TODAY().slice(5,7));
+    function pick(k) {
+      if (k === '__total') { if (!enSplit && enType === 'col') setEnType('all'); else { setEnSplit(null); setEnType('col'); } return; }
+      if (enSplit === k) { setEnSplit(null); setEnType('all'); } else { setEnSplit(k); setEnType('col'); }
+    }
+    function Card({ x }) {
+      var k = x.def.key, total = k === '__total';
+      var on = total ? (!enSplit && enType === 'col') : enSplit === k;
+      return (
+        <button type="button" className={'sp-card' + (on ? ' on' : '') + (total ? ' sp-tot' : '')} style={{'--sp-c': x.def.color, '--sp-bg': x.def.bg}}
+          onClick={function(){ pick(k); }} aria-pressed={on} title={total ? '용역수금만 보기 / 해제' : x.def.label + ' 용역수금만 보기 / 해제'}>
+          <div className="sp-h"><span className="nw" style={{color: total ? '#0f172a' : x.def.tx}}>{total ? '합계' : x.def.label}</span>
+            <span className="num sp-pct">{total ? '100%' : (Math.round(x.share * 10) / 10) + '%'}</span></div>
+          <div className="num sp-amt" style={{color: total ? '#0f172a' : x.def.tx}} title={fmtN(x.colY) + '원'}>{fmtN(x.colY)}<small>원</small></div>
+          <div className="sp-cnt nw">수금 <b className="num">{x.n}</b>건 · 프로젝트 <b className="num">{x.nP}</b>개</div>
+          <div className="sp-sub"><span>{expLabel('outsource')}지급</span><span className="num">{fmtN(x.outY)}</span></div>
+          <div className="sp-sub"><span>{expLabel('other')}</span><span className="num">{fmtN(x.otherY)}</span></div>
+          <div className="sp-sub"><span>순수익</span><span className="num" style={{color: x.net < 0 ? '#dc2626' : '#334155', fontWeight:700}}>{fmtN(x.net)}</span></div>
+        </button>
+      );
+    }
+    var mRows = sp.groups.concat([sp.tot]);
+    function expMonths() {
+      var hd = ['구분'].concat([1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return m + '월'; })).concat(['연 합계']);
+      exportXlsx('구분별수금_월별_' + year, hd, mRows.map(function(x) { return [x.def.key === '__total' ? '합계' : x.def.label].concat(x.months).concat([x.colY]); }));
+    }
+    return (
+      <div className="card">
+        <div className="sh">
+          <span className="st">구분별 수금 ({year}년)</span>
+          <span style={{fontSize:11,color:'#94a3b8'}}>카드를 누르면 아래 목록이 그 구분의 용역수금으로 걸러져요</span>
+        </div>
+        <div className="sp-grid" style={{'--sp-n': mRows.length}}>
+          {mRows.map(function(x) { return <Card key={x.def.key} x={x} />; })}
+        </div>
+        <div className="sp-bar" aria-label="구분별 비중">
+          {sp.groups.filter(function(x){ return x.colY > 0; }).map(function(x) {
+            return <span key={x.def.key} style={{width: x.share + '%', background: x.def.color}} title={x.def.label + ' ' + (Math.round(x.share * 10) / 10) + '% · ' + fmtN(x.colY) + '원'}></span>;
+          })}
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',marginTop:10}}>
+          <button type="button" className="btn btn-s btn-sm" onClick={function(){ setSpMonthOpen(!spMonthOpen); }} aria-expanded={spMonthOpen}>{spMonthOpen ? '▴ 월별 접기' : '▾ 월별 보기'}</button>
+          {spMonthOpen && <XlsBtn onClick={expMonths} />}
+          {spMonthOpen && <span className="nw" style={{fontSize:11,color:'#64748b'}}>단위: 만원(반올림) · 금액에 마우스를 올리면 원 단위 · 엑셀은 원 단위</span>}
+        </div>
+        {spMonthOpen && (
+          <div className="sp-mwrap">
+            <table className="tbl-compact sp-mtbl">
+              <thead><tr><th className="sp-first">구분</th>{[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return <th key={m} className={'tr' + (isNow && m > nowM ? ' sp-fut' : '')}>{m}월</th>; })}<th className="tr">연 합계</th></tr></thead>
+              <tbody>
+                {mRows.map(function(x) {
+                  var total = x.def.key === '__total';
+                  return (
+                    <tr key={x.def.key} className={total ? 'sp-mtot' : ''}>
+                      <td className="sp-first nw"><span className="sp-dot" style={{background: x.def.color}}></span>{total ? '합계' : x.def.label}</td>
+                      {x.months.map(function(v, i) { return <td key={i} className={'tr num' + (isNow && i + 1 > nowM ? ' sp-fut' : '')} title={fmtN(v) + '원'}>{fmtMan(v)}</td>; })}
+                      <td className="tr num" style={{fontWeight:800}} title={fmtN(x.colY) + '원'}>{fmtMan(x.colY)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  }
   function EntriesTab() {
     var items = [];
     cols.forEach(function(c) { if (isReceipt(c)) items.push({ k:'col', id:c.id, date:c.collected_at, pid:c.project_id, amount:Number(c.amount)||0, memo:c.memo||'', vendor:'', raw:c }); });
@@ -1649,6 +1798,7 @@ function PerfView({ user }) {
       if (!it.date || it.date.slice(0,4) !== year) return false;
       if (enMonth !== '전체' && it.date.slice(0,7) !== enMonth) return false;
       if (enType !== 'all' && it.k !== enType) return false;
+      if (enSplit && splitKeyOf(projectById.get(it.pid)) !== enSplit) return false;
       if (q) { var p = projectById.get(it.pid); if ((normCoName(p ? p.name : '') + '|' + normCoName(p ? p.client : '') + '|' + normCoName(it.vendor) + '|' + normCoName(it.memo)).indexOf(q) === -1) return false; }
       return true;
     }).sort(function(a, b) { return String(b.date).localeCompare(String(a.date)) || (a.k === 'col' ? -1 : 1); });
@@ -1656,10 +1806,13 @@ function PerfView({ user }) {
     rows.forEach(function(it) { if (it.k === 'col') sIn += it.amount; else if (it.k === 'outsource') sOut += it.amount; else sOther += it.amount; });
     var TYPE_LABEL = { col:'용역수금', outsource: expLabel('outsource'), other: expLabel('other') };
     function exp() {
-      exportXlsx('수금지급내역_' + year + (enMonth !== '전체' ? '_' + enMonth : ''), ['일자','구분','분류','프로젝트','발주처','외주처','메모','입금','지출'],
+      exportXlsx('수금지급내역_' + year + (enMonth !== '전체' ? '_' + enMonth : '') + (enSplit ? '_' + enSplit : ''), ['일자','구분','분류','프로젝트','발주처','외주처','메모','입금','지출'],
         rows.map(function(it) { var p = projectById.get(it.pid); return [it.date, TYPE_LABEL[it.k], p ? (p.category||'') : '', p ? p.name : '-', p ? (p.client||'') : '', it.vendor, it.memo, it.k === 'col' ? it.amount : '', it.k === 'col' ? '' : it.amount]; }));
     }
+    var splitDef = enSplit ? splitDefOf(enSplit) || { label: enSplit } : null;
     return (
+      <div>
+      {SplitSummary()}
       <div className="card">
         <div className="sh">
           <span className="st">수금·지급 내역 ({year}년)</span>
@@ -1682,6 +1835,7 @@ function PerfView({ user }) {
             {Object.keys(monthSet).sort().reverse().map(function(m){ return <option key={m} value={m}>{m}</option>; })}
           </select>
           <input className="fi" style={{width:220}} placeholder="프로젝트·발주처·외주처·메모 찾기" value={enSearch} onChange={function(e){ setEnSearch(e.target.value); }} />
+          {splitDef && <button type="button" className="chip sp-chip" onClick={function(){ setEnSplit(null); }} title="구분 거르기 해제">구분: {splitDef.label} ✕</button>}
         </div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:10}}>
           <SummaryBox label="수금" value={fmtN(sIn)} tone={TONE_COLLECT} />
@@ -1715,6 +1869,7 @@ function PerfView({ user }) {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     );
   }

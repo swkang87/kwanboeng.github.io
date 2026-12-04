@@ -83,6 +83,14 @@ var APP_CONFIG = {
       other:     '기타경비',
     },
     VENDOR_KINDS: { external: '외부 외주처', internal_team: '내부 독립채산팀' },  // vendors.kind
+    // 수금·지급 내역 맨 위 「구분별 수금 요약」(2026-12-04). 한 수금은 한 칸에만:
+    //   ① 프로젝트 업무 구분(work_type)이 WORK_TYPE_GROUPS 의 key 면 그 칸 ② 아니면 분류(CATEGORIES key) ③ 둘 다 아니면 UNCAT(0이면 숨김)
+    //   ORDER = 칸 순서(분류 key · 업무 구분 key 를 섞어 씀). 분류 칸 색은 CATEGORIES 그대로
+    SPLIT: {
+      ORDER: ['관급', '사급', '감리', '기술지원'],
+      WORK_TYPE_GROUPS: [ { key: '감리', color: '#7c3aed', bg: '#ede9fe', tx: '#5b21b6' } ],  // key = WORK_TYPES 값
+      UNCAT: { key: '미분류', color: '#94a3b8', bg: '#f1f5f9', tx: '#475569' },
+    },
     MATCH_WINDOW_DAYS: 30,          // 수금 ↔ 매출 세금계산서 자동 매칭 허용 날짜 차(±일)
     EXCEL_PREFIX: '수금관리',       // 엑셀 파일 이름 앞부분
   },

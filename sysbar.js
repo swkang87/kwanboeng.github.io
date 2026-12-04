@@ -2,6 +2,7 @@
  * SYSBAR MODULE v3.25
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.25.1 (2026-12-04): APP_VERSION 2.25.1 — 수금관리 수금·지급 내역 맨 위 구분별 수금 요약(admin-perf.html, config PERF.SPLIT). sysbar 코드 변경 없음.
  * v3.25 (2026-12-03): APP_VERSION 2.25.0 — 권한 키 letter_confirm(공문 확정 — 관리부 외 작성자의 임시 번호를 확정·반려, 기본 admin + 관리팀).
  *   결재 숫자에 공문 확정 대기(letter)·내 공문 확정·반려 알림(letter_mine) — 왼쪽 메뉴 「서류작성」·하위 「공문」 숫자(연차 total 과 따로).
  * v3.24 (2026-11-30): APP_VERSION 2.20.0 — 권한 키 letter_delete(공문 대장 삭제, 기본 admin + 관리팀) 추가. 화면 = docs.html 공문 대장 「삭제」.
@@ -95,7 +96,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.25.0';
+  var APP_VERSION = '2.25.1';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
