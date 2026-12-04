@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120402"></script>
+<script src="sysbar.js?v=2026120403"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -160,6 +160,20 @@ body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
 .lt-notice .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0;}
 .lt-cf-prev{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;max-height:46vh;overflow:auto;padding:6px;margin-top:8px;}
 .lt-cf-prev .lt-page{margin:0 auto 6px;}
+/* 지난 공문 불러오기(2026-12-04) — 왼쪽 목록 · 오른쪽 미리보기, 휴대폰은 위아래 */
+.lt-pick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px;}
+html.sys-m .lt-pick{grid-template-columns:minmax(0,1fr);}
+.lt-pick-list{border:1px solid #e2e8f0;border-radius:8px;max-height:56vh;overflow:auto;}
+html.sys-m .lt-pick-list{max-height:40vh;}
+.lt-pick-row{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-bottom:1px solid #f1f5f9;background:#fff;cursor:pointer;font-family:inherit;font-size:12.5px;color:#0f172a;}
+.lt-pick-row:hover{background:#f8fafc;}
+.lt-pick-row.on{background:#eff6ff;box-shadow:inset 3px 0 0 #1e3a8a;}
+.lt-pick-row .t{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-pick-row .m{color:#64748b;font-size:11.5px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-pick-row.nb .t{color:#94a3b8;}
+.lt-pick-prev{border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;max-height:56vh;overflow:auto;padding:6px;}
+html.sys-m .lt-pick-prev{max-height:50vh;}
+.lt-pick-prev .lt-page{margin:0 auto 6px;}
 .jg-b.del{color:#b91c1c;border-color:#fecaca;background:#fff;}
 .jg-b.del:hover:not(:disabled){background:#fef2f2;}
 .jg-b.dp{background:#b91c1c;border-color:#b91c1c;color:#fff;}
@@ -3708,6 +3722,20 @@ function ltFromRow(row, copy) {
   if (!f.hon) f.hon = LetterDoc.guessHonorific(f.recipient);
   return f;
 }
+// 불러올 본문이 있는 공문(2026-12-04) = 공문 작성 화면에서 저장한 줄(kind letter) + 본문 문단에 글자가 있음.
+//   번호만 받기 · 예전 엑셀 대장(imported) · 서류(착수계 등) 공문 줄은 본문이 없어 불러오지 않는다
+function ltHasBody(r) {
+  return !!r && r.kind === 'letter' && !r.imported && Array.isArray(r.body)
+    && r.body.some(function(p) { return p && (p.arae || String(p.t || '').trim()); });
+}
+// 작성 칸에 사람이 넣은 내용이 있나(결재란·부서 같은 자동 값은 빼고) — 불러오기 전에 덮어쓰기를 묻는 기준
+function ltFormHasContent(f) {
+  return !!(String(f.recipient || '').trim() || String(f.via || '').trim() || String(f.title || '').trim() || String(f.coop || '').trim()
+    || (f.body || []).some(function(p) { return p && !p.arae && String(p.t || '').trim(); })
+    || (f.attachments || []).some(function(a) { return a && String(a.name || '').trim(); }));
+}
+// 주소 「#letter/copy/<공문 id>」 = 그 공문을 복사해서 새로 쓰기(대장 단추와 같은 길)
+var LT_COPY_HASH = /^letter\/copy\/([0-9A-Za-z-]{1,64})$/;
 // 화면 값 → LetterDoc 이 쓰는 공문 값. draft = 임시(확정 대기) — 시행 칸·파일 이름에 「(확정 전)」
 function ltLetter(f, draft) {
   return { draft: !!draft, docNo: f.docNo, date: f.date, recipient: f.recipient.trim(), via: f.via.trim(), title: f.title.trim(), greet: f.greet,
@@ -3798,6 +3826,16 @@ function LetterView({ user }) {
     loadNotices();
     sb.from('letter_depts').select('name,fixed,sign_lines,sort_order').order('sort_order').then(function(r) { if (!r.error) setDepts(r.data || []); });
     loadBook();
+    // 주소 #letter/copy/<id> — 그 공문을 복사해서 새로 쓰기(대장 「복사해서 새로 쓰기」와 같은 함수). 없거나 볼 수 없거나 본문이 없으면 빈 칸 + 안내
+    var hm = LT_COPY_HASH.exec(Sysbar.hashTab() || '');
+    if (hm) {
+      try { history.replaceState(history.state, '', '#letter'); } catch (e) {}
+      sb.from('official_letters').select(LT_COLS).eq('id', hm[1]).maybeSingle().then(function(r) {
+        var row = !r.error && r.data;
+        if (row && ltHasBody(row)) copyFrom(row);
+        else setEditRow({ row: null, miss: row ? '이 공문(' + ltNoText(row) + ')은 본문이 없어 불러올 수 없습니다(번호만 받은 공문·예전 엑셀 대장 줄).' : '불러올 공문을 찾지 못했습니다(지워졌거나 볼 권한이 없는 공문).', n: Date.now() });
+      });
+    }
   }, []);
   function loadBook() {
     Promise.all([
@@ -3832,6 +3870,8 @@ function LetterView({ user }) {
     ltDownload(ltRowLetter(row), res, seal, which).catch(function(e) { dlg.info('파일을 만들지 못했습니다', ltErr(e)); });
   }
   function openEdit(row, copy) { setEditRow({ row: row, copy: copy, n: Date.now() }); setTab('write'); }
+  // 지난 공문 → 새 공문(불러오기 창 · 대장 「복사해서 새로 쓰기」 · 주소 #letter/copy/<id> 가 모두 이 함수)
+  function copyFrom(row) { openEdit(row, true); }
 
   return (
     <div>
@@ -3861,32 +3901,44 @@ function LetterView({ user }) {
       </div>}
       {resErr && <div className="dc-al e" style={{ marginBottom: 10 }}>{resErr}</div>}
       {tab === 'write' && <LetterWrite user={user} res={res} seal={seal} sealErr={sealErr} depts={depts} book={book}
-        editRow={editRow} canEdit={canEdit} canConfirm={canConfirm} dlg={dlg} onSaved={function() { loadBook(); changed(); }} />}
+        editRow={editRow} canEdit={canEdit} canConfirm={canConfirm} dlg={dlg} onSaved={function() { loadBook(); changed(); }} onCopy={copyFrom} />}
       {tab === 'number' && <LetterNumbers book={book} dlg={dlg} canConfirm={canConfirm} onSaved={function() { loadBook(); changed(); }} />}
       {tab === 'ledger' && <LetterLedger user={user} res={res} seal={seal} canEdit={canEdit} canConfirm={canConfirm} pendingN={pendingN} rev={ledgerRev} dlg={dlg}
-        onEdit={openEdit} onChanged={changed} />}
+        onEdit={openEdit} onCopy={copyFrom} onChanged={changed} />}
       {dlg.node}
     </div>
   );
 }
 
 // ── ① 공문 작성 ─────────────────────────────────────────────────
-function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, canConfirm, dlg, onSaved }) {
+function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, canConfirm, dlg, onSaved, onCopy }) {
   const [f, setF] = useState(ltEmptyForm);
   const [saved, setSaved] = useState(null);      // 마지막으로 저장한 행(같은 번호로 다시 내려받기)
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);          // {k:'i'|'w'|'e', t}
+  const [picking, setPicking] = useState(false); // 지난 공문 불러오기 창
 
-  // 대장에서 넘어온 공문
+  // 대장·불러오기 창·주소에서 넘어온 공문. copy = 새 공문(원본은 그대로) — 번호·시행일(오늘)·작성자는 저장할 때 새로
   useEffect(function() {
     if (!editRow) return;
+    if (!editRow.row) {   // 주소의 공문을 못 찾음 → 빈 칸 그대로 + 안내
+      var ef = ltEmptyForm(); applyDeptLines(ef, ef.dept, false);
+      setF(ef); setSaved(null); setDirty(false); setMsg({ k: 'w', t: editRow.miss });
+      return;
+    }
     var nf = ltFromRow(editRow.row, editRow.copy);
     if (nf.dept && depts.length) applyDeptLines(nf, nf.dept, true);
-    setF(nf); setSaved(editRow.copy ? null : editRow.row); setDirty(false);
-    setMsg(editRow.copy ? { k: 'i', t: editRow.row.doc_no + ' 내용을 복사했습니다. 저장하면 새 번호를 받습니다' + (canConfirm ? '.' : '(임시 — 관리부 확정 후 발송).') }
+    setF(nf); setSaved(editRow.copy ? null : editRow.row); setDirty(!!editRow.copy);
+    setMsg(editRow.copy ? { k: 'i', t: ltNoText(editRow.row) + '호 공문 내용을 불러왔습니다. 번호·날짜는 새로 배정됩니다' + (canConfirm ? '(저장할 때 새 번호).' : '(저장할 때 임시 번호 — 관리부 확정 후 발송).') }
       : { k: 'i', t: editRow.row.doc_no + ' 을(를) 고칩니다. 저장하면 같은 번호로 다시 만듭니다' + (editRow.row.status === 'draft' ? '(아직 임시 — 관리부 확정 전).' : '.') });
   }, [editRow && editRow.n]);
+  // 불러오기 창에서 고름 → 칸에 내용이 있으면 덮어쓰기를 묻고 같은 함수(onCopy)로
+  function pickOld(row) {
+    var go = ltFormHasContent(f) ? dlg.ask({ title: '지난 공문 불러오기', text: '작성 중인 내용을 덮어쓸까요? 지금 칸에 적은 수신·제목·본문 등이 ' + ltNoText(row) + '호 공문 내용으로 바뀝니다.',
+      buttons: [{ label: '덮어쓰기', value: true, primary: true }, { label: '취소', value: false }] }) : Promise.resolve(true);
+    go.then(function(ok) { if (!ok) return; setPicking(false); onCopy(row); });
+  }
   // 결재 부서 목록이 오면 처음 부서의 결재란 채우기 — 대장에서 연 공문(위 effect 가 채움)은 건드리지 않는다
   //   (탭을 다시 열면 두 effect 가 같이 돌아 저장된 결재 칸을 덮어쓰던 문제, v2.9.1)
   useEffect(function() {
@@ -3983,8 +4035,8 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
     if (!res) { setMsg({ k: 'e', t: '글꼴·서식을 아직 불러오는 중입니다.' }); return; }
     if (editing && lockedConfirmed) { setMsg({ k: 'e', t: '관리부가 확정한 공문은 관리부만 고칠 수 있습니다. 고칠 내용은 관리부에 알려 주세요.' }); return; }
     if (editing && !mayEdit) { setMsg({ k: 'e', t: '이 공문은 작성자나 관리 권한이 있는 사람만 고칠 수 있습니다.' }); return; }
-    if (editing && f.status === 'rejected') { setMsg({ k: 'e', t: '반려된 공문은 고칠 수 없습니다. 「복사」로 새 공문을 만들어 주세요.' }); return; }
-    if (editing && f.status === 'canceled') { setMsg({ k: 'e', t: ltWithdrawn({ status: f.status, drafted: f.drafted }) ? '회수한 공문은 고칠 수 없습니다. 「복사」로 새 공문을 만들어 주세요.' : '취소된 공문은 고칠 수 없습니다. 대장에서 취소를 되돌린 뒤 고쳐 주세요.' }); return; }
+    if (editing && f.status === 'rejected') { setMsg({ k: 'e', t: '반려된 공문은 고칠 수 없습니다. 「복사해서 새로 쓰기」로 새 공문을 만들어 주세요.' }); return; }
+    if (editing && f.status === 'canceled') { setMsg({ k: 'e', t: ltWithdrawn({ status: f.status, drafted: f.drafted }) ? '회수한 공문은 고칠 수 없습니다. 「복사해서 새로 쓰기」로 새 공문을 만들어 주세요.' : '취소된 공문은 고칠 수 없습니다. 대장에서 취소를 되돌린 뒤 고쳐 주세요.' }); return; }
     if (!fixedDept) lsSet(LT_SIGN_KEY + f.dept, f.signLines.slice(0, LetterDoc.SIGN_MAX));   // 칸 수까지 기억
     setBusy(true); setMsg({ k: 'i', t: editing ? '저장하는 중…' : '번호를 받는 중…' });
     var pay = ltPayload(f), p;
@@ -4029,7 +4081,9 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
           <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {editing ? <span>✏️ {f.docNo} 고치기{f.status !== 'issued' || f.drafted ? ltStateBadge({ status: f.status, drafted: f.drafted, confirmed_at: f.status === 'canceled' ? null : 1, cancel_reason: '' }) : null}</span>
               : <span>✏️ 새 공문{!canConfirm && <span className="lt-badge t" title="관리부가 아니면 저장할 때 임시 번호를 받고, 관리부가 확정하면 발송할 수 있어요">저장하면 임시 번호</span>}</span>}
-            <span style={{ marginLeft: 'auto' }}><button className="jg-b" onClick={newLetter}>＋ 새 공문</button></span>
+            <span style={{ marginLeft: 'auto', display: 'flex', gap: 4 }}>
+              <button className="jg-b" title="예전에 쓴 공문 내용을 복사해 새 공문으로" onClick={function() { setPicking(true); }}>📂 지난 공문 불러오기</button>
+              <button className="jg-b" onClick={newLetter}>＋ 새 공문</button></span>
           </h3>
           <div className="jg-row"><label>수신</label>
             <div className="f"><input className="jg-in" list="lt-book" value={f.recipient} placeholder="기관의 장으로 적어 주세요 (예: 부산광역시 강서구청장, 한국철도공사 부산경남본부장, ○○(주) 대표이사)"
@@ -4162,6 +4216,94 @@ function LetterWrite({ user, res, seal, sealErr, depts, book, editRow, canEdit, 
         </div>
         <p className="jg-small">미리보기는 PDF 와 같은 배치입니다. HWPX 는 한글에서 같은 서식으로 열립니다(줄 바꿈 위치는 조금 다를 수 있어요).</p>
       </div>
+      {picking && <LetterPickDialog user={user} res={res} seal={seal} onPick={pickOld} onClose={function() { setPicking(false); }} />}
+    </div>
+  );
+}
+
+// 지난 공문 불러오기 창(2026-12-04) — 찾기(제목·수신·본문·번호) · 내 공문(기본)/전체 공문 · 최신순 50건씩 · 고르면 미리보기 → 「이 내용으로 쓰기」
+//   대장 보기 권한(docs_letter)이 있으면 누구 공문이든 볼 수 있다(DB official_letters_select). 본문 없는 줄(번호만·엑셀 대장·서류 공문)은 목록에만, 불러오기 막음
+var LT_PICK_PAGE = 50;
+function ltBodyText(r) { return (Array.isArray(r.body) ? r.body : []).map(function(p) { return (p && p.t) || ''; }).join(' '); }
+function LetterPickDialog({ user, res, seal, onPick, onClose }) {
+  const [all, setAll] = useState(null);
+  const [err, setErr] = useState('');
+  const [q, setQ] = useState('');
+  const [scope, setScope] = useState('mine');   // mine · all
+  const [limit, setLimit] = useState(LT_PICK_PAGE);
+  const [sel, setSel] = useState(null);
+  useEffect(function() {
+    var acc = [], from = 0, PAGE = 1000;
+    function next() {
+      return sb.from('official_letters').select(LT_COLS).order('issued_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
+        .range(from, from + PAGE - 1).then(function(r) {
+          if (r.error) throw r.error;
+          acc = acc.concat(r.data || []);
+          if ((r.data || []).length === PAGE) { from += PAGE; return next(); }
+          return acc;
+        });
+    }
+    next().then(function(a) {
+      function k(r) { return (r.issued_date || '') + '|' + (r.created_at || ''); }
+      setAll(a.slice().sort(function(x, y) { var p = k(x), q2 = k(y); return p < q2 ? 1 : p > q2 ? -1 : 0; }));   // 최신순(시행일 → 만든 시각)
+    }, function(e) { setErr('공문을 불러오지 못했습니다. ' + ltErr(e)); setAll([]); });
+  }, []);
+  useEffect(function() { setLimit(LT_PICK_PAGE); }, [q, scope]);
+  var ql = q.trim().toLowerCase();
+  var list = (all || []).filter(function(r) {
+    if (scope === 'mine' && r.author_id !== user.id) return false;
+    if (!ql) return true;
+    return [r.title, r.recipient, r.via, ltNoText(r), ltBodyText(r)].some(function(v) { return v && String(v).toLowerCase().indexOf(ql) >= 0; });
+  });
+  var shown = list.slice(0, limit);
+  var has = sel && ltHasBody(sel), lay = null;
+  try { lay = (has && res) ? LetterDoc.layout(ltLetter(ltFromRow(sel, false), sel.status === 'draft'), res.measure) : null; } catch (e) { lay = null; }
+  return (
+    <div className="modal-bg" role="dialog" aria-modal="true" aria-label="지난 공문 불러오기" onKeyDown={function(e) { if (e.key === 'Escape') onClose(); }}>
+      <div className="modal" style={{ maxWidth: 1080, width: '96vw' }}>
+        <h3>📂 지난 공문 불러오기</h3>
+        <p className="jg-small" style={{ marginTop: 4 }}>고른 공문의 수신·경유·제목·본문·붙임(이름만)·결재란을 새 공문 칸에 복사합니다. 문서번호·시행일(오늘)·작성자는 저장할 때 새로 정해지고, 원래 공문은 바뀌지 않습니다.</p>
+        <div className="jg-bar" style={{ marginTop: 8, gap: 6, flexWrap: 'wrap' }}>
+          <input className="jg-in" style={{ flex: '1 1 220px', minWidth: 0 }} autoFocus placeholder="제목·수신처·본문·번호 찾기" value={q} onChange={function(e) { setQ(e.target.value); }} />
+          <div className="lt-views" role="group" aria-label="범위">
+            <button className={scope === 'mine' ? 'on' : ''} onClick={function() { setScope('mine'); }}>내 공문</button>
+            <button className={scope === 'all' ? 'on' : ''} onClick={function() { setScope('all'); }}>전체 공문</button>
+          </div>
+          <span className="jg-small">{all ? list.length + '건' : '불러오는 중…'}</span>
+        </div>
+        {err && <div className="dc-al e" style={{ marginTop: 8 }}>{err}</div>}
+        <div className="lt-pick">
+          <div className="lt-pick-list" role="listbox" aria-label="공문 목록">
+            {all && !list.length && <div className="jg-empty" style={{ padding: 18 }}>{ql ? '찾는 공문이 없습니다.' : scope === 'mine' ? '내가 쓴 공문이 없습니다. 「전체 공문」을 눌러 보세요.' : '공문이 없습니다.'}</div>}
+            {shown.map(function(r) {
+              var hb = ltHasBody(r);
+              return (
+                <button key={r.id} role="option" aria-selected={!!sel && sel.id === r.id} className={'lt-pick-row' + (sel && sel.id === r.id ? ' on' : '') + (hb ? '' : ' nb')}
+                  onClick={function() { setSel(r); }} onDoubleClick={function() { if (hb) onPick(r); }}>
+                  <span className="t">{r.title || '(제목 없음)'}</span>
+                  <span className="m">{ltNoText(r)} · {LetterDoc.ledgerDate(r.issued_date)} · {r.recipient || '(수신 없음)'} · {r.author_name || ''}
+                    {!hb && <span className="lt-badge x" title="번호만 받은 공문·예전 엑셀 대장 줄·서류(착수계 등) 공문이라 불러올 본문이 없습니다">본문 없음</span>}
+                    {ltStateBadge(r)}</span>
+                </button>
+              );
+            })}
+            {list.length > shown.length && <div style={{ padding: 8, textAlign: 'center' }}>
+              <button className="jg-b" onClick={function() { setLimit(limit + LT_PICK_PAGE); }}>더 보기 ({list.length - shown.length}건 남음)</button></div>}
+          </div>
+          <div className="lt-pick-prev" aria-live="polite">
+            {!sel ? <div className="jg-empty" style={{ padding: 18 }}>왼쪽(휴대폰은 위)에서 공문을 고르면 여기에 미리보기가 보입니다.</div>
+              : !has ? <div className="jg-empty" style={{ padding: 18 }}><b>{ltNoText(sel)}</b> 「{sel.title || ''}」<br />본문 없음 — 번호만 받은 공문·예전 엑셀 대장 줄·서류(착수계 등) 공문이라 불러올 내용이 없습니다.</div>
+              : !lay ? <div className="jg-empty">{res ? '미리보기를 만들 수 없습니다.' : '글꼴·서식을 불러오는 중…'}</div>
+              : lay.pages.map(function(items, i) {
+                  return <div key={i} className="lt-page" dangerouslySetInnerHTML={{ __html: LetterDoc.pageSvg(items, { logo: res.logoImg, seal: seal || null }, 'LetterNanum') }} />;
+                })}
+          </div>
+        </div>
+        <div className="acts">
+          <button className="jg-b p" disabled={!has} onClick={function() { onPick(sel); }}>{sel && !has ? '본문 없음' : '이 내용으로 쓰기'}</button>
+          <button className="jg-b" onClick={onClose}>닫기</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -4248,7 +4390,7 @@ function ltDocBadge(r) {
 }
 function ltUser() { try { return Sysbar.Auth.getSession() || null; } catch (e) { return null; } }
 // ── ③ 공문 대장 ─────────────────────────────────────────────────
-function LetterLedger({ user, res, seal, canEdit, canConfirm, pendingN, rev, dlg, onEdit, onChanged }) {
+function LetterLedger({ user, res, seal, canEdit, canConfirm, pendingN, rev, dlg, onEdit, onCopy, onChanged }) {
   var curY = new Date().getFullYear();
   const [year, setYear] = useState(curY);
   const [rows, setRows] = useState(null);
@@ -4426,7 +4568,8 @@ function LetterLedger({ user, res, seal, canEdit, canConfirm, pendingN, rev, dlg
                     {r.kind === 'letter' && <button className="jg-b" disabled={busyId === r.id + 'pdf'} onClick={function() { download(r, 'pdf'); }}>PDF</button>}
                     {r.kind === 'letter' && <button className="jg-b" disabled={busyId === r.id + 'hwpx'} onClick={function() { download(r, 'hwpx'); }}>HWPX</button>}
                     {r.kind === 'letter' && edBody && <button className="jg-b" onClick={function() { onEdit(r, false); }}>고치기</button>}
-                    {r.kind === 'letter' && <button className="jg-b" title="이 내용으로 새 공문 쓰기" onClick={function() { onEdit(r, true); }}>복사</button>}
+                    {ltHasBody(r) ? <button className="jg-b" title="이 공문 내용을 복사해 새 공문 쓰기(번호·날짜는 새로, 원래 공문은 그대로)" onClick={function() { onCopy(r); }}>복사해서 새로 쓰기</button>
+                      : !r.doc_type && <button className="jg-b" disabled title="번호만 받은 공문·예전 엑셀 대장 줄이라 불러올 본문이 없습니다">본문 없음</button>}
                     {dr && canConfirm && <button className="jg-b p" onClick={function() { setConfirmRow(r); }}>확정 · 반려</button>}
                     {dr && mine && <button className="jg-b" disabled={busyId === r.id + 'wd'} title="확정 전에 거둬들이기(번호는 취소로 남음)" onClick={function() { withdraw(r); }}>회수</button>}
                     {ed && !cx && !dr && <button className="jg-b" onClick={function() { setCancel(r); }}>취소</button>}
