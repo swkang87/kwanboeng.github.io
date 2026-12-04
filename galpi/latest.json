@@ -1,11 +1,11 @@
 {
-  "version": "1.0.7",
-  "notes": "화면 캡처(사각형 · 창 · 전체 화면 · 자유형, Ctrl+Shift+S) · 저작권·사용권 안내 보강",
-  "pub_date": "2026-12-03T02:25:36Z",
+  "version": "1.0.8",
+  "notes": "실행 파일(exe 등)을 막지 않고 「실행할까요?」 확인 뒤 실행 · 설정에서 묻기 끄기",
+  "pub_date": "2026-12-04T07:45:44Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUdtb3NaS0poalcwU1NaT3ZyMGR1dkRuUjhpWEswd1o5TnNYTkVZOTRQS3drT0JGWUNIN01zRllOZWxrRkNQU3VJZGxqMkZFdVkzeGtVdEVpZXZ1WUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY0NzM2CWZpbGU6TkTqsIjtlLxfMS4wLjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC43CkJQai9UY3FYNkl5eGhvMnloYThHQjRqTEpPNDcwQWs5a1FIM08weE9hbENwZnlhT1YrTkE3aEFqTUVzdS9UV215MEhlQmdrUnd5azdCbGsxR3IyTkRRPT0K",
-      "url": "https://kwanboeng.com/galpi/1.0.7/ndgalpi_1.0.7_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUhET2x1Z3plYkJPL05tdHhtQW5EQklTZlBSbjJUTWNnV0dnd2MyYjVsUVhBRjFFS0M2TU45UmRUWU1zdkxVbThSYWdNb3FSWjVaUU1XMVJlNTJsclFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzcwMzQzCWZpbGU6TkTqsIjtlLxfMS4wLjhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC44CmpKSzdkNEdra0hVeXVlSWVqMitkaGtyajZUWjU1UHkrajVGNThpOHlDeXFRWW9HODY3N3hYRnd1RUhrN2VpSWFmUmhKdE40ZTUrQ2k4QUcra3hTS0JnPT0K",
+      "url": "https://kwanboeng.com/galpi/1.0.8/ndgalpi_1.0.8_x64-setup.exe"
     }
   }
 }

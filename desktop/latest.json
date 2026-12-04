@@ -1,11 +1,11 @@
 {
-  "version": "1.4.9",
-  "notes": "관보ERP 1.4.9 — 네트워크 삭제 안내에 NAS 휴지통 문구(조직 설정 networkRecycleConfirmed)",
-  "pub_date": "2026-11-26T04:52:51Z",
+  "version": "1.4.10",
+  "notes": "ND갈피에서 실행 파일(exe 등)을 확인 뒤 열 수 있게(조직 설정)",
+  "pub_date": "2026-12-04T07:50:11Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaW5vUEFKMDVqNDJvQUxxNmJnWmwxUm02S01uejhVMmlGdzRPOXB3M0pGaUhFT2JGNjZqT1BTdUZzMWdBOWkzQzR3a1dQc3l3aEQ5UitYUERLdk1vYmQ5K0pod2ZWOVFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1NjY4NzcxCWZpbGU66rSA67O0RVJQXzEuNC45X3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjQuOQpiSkc3SW1RVU1nN2g5TTE4QnF5VHV4UnZhMTZQSXFsS2NkSy9Wc21YZzVaN2NKYzBjMHhwbVNkZGhvNjJQQ3lxUGJQQ2c3VFpjQWpMZ011VmdyWm9EUT09Cg==",
-      "url": "https://kwanboeng.com/desktop/1.4.9/kbsys-desktop_1.4.9_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaW5vUEFKMDVqNDY5ckNGUFJkaHh2WWorak5lSjlVMXFZaHdkRG8yaWpCKzZwZEhMSkJ2aEdSYUMyWWJrOWFqZzVSWUQ3SjJwanJZWm94elFORDQzdW53QUtoNjZTTkFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzcwNjEwCWZpbGU66rSA67O0RVJQXzEuNC4xMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MS40LjEwCnE4T3o2WS8zQml1MTNHaE5yMnZ3ZHdNVXBJS2NXM0RocWxDeW4xZndGYzhCZ1c1QkljMmc2amdWOUQxbHZyZ3psZTZZbUJIQzNpczZIYWxheS9aUkNnPT0K",
+      "url": "https://kwanboeng.com/desktop/1.4.10/kbsys-desktop_1.4.10_x64-setup.exe"
     }
   }
 }
