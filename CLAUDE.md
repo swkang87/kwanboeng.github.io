@@ -103,6 +103,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.27.1 · 2026-12-07 · 공정관리 주간보고 인쇄 — 용지 고르기(A4 가로 기본 · A3 세로, config WEEKLY_PRINT_PAPER, 이 PC 기억) · 단추 「🖨 인쇄」 · 쪽마다 머리글 반복 · 쪽 아래 「주간 공정 보고서 · 주차 · 쪽/전체」(@page @bottom-center)
   - 2.27.0 · 2026-12-04 · 서류작성 공문 「지난 공문 불러오기」(작성 화면 창 — 찾기(제목·수신·본문·번호) · 내 공문/전체 공문 · 미리보기 · 덮어쓰기 확인) + 공문 대장 「복사해서 새로 쓰기」(본문 없는 줄 = 「본문 없음」 막힘) · 주소 #letter/copy/<id> · DB 변경 없음
   - 2.26.0 · 2026-12-04 · 용역 관리번호(projects.mgmt_no 「26-101」 · contract_date) — 사급 101~ · 관급 201~ · 감리 301~(config PROJECT_NO), 2026 계약 66건 일괄 부여 · 저장할 때 자동(DB project_mgmt_no_assign) · 기술지원은 사급/관급 고르기(발주처로 미리) · 권한 키 project_no · 공정관리 목록·상세·찾기·관리번호순, 수금관리 표시·찾기·엑셀
   - 2.25.1 · 2026-12-04 · 수금관리 수금·지급 내역 맨 위 「구분별 수금」 — 관급·사급·감리·기술지원(+미분류) 카드(누르면 목록 거름) · 비중 막대 · 월별 표(만원, 엑셀 원) · config PERF.SPLIT
@@ -224,6 +225,13 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 공정관리 주간보고 인쇄 — A4 가로 기본 + A3 선택 (2026-12-07, v2.27.1, sysbar.js `?v=2026120701`)
+- 인쇄 단추 옆 용지 고르기 [A4 가로][A3 세로] — 기본 = config **`WEEKLY_PRINT_PAPER`**('A4'), 고른 값은 이 PC localStorage `SESSION_PREFIX + '_weekly_print_paper'`. 단추 「🖨 A3 인쇄」 → 「🖨 인쇄」.
+  A4 가로와 A3 세로는 폭이 같아(297mm) 표 열·글자(7pt) 크기가 그대로이고 A3 1장 분량이 A4 2장으로 나뉜다(축소 인쇄 없음).
+- **@page 는 정적 CSS 에 두지 않는다** — project.html `weeklyPageCss(paper, 문구)` 가 만든 글을 handlePrint 가 `<style id="weekly-print-page">` 에 넣는다(있으면 바꿔 끼움). 여백 위·좌·우 8mm, 아래 11mm(쪽 번호 자리).
+  쪽 번호 = `@bottom-center` `counter(page)/counter(pages)`, 주차 문구는 `cssStr` 로 따옴표·역슬래시 처리. `.ptbl thead{display:table-header-group}` 로 쪽마다 머리글, 행은 쪽 사이에서 안 쪼개짐.
+- 헤드리스 Edge(= 데스크탑 앱 WebView2 엔진)·Chrome 각 10/10, PDF 분석(쪽 크기·쪽 번호·머리글·행 번호 연속·글자 크기 같음) — 저장소 밖 `security-fix/print_paper_test/`. 감리 제외 회귀 10/10. 백업 `backup/*_20261207.*`.
 
 ### 공문 「지난 공문 불러오기」 + 대장 「복사해서 새로 쓰기」 (2026-12-04, v2.27.0, sysbar.js `?v=2026120403`)
 - **복사 = 한 함수**: docs.html `LetterView.copyFrom(row)`(= 예전 대장 「복사」의 `openEdit(row, true)`) → `LetterWrite` 가 `ltFromRow(row, true)` 로 채움. 부르는 곳 = 작성 화면 「📂 지난 공문 불러오기」 창(`LetterPickDialog`) ·

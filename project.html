@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120403"></script>
+<script src="sysbar.js?v=2026120701"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -160,7 +160,7 @@ button{cursor:pointer}
 #print-area{display:none}
 @media print{
   #print-area{display:block;font-family:'Noto Sans KR',sans-serif}
-  @page{size:A3 portrait;margin:8mm}
+  /* @page(용지·쪽 번호)는 handlePrint 가 <style id="weekly-print-page"> 로 넣는다(A4 가로 / A3 세로, 2026-12-07) */
   body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .print-header{text-align:center;margin-bottom:6px}
   .print-title{font-size:13pt;font-weight:900;color:#0f172a}
@@ -172,7 +172,8 @@ button{cursor:pointer}
   .ptbl td{padding:2px 3px;border:0.5px solid #ddd;font-size:7pt;vertical-align:middle;word-break:keep-all;overflow-wrap:break-word;line-height:1.3}
   .ptbl .tc{text-align:center}
   .ptbl tr.stopped td{background:#f5f5f5}
-  .ptbl tr{page-break-inside:avoid}
+  .ptbl thead{display:table-header-group}
+  .ptbl tr{page-break-inside:avoid;break-inside:avoid}
 }
 
 /* ── LOGIN ── */
@@ -788,6 +789,19 @@ function App() {
 }
 
 // ─── Weekly Report ───
+// ── 주간보고 인쇄 용지 (2026-12-07) ──
+//   A4 = A4 가로(297×210), A3 = A3 세로(297×420). 둘 다 폭이 297mm 라 표 열·글자 크기가 같고, A3 1장 분량이 A4 2장으로 나뉜다.
+const WEEKLY_PAPER_KEY = ((window.APP_CONFIG && APP_CONFIG.SESSION_PREFIX) || 'kwanbo') + '_weekly_print_paper';
+const normPaper = (v) => (v === 'A3' ? 'A3' : 'A4');
+// CSS 문자열("…") 안에 넣을 글자: 역슬래시·따옴표·줄바꿈 처리
+const cssStr = (s) => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ');
+function weeklyPageCss(paper, footText) {
+  const size = normPaper(paper) === 'A3' ? 'A3 portrait' : 'A4 landscape';
+  return '@media print{@page{size:' + size + ';margin:8mm 8mm 11mm 8mm;' +
+    '@bottom-center{content:"' + cssStr(footText) + ' · " counter(page) "/" counter(pages);' +
+    "font-family:'Noto Sans KR',sans-serif;font-size:7pt;color:#64748b;vertical-align:middle}}}";
+}
+
 function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
   const [projects, setProjects] = useState([]);
   const [reports, setReports] = useState([]);
@@ -798,6 +812,17 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
   const [loading, setLoading] = useState(true);
   const [allMembers, setAllMembers] = useState([]);
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' && Sysbar.isMobile());
+  // 인쇄 용지(A4 가로 / A3 세로, 2026-12-07) — 이 PC 에 기억, 없으면 config WEEKLY_PRINT_PAPER
+  const [printPaper, setPrintPaper] = useState(() => {
+    let v = '';
+    try { v = localStorage.getItem(WEEKLY_PAPER_KEY) || ''; } catch (e) { v = ''; }
+    return normPaper(v || APP_CONFIG.WEEKLY_PRINT_PAPER);
+  });
+  const changePaper = (v) => {
+    const n = normPaper(v);
+    setPrintPaper(n);
+    try { localStorage.setItem(WEEKLY_PAPER_KEY, n); } catch (e) { /* 저장 못 해도 이번 화면은 그 값으로 */ }
+  };
   const [openInputId, setOpenInputId] = useState(null);   // PC 인라인 입력 패널
   const [weeklyModal, setWeeklyModal] = useState(null);   // 모바일 모달
 
@@ -1082,6 +1107,10 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
           <table class="ptbl">${colgroup}<thead>${tableHead}</thead><tbody>${rows}</tbody></table>
         </div>
       </div>`;
+    // 용지·쪽 번호(@page) — 있으면 바꿔 끼움
+    let pageStyle = document.getElementById('weekly-print-page');
+    if (!pageStyle) { pageStyle = document.createElement('style'); pageStyle.id = 'weekly-print-page'; document.head.appendChild(pageStyle); }
+    pageStyle.textContent = weeklyPageCss(printPaper, '주간 공정 보고서 · ' + (selWeek ? weekLabel(selWeek) : ''));
     const body = document.body;
     const allChildren = Array.from(body.children);
     allChildren.forEach(c => { if (c.id !== 'print-area') c.style.display = 'none'; });
@@ -1099,7 +1128,14 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
       <div style={{ marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
           <h2 className="section-title" style={{ margin: 0 }}>📋 주간 공정 보고</h2>
-          <button className="btn btn-primary btn-sm" onClick={handlePrint}>🖨 A3 인쇄</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <select value={printPaper} onChange={e => changePaper(e.target.value)} title="인쇄 용지" aria-label="인쇄 용지"
+              style={{ height: 30, padding: '0 6px', border: '1px solid #cbd5e1', borderRadius: 6, fontSize: 12, background: '#fff', color: '#334155' }}>
+              <option value="A4">A4 가로</option>
+              <option value="A3">A3 세로</option>
+            </select>
+            <button className="btn btn-primary btn-sm" onClick={handlePrint}>🖨 인쇄</button>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button className="btn btn-secondary btn-sm" onClick={() => { const i = allWeeks.indexOf(selWeek); if (i < allWeeks.length - 1) setSelWeek(allWeeks[i+1]); }}>◀</button>
