@@ -628,6 +628,13 @@
 - 글꼴은 나눔고딕 고정(표지 글꼴 선택 숨김). PC(맑은 고딕·FreeType 2.13)와 글자 테두리 픽셀만 조금 다르다(사진·배치·쪽수·슬라이드 수는 같음).
 - 화이트라벨 한계: 엔진 안 PPTX 작성자·State 기본 발주처는 엔진 값 그대로(엔진 무수정 원칙) — 화면 기본값은 config 로 덮는다. 백업 `backup/*_20261109*`.
 
+### ND갈피 1.0.9 — 내 도장: 등록 · PDF 도장 찍기 · 날인 기록 (2026-12-07, 웹 = galpi/1.0.9 · latest.json · galpi/index.html)
+- 일반 기능(회사 값 없음 · 비밀번호 없음): 「도구 ▾ → 내 도장」(설정 창에서도) = 도장 그림(PNG · JPG · BMP) 등록 — 흰 배경 투명화 슬라이더 · 자동/직접 자르기 · 이름 · 긴 변 mm(기본 18), PDF 오른쪽 클릭 「도장 찍기」 = 미리 보기 창에서 놓기 · 끌기 · 크기 · 모든 쪽 같은 자리 · Ctrl+Z → 같은 폴더 「원본이름_날인.pdf」(원본 그대로, 실행 취소 기록).
+  암호 · 편집 제한 · 손상 PDF = 「이 PDF에는 도장을 찍을 수 없어요」. 설정 `files.tools.stamp { enabled, defaultMm, logMax }`. 화면 `explorer/ui/files/stamp.js` · 보관 `explorer/src/stamp.rs`(desktop-app).
+- **보안 = 등록한 Windows 사용자만**: `%APPDATA%\com.nadntech.galpi\stamps\` 의 목록 · 그림 · 날인 기록(최근 1,000건) 모두 DPAPI(CurrentUser) 암호문만 — 다른 계정 · 다른 PC = 「이 PC·이 사용자에서 등록한 도장이 아니에요」 안내 후 무시(지우지 않음). 서버 전송 없음.
+  관보ERP 조직 설정 tools 에 stamp 키가 없어도 켜짐(빠진 키 = 켬) → 관보ERP 는 바꾸지 않음. 사용권 계약(EULA)도 바꾸지 않음(책임 문장은 도움말 · 내 도장 창에).
+- 보고서 = 저장소 밖 `security-fix\report_desktop.md` 「18단계」, 캡처 `security-fix\report_galpi_1.0.9\`. 시험 t18 18/18(22초) · 배포형 t1ui 15/15. desktop-app ac75fc9(GitHub 백업). 백업 `backup/CLAUDE_20261207.md` · 저장소 밖 `kbsys\backup\galpi_1.0.8\`.
+
 ### ND갈피 1.0.8 · 관보ERP 1.4.10 — 실행 파일 열기: 막기 → 확인 후 실행 (2026-12-04, 웹 = galpi/1.0.8 · desktop/1.4.10 · latest.json 둘 · galpi/index.html)
 - 설정 `files.executables { ask, block, confirm }`(기본 = 예전 막기 37개 전부 ask, block 없음). ask = 「실행 파일이에요 — 이름 / 실행할까요?」 [취소][실행](처음 포커스 취소, 네트워크 위치면 한 줄 더), block = 열지 않음(둘 다면 block).
   열기 경로 전부(두 번 클릭 · Enter · 「열기」 · 도구 결과 · Windows 메뉴 열기·관리자 권한 실행 → 새 명령 `files_shell_exec`) 같은 확인. Rust `files_open` 도 ask 를 확인 없이 받으면 거절.

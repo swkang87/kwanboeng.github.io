@@ -1,11 +1,11 @@
 {
-  "version": "1.0.8",
-  "notes": "실행 파일(exe 등)을 막지 않고 「실행할까요?」 확인 뒤 실행 · 설정에서 묻기 끄기",
-  "pub_date": "2026-12-04T07:45:44Z",
+  "version": "1.0.9",
+  "notes": "내 도장 — 도장 그림을 등록해 두고 PDF 에 찍기(이 Windows 사용자만, 암호화 보관) · 날인 기록",
+  "pub_date": "2026-12-07T00:43:38Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQUhET2x1Z3plYkJPL05tdHhtQW5EQklTZlBSbjJUTWNnV0dnd2MyYjVsUVhBRjFFS0M2TU45UmRUWU1zdkxVbThSYWdNb3FSWjVaUU1XMVJlNTJsclFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzcwMzQzCWZpbGU6TkTqsIjtlLxfMS4wLjhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC44CmpKSzdkNEdra0hVeXVlSWVqMitkaGtyajZUWjU1UHkrajVGNThpOHlDeXFRWW9HODY3N3hYRnd1RUhrN2VpSWFmUmhKdE40ZTUrQ2k4QUcra3hTS0JnPT0K",
-      "url": "https://kwanboeng.com/galpi/1.0.8/ndgalpi_1.0.8_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaDBiL0pQazZtQU51dDE2WTB1SEF3ZVJjY1NjMlJKdGh1bTFOUU5UdjZSUzRRSmxrVVBCaWZNVDVaQlVlMFRvMUMrajRXcUlUd2tNQXltbHg4QnN3VDRsVEFHOVFmTlFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjA0MjE3CWZpbGU6TkTqsIjtlLxfMS4wLjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjEuMC45CjNNS3JnV1VmeDhiZzBlL1hCTkJwZS9GblYvSjBCWGFKOG5RTmdldlBWZEdrM3B4YlllZFMrZ0tia0pCMFYyVk5ZaEp6MDJYMXBpU09lWlYwTGVrdEN3PT0K",
+      "url": "https://kwanboeng.com/galpi/1.0.9/ndgalpi_1.0.9_x64-setup.exe"
     }
   }
 }
