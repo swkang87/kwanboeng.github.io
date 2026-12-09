@@ -104,6 +104,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.28.2 · 2026-12-09 · 수금관리 「PM 100% 자동」 = 그해 기여율 줄이 하나도 없을 때만(200% 겹침 해소 — 26-203 · 철마면) · 기여도에 그해 재직한 퇴사자 포함(PM·관리부 직원 추가 「(퇴사)」, DB contrib_can_receive)
   - 2.28.1 · 2026-12-09 · 내 용역 후속 — 대상 제외 규칙 설정(분류 · 업무 구분(감리) · PM 없는 용역, 2026 = 50건) · 안내 상자 제목 DB 설정(기본 「용역 실적 입력 안내」, 관리팀 수정 가능) · 퇴사자 PM 윤종수 → 장용기 3건
   - 2.28.0 · 2026-12-09 · 업무관리 「내 용역」(contrib.html) — 용역별 기여도 3단계: 팀원 본인 입력(~팀원 마감) → PM 조정(합계 100%, PM 기간) → 관리부 최종·확정(수금관리 기여율 반영) · 이익 = 그해 수금 − 외주비 · 직원별 합산·엑셀·기록 · 기간·공지 DB 설정 · 권한 키 contrib_admin
   - 2.27.1 · 2026-12-07 · 공정관리 주간보고 인쇄 — 용지 고르기(A4 가로 기본 · A3 세로, config WEEKLY_PRINT_PAPER, 이 PC 기억) · 단추 「🖨 인쇄」 · 쪽마다 머리글 반복 · 쪽 아래 「주간 공정 보고서 · 주차 · 쪽/전체」(@page @bottom-center)
@@ -229,7 +230,7 @@
 
 ## ✅ 완료된 작업
 
-### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0 · v2.28.1, sysbar.js `?v=2026120902`)
+### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0 ~ v2.28.2, sysbar.js `?v=2026120903`)
 - **화면 = `contrib.html`**(업무관리 하위 — `SECTION_TABS.worklog` 의 `contrib`, url 항목, 협력업체 제외). 탭 주소 `#mine`(전원) · `#pm`(대상 용역 중 내가 PM 인 것이 있을 때) · `#admin`(`contrib_admin`). 권한·목록을 읽은 뒤에 주소 검사.
   이름·안내·새 연도 제외 분류 = config **`CONTRIB`**(`MENU_LABEL` · `DEFAULT_NOTICE` · `EXCLUDE_CATEGORIES` · `EXCEL_PREFIX`). **연도·기간·공지 문구·제외 분류 = DB `contribution_periods`**(관리부 화면 「기간 · 공지 설정」, 다른 연도를 넣으면 새로 만듦) — 코드에 날짜·연도 없음.
 - **대상 용역 = DB `contrib_target_ids(연도)` 한 곳**(목록·입력·현황 함수가 모두 이것): 그해 수금 줄(외주비만 줄 제외)이 있고 − 제외 분류(`exclude_categories`, `projects.category`) − 제외 업무 구분(`exclude_work_types`, `projects.work_type`) − `exclude_no_pm` 이면 PM 없는 용역.
@@ -238,9 +239,10 @@
 - **값 = `contribution_entries`(year · project_id · user_id · stage self/pm/final · percent, 유일)**. 쓰기는 함수로만(표에 쓰기 권한·정책 없음):
   `contrib_save_self`(본인, 팀원 마감일까지, 0·빈칸 = 지움, 합계 강제 없음) · `contrib_save_pm`(그 용역 `projects.pm_id` 본인 + PM 기간 안, **합계 100%**) · `contrib_save_final`(contrib_admin, 기간 제한 없음, **합계 100%**) — 확정된 용역은 모두 거부.
   보기 RLS = 팀원 본인 self 만 / PM = 담당 용역의 self·pm(최종 안 보임) / contrib_admin = 전부. 이익·현황 = `contrib_admin_overview`(그해 수금 − 그해 외주지출, 기타경비·급여 안 뺌).
-- **확정 = `contrib_finalize`**(contrib_admin, 최종 합 100%): 용역별 잠금(`contribution_projects.finalized`) + **수금관리 `performance` 그 용역·연도를 최종값으로 덮어씀**(최종값에 없는 사람 0, PM 줄이 없으면 PM 0 — 수금관리 「PM 100% 자동」이 끼지 않게, 지우지 않음).
+- **확정 = `contrib_finalize`**(contrib_admin, 최종 합 100%): 용역별 잠금(`contribution_projects.finalized`) + **수금관리 `performance` 그 용역·연도를 최종값으로 덮어씀**(최종값에 없는 사람 0, PM 줄이 없으면 PM 0 — 2.28.2 규칙에선 없어도 되지만 예전 화면 사본이 남아 있을 때를 위해 유지, 지우지 않음).
+  **기여도를 받을 수 있는 직원 = DB `contrib_can_receive(직원, 연도)` 한 곳**(협력업체 아님 + 퇴사일 없음 또는 그해 1/1 이후 — 그해 재직한 퇴사자 포함, 2.28.2). PM·최종 입력(`contrib_replace_stage`)과 확정이 이것을 쓰고, 화면 `canReceive` 가 같은 규칙(목록에 「(퇴사)」, 재직자 다음).
   반영 전 값 = `perf_before` + 기록. **확정 해제 = `contrib_unfinalize`(관리자만)** — 「수금관리 기여율도 확정 전 값으로」를 고르면 되돌림. 기록 = `contribution_logs`(추가만 — 수정·삭제 트리거로 막음, 보기 contrib_admin).
-- DB 저장소 밖 `security-fix/241~244_contrib_*`(시험 66/66 적용 전·후, 시험 값 전부 되돌림, psql 적용이라 MCP 이주 목록에 없음) · 2차 `245~250_contrib2_*`(제외 규칙·제목 + PM 교체 247, 시험 27/27, 롤백 248). 헤드리스(가짜 DB) 47/47 — `security-fix/contrib_test/`, 캡처 `security-fix/contrib_caps/`. 백업 `backup/*_20261209.*`.
+- DB 저장소 밖 `security-fix/241~244_contrib_*`(시험 66/66 적용 전·후, 시험 값 전부 되돌림, psql 적용이라 MCP 이주 목록에 없음) · 2차 `245~250_contrib2_*`(제외 규칙·제목 + PM 교체 247, 시험 27/27, 롤백 248) · 3차 `251~254`(251 = PM 자동 규칙 전/후 점검, 252 퇴사자 판정 함수, 시험 17/17, 롤백 253). 헤드리스(가짜 DB) 47/47 + 3차 12/12(`run3.mjs`) — `security-fix/contrib_test/`, 캡처 `security-fix/contrib_caps/`. 백업 `backup/*_20261209.*`.
 
 ### 공정관리 주간보고 인쇄 — A4 가로 기본 + A3 선택 (2026-12-07, v2.27.1, sysbar.js `?v=2026120701`)
 - 인쇄 단추 옆 용지 고르기 [A4 가로][A3 세로] — 기본 = config **`WEEKLY_PRINT_PAPER`**('A4'), 고른 값은 이 PC localStorage `SESSION_PREFIX + '_weekly_print_paper'`. 단추 「🖨 A3 인쇄」 → 「🖨 인쇄」.
@@ -380,13 +382,13 @@
   - `perm_default_for`: `tax` 를 팀장 분기에서 빼 기본 = admin + 관리팀. 시험 63/63(동치·역할, 전부 롤백).
 - **화면 admin-perf.html**(탭 = 주소 `#status` `#settle` `#entries` `#tax` `#perf`, 뒤로 가기 = 앞 탭):
   - **계산은 `buildLedger()` 한 곳** — 미수 = 계약 − 기수금 − 누적수금(계약금액 있을 때만), 지급할 외주비 = 외주계약(`contracts.expected_outsource`) − 누적 외주지급,
-    순수익(누적) = 누적수금 − 외주비 − 기타경비, 그해 순실적 = 그해 수금 − 외주비 − 기타경비(계약 한도 = 계약 − 기수금 − 외주계약 으로 자름), 개인 실적 = 순실적 × 기여율(없으면 PM 100% 자동).
+    순수익(누적) = 누적수금 − 외주비 − 기타경비, 그해 순실적 = 그해 수금 − 외주비 − 기타경비(계약 한도 = 계약 − 기수금 − 외주계약 으로 자름), 개인 실적 = 순실적 × 기여율(**그 용역·그해 기여율 줄이 하나도 없을 때만** PM 100% 자동 — 판정 = `pmAutoNeeded(그해 줄들)` 한 함수, 2026-12-09 v2.28.2 전에는 「PM 줄이 없으면」이라 남의 100% + PM 100% = 200% 겹침이 있었음).
     미수·계약·외주 잔액은 **늘 전 기간**, 연도 선택은 그해 수금·지급·실적·세금계산서에만. 수금 줄 = `entry_type <> 'outsource_only'`(`isReceipt`).
     예상 수금 = `forecastMonth()`(입력값 + 종료일 기준 자동 — 그 프로젝트에 입력이 있으면 자동은 안 셈), 확인 필요 = `buildChecks()`, 매출 매칭 = `matchSales()`.
   - ① 현황(그해 수금·외주비·기타경비·순수익 / 미수·지급할 외주비 / 이번·다음 달 예상 수금 / 확인 필요 7묶음) ② 프로젝트 정산(목록 + 자세히 창: 받을 돈 · 나갈 돈 · 매출 세금계산서 ·
     수금 · 외주처별 지급 · 기타경비 · 예상 수금일 입력 · 변경 기록, 계약 입력 = contracts 표 그대로) ③ 수금·지급 내역(전체/용역수금/외주비지급/기타경비, 입력 창 셋 + 외주처 관리 창)
     ④ 세금계산서(목록 · 수금↔매출 매칭 · 매입↔외주지급 연결, 마이너스(수정) 세금계산서 = 「수정(상쇄) · 원 …」 표시만 하고 자동 매칭 제외) ⑤ 실적(직원·팀·프로젝트별 + 기여율 입력 — PM 입력 방식으로 바꿀 자리는 `PerfModal`).
-  - **새 수금은 `outsource_cost 0 · entry_type 'both'`** 로 저장하고, 그해 PM 기여율 100% 자동 저장은 그대로. 외주비는 수금 창에서 받지 않는다(외주지급 창).
+  - **새 수금은 `outsource_cost 0 · entry_type 'both'`** 로 저장하고, 그해 PM 기여율 100% 자동 저장은 **그해 기여율 줄이 하나도 없을 때만**(`pmAutoNeeded`, 2.28.2). 외주비는 수금 창에서 받지 않는다(외주지급 창).
   - 모든 목록에 엑셀(`exportXlsx` — 파일 이름 `PERF.EXCEL_PREFIX`). 분류 색·필터·업무 구분·지출 이름·외주처 종류 = config **`PERF`**. 화면 문구의 팀명 = `ADMIN_TEAM_NAME`.
     예전 복사 코드(VIEWS·getWeekDates·MiniCalendar·.wl-/.mcal-/.sal- CSS) 삭제.
 - 시험: 헤드리스(가짜 DB) 36/36 + 다른 화면 6/6 — 저장소 밖 `security-fix/perf_renewal_test/`(예전 화면 숫자 `old.json` 과 직원별 실적 비교 차이 0).

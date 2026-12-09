@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120902"></script>
+<script src="sysbar.js?v=2026120903"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -347,7 +347,10 @@ function findOffsetOriginal(iv, invoices) {
 //   지급할 외주비 = 외주계약(contracts.expected_outsource) − 누적 외주지급
 //   순수익(누적) = 누적수금 − 누적 외주지급 − 누적 기타경비
 //   그해 순실적  = 그해 수금 − 그해 외주지급 − 그해 기타경비, 계약 한도(계약 − 기수금 − 외주계약)로 자름
-//   개인 실적    = Σ 그해 순실적(한도) × 기여율 / 100, 그 해 돈이 오간 프로젝트에 PM 기여율이 없으면 PM 100%
+//   개인 실적    = Σ 그해 순실적(한도) × 기여율 / 100, 그 해 돈이 오간 프로젝트에 그해 기여율 줄이 하나도 없으면 PM 100%
+// 「PM 100% 자동」 판정은 이 함수 하나로(실적 계산 · 새 수금 저장 · 기여율 입력 창 기본값). 2026-12-09: PM 줄이 없을 때 → 그해 줄이 하나도 없을 때(다른 사람 100% + PM 100% = 200% 겹침 방지)
+//   pfRows = 그 프로젝트 · 그해 performance 줄들
+function pmAutoNeeded(pfRows) { return !pfRows || pfRows.length === 0; }
 function buildLedger(d) {
   var y = String(d.year), yNum = Number(d.year);
   var ctBy = new Map(); d.contracts.forEach(function(c) { ctBy.set(c.project_id, c); });
@@ -385,11 +388,11 @@ function buildLedger(d) {
     list.push(r);
   });
   // 실적 — 기여율 없으면 PM 100%(가상)
-  var perfKey = new Set();
-  d.perfs.forEach(function(pf) { if (pf.year === yNum) perfKey.add(pf.project_id + '|' + pf.user_id); });
   var effPerfs = d.perfs.filter(function(pf) { return pf.year === yNum; });
+  var perfBy = new Map();
+  effPerfs.forEach(function(pf) { var a = perfBy.get(pf.project_id); if (!a) { a = []; perfBy.set(pf.project_id, a); } a.push(pf); });
   list.forEach(function(r) {
-    if (!r.p.pm_id || !r.activeY || perfKey.has(r.p.id + '|' + r.p.pm_id)) return;
+    if (!r.p.pm_id || !r.activeY || !pmAutoNeeded(perfBy.get(r.p.id))) return;
     effPerfs.push({ project_id: r.p.id, user_id: r.p.pm_id, contribution_rate: 100, year: yNum, _auto: true });
   });
   var userTot = new Map();
@@ -528,7 +531,7 @@ function PerfModal({ projects, users, year, editItem, initForm, onClose, onSaved
             return {
               user_id: uid,
               name: uName(uid),
-              rate: ex ? ex.contribution_rate : (isPm ? 100 : 0),
+              rate: ex ? ex.contribution_rate : (isPm && pmAutoNeeded(existing) ? 100 : 0),
               existing: !!ex,
             };
           });
@@ -744,11 +747,11 @@ function ColModal({ item, projects, onClose, onSaved }) {
     q.then(function(r) {
       if (r.error || (!isNew && (!r.data || r.data.length === 0))) { setSaving(false); setErr('저장하지 못했어요: ' + (r.error ? r.error.message : '권한이 없거나 이미 지워진 줄')); return; }
       if (!isNew) { onSaved(); return; }
-      // 새 수금이면 그 해 PM 기여율 100% 자동 저장(지금 규칙 그대로)
+      // 새 수금이면 그 해 기여율 줄이 하나도 없을 때만 PM 100% 자동 저장(pmAutoNeeded)
       var proj = projects.find(function(p){ return p.id === f.project_id; });
       if (!proj || !proj.pm_id) { onSaved(); return; }
-      sb.from('performance').select('id').eq('project_id', f.project_id).eq('user_id', proj.pm_id).eq('year', colYear).then(function(chk) {
-        if (chk.data && chk.data.length > 0) { onSaved(); return; }
+      sb.from('performance').select('id').eq('project_id', f.project_id).eq('year', colYear).then(function(chk) {
+        if (chk.error || !pmAutoNeeded(chk.data)) { onSaved(); return; }
         sb.from('performance').insert({ project_id: f.project_id, user_id: proj.pm_id, contribution_rate: 100, year: colYear }).then(function() { onSaved(); });
       });
     });
@@ -1896,7 +1899,7 @@ function PerfView({ user }) {
     return (
       <div>
         <div style={{fontSize:11,color:'#94a3b8',margin:'0 2px 10px'}}>
-          순실적 = 그해 수금 − 외주비 − 기타경비, 계약 한도(계약 − 기수금 − 외주계약)를 넘지 않게 자름. 개인 실적 = 순실적 × 기여율. 기여율이 없으면 PM 100%(자동).
+          순실적 = 그해 수금 − 외주비 − 기타경비, 계약 한도(계약 − 기수금 − 외주계약)를 넘지 않게 자름. 개인 실적 = 순실적 × 기여율. 그해 기여율 줄이 하나도 없으면 PM 100%(자동).
         </div>
         <div className="g2">
           <div className="card" style={{marginBottom:0}}>

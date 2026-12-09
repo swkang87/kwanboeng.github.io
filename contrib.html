@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120902"></script>
+<script src="sysbar.js?v=2026120903"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -167,8 +167,12 @@ function exportXlsx(name, sheets) {
   XLSX.writeFile(wb, (CFG.EXCEL_PREFIX || '기여도') + '_' + name + '_' + Sysbar.dtDate(new Date().toISOString()) + '.xlsx');
 }
 function teamOf(u, teams) { if (!u || !u.team_id) return ''; var t = teams[u.team_id]; return t || ''; }
-function userLabel(u, teams) { if (!u) return '(알 수 없음)'; var t = teamOf(u, teams); return u.name + (t ? ' · ' + t : ''); }
-function userActive(u, today) { return u && u.role !== 'contractor' && (!u.leave_date || u.leave_date >= today); }
+// 퇴사 = 퇴사일 < 오늘(한국 시간 — DB is_active_user 와 같은 기준)
+function isRetired(u) { return !!(u && u.leave_date && u.leave_date < Sysbar.dtDate(new Date())); }
+function uName(u) { return u ? u.name + (isRetired(u) ? ' (퇴사)' : '') : '(알 수 없음)'; }
+function userLabel(u, teams) { if (!u) return '(알 수 없음)'; var t = teamOf(u, teams); return uName(u) + (t ? ' · ' + t : ''); }
+// 그해 기여도를 받을 수 있는 직원 = 협력업체 아님 + (퇴사일 없음 또는 그해 1월 1일 이후 퇴사) — DB contrib_can_receive 와 같은 규칙
+function canReceive(u, year) { return !!u && u.role !== 'contractor' && (!u.leave_date || u.leave_date >= year + '-01-01'); }
 
 function Toast({ t }) { if (!t) return null; return <div className={'cb-toast' + (t.err ? ' e' : '')} role="status">{t.msg}</div>; }
 function Confirm({ c, onClose }) {
@@ -287,9 +291,10 @@ function MineTab({ st, targets, setTargets, toast }) {
 }
 
 // 직원 고르기(추가)
-function AddPerson({ users, teams, exclude, today, onAdd }) {
-  var list = users.filter(function(u) { return userActive(u, today) && exclude.indexOf(u.id) < 0; })
-    .sort(function(a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
+function AddPerson({ users, teams, exclude, year, onAdd }) {
+  // 재직자 먼저, 그다음 그해 재직한 적이 있는 퇴사자(「(퇴사)」)
+  var list = users.filter(function(u) { return canReceive(u, year) && exclude.indexOf(u.id) < 0; })
+    .sort(function(a, b) { return (isRetired(a) - isRetired(b)) || String(a.name).localeCompare(String(b.name), 'ko'); });
   return (
     <select className="cb-in" value="" onChange={function(e) { if (e.target.value) onAdd(e.target.value); }} aria-label="참여 직원 추가">
       <option value="">+ 직원 추가</option>
@@ -367,7 +372,7 @@ function PmCard({ p, st, ents, users, teams, onSaved, toast }) {
         </table>
       </div>
       <div className="cb-bar" style={{ marginTop: 10, marginBottom: 0 }}>
-        {canEdit && <AddPerson users={users} teams={teams} today={st.today} exclude={rows.map(function(r) { return r.user_id; })}
+        {canEdit && <AddPerson users={users} teams={teams} year={st.year} exclude={rows.map(function(r) { return r.user_id; })}
           onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '' }]); }); }} />}
         <span style={{ flex: 1 }}></span>
         <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ' (100% 여야 저장)'}</span>
@@ -505,7 +510,7 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
       <div className="cb-bar" style={{ marginTop: 10, marginBottom: 0 }}>
         {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('pm'); }} disabled={!o.pm_n}>PM 값으로 채우기</button>}
         {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('self'); }} disabled={!o.self_n}>팀원 값으로 채우기</button>}
-        {canEdit && <AddPerson users={users} teams={teams} today={st.today} exclude={rows.map(function(r) { return r.user_id; })}
+        {canEdit && <AddPerson users={users} teams={teams} year={st.year} exclude={rows.map(function(r) { return r.user_id; })}
           onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '' }]); }); }} />}
         <span style={{ flex: 1 }}></span>
         <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ''}</span>
@@ -628,10 +633,10 @@ function AdminPeople({ st, ov, ents, users, teams }) {
   var sum = 0; list.forEach(function(x) { sum += x.total; });
   const [open, setOpen] = useState(null);
   function exp() {
-    var a = list.map(function(x) { var u = uById[x.id]; return [u ? u.name : x.id, teamOf(u, teams), x.n, Math.round(x.total)]; });
+    var a = list.map(function(x) { var u = uById[x.id]; return [u ? uName(u) : x.id, teamOf(u, teams), x.n, Math.round(x.total)]; });
     var b = [];
     list.forEach(function(x) { var u = uById[x.id]; x.items.forEach(function(it) {
-      b.push([u ? u.name : x.id, teamOf(u, teams), it.o.mgmt_no || '', it.o.name, it.o.profit, it.pct, Math.round(it.amt), it.o.finalized ? '확정' : '']); }); });
+      b.push([u ? uName(u) : x.id, teamOf(u, teams), it.o.mgmt_no || '', it.o.name, it.o.profit, it.pct, Math.round(it.amt), it.o.finalized ? '확정' : '']); }); });
     exportXlsx(st.year + '_직원별', [
       { name: '직원별 합산', header: ['직원','팀','용역 수','Σ 최종 기여도 × 이익(원)'], rows: a },
       { name: '상세', header: ['직원','팀','관리번호','용역명','이익','최종(%)','성과 몫(원)','확정'], rows: b }]);
@@ -655,7 +660,7 @@ function AdminPeople({ st, ov, ents, users, teams }) {
                 var u = uById[x.id], sel = open === x.id;
                 return [
                   <tr key={x.id} className={'click' + (sel ? ' sel' : '')} onClick={function() { setOpen(sel ? null : x.id); }}>
-                    <td>{u ? u.name : '(알 수 없음)'}</td><td className="cb-hide-m">{teamOf(u, teams)}</td>
+                    <td>{uName(u)}</td><td className="cb-hide-m">{teamOf(u, teams)}</td>
                     <td className="r num">{x.n}</td><td className="r num">{fmtWon(x.total)}</td>
                   </tr>,
                   sel ? <tr key={x.id + '-d'}><td colSpan={4}><div className="cb-detail">
