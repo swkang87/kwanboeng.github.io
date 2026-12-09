@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120903"></script>
+<script src="sysbar.js?v=2026120904"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -72,6 +72,12 @@ body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
 .cb-pin:disabled{background:#f8fafc;color:#64748b;}
 .cb-pin.bad{border-color:#dc2626;}
 .cb-saved{font-size:12px;color:#059669;font-weight:700;}
+.cb-act{flex-shrink:0;min-width:56px;display:flex;justify-content:flex-end;}
+.cb-nin{flex:0 1 280px;width:280px;font-size:13px;padding:7px 9px;}
+.cb-ncol{min-width:170px;}
+.cb-who{white-space:nowrap;}
+.cb-ncol .cb-nin{display:block;width:100%;max-width:300px;margin-top:4px;flex:none;}
+.cb-nt{font-size:11.5px;color:#64748b;line-height:1.45;margin-top:3px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;max-width:260px;}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap;}
 .r{text-align:right;}
 .cb-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
@@ -107,6 +113,9 @@ body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
 html.sys-m .cb-page{padding:12px 10px 60px;}
 html.sys-m .cb-row{flex-wrap:wrap;}
 html.sys-m .cb-inp{margin-left:auto;}
+html.sys-m .cb-row .cb-nin{order:5;flex:1 1 100%;width:auto;}
+html.sys-m .cb-ncol{min-width:150px;}
+html.sys-m .cb-act{min-width:0;}
 html.sys-m .cb-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
 html.sys-m .cb-hide-m{display:none;}
 </style>
@@ -125,6 +134,10 @@ const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KE
 const SysBar = Sysbar.createComponent(React);
 const CFG = (window.APP_CONFIG && APP_CONFIG.CONTRIB) || {};
 const MENU_LABEL = CFG.MENU_LABEL || '내 용역';
+// 「기여 내용」 글 칸(2026-12-09) — 이름·자리표시·최대 글자 수 = config CONTRIB.NOTE_*. DB 제약이 100자라 그보다 길게는 못 씀
+const NOTE_LABEL = CFG.NOTE_LABEL || '기여 내용';
+const NOTE_PH = CFG.NOTE_PLACEHOLDER || '';
+const NOTE_MAX = Math.min(Number(CFG.NOTE_MAX) || 100, 100);
 const LoginScreen = Sysbar.createLoginComponent(React, { subtitle: MENU_LABEL, blockedRoles: [] });
 const WD = ['일','월','화','수','목','금','토'];
 const EMPTY = [];   // 빈 목록(늘 같은 배열 — 입력 칸 초기화 effect 가 렌더마다 돌지 않게)
@@ -148,6 +161,13 @@ function parsePct(s) {
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return NaN;
   var v = Number(t);
   return (v >= 0 && v <= 100) ? v : NaN;
+}
+function cleanNote(s) { return String(s || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, NOTE_MAX); }
+function NoteText({ t }) { return t ? <div className="cb-nt" title={t}>{t}</div> : null; }
+function NoteIn({ v, onChange, disabled, label, onEnter }) {
+  return <input className="cb-in cb-nin" type="text" maxLength={NOTE_MAX} placeholder={NOTE_PH} value={v} disabled={disabled}
+    aria-label={label} onChange={function(e) { onChange(e.target.value); }}
+    onKeyDown={onEnter ? function(e) { if (e.key === 'Enter' && !e.nativeEvent.isComposing) onEnter(); } : undefined} />;
 }
 function sumPct(list) { var c = 0; list.forEach(function(v) { c += Math.round((Number(v) || 0) * 100); }); return c / 100; }
 function is100(list) { var c = 0; list.forEach(function(v) { c += Math.round((Number(v) || 0) * 100); }); return c === 10000; }
@@ -217,23 +237,31 @@ function Notice({ st }) {
 // ── ① 팀원: 내 용역 ──
 function MineRow({ p, st, onSaved, toast }) {
   var saved = p.my_percent === null || p.my_percent === undefined ? '' : fmtPct(p.my_percent);
+  var savedNote = p.my_note || '';
   const [v, setV] = useState(saved);
+  const [n, setN] = useState(savedNote);
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState(false);
   useEffect(function() { setV(saved); }, [saved]);
+  useEffect(function() { setN(savedNote); }, [savedNote]);
   var parsed = parsePct(v);
   var bad = typeof parsed === 'number' && isNaN(parsed);
-  var dirty = String(v).trim() !== saved;
+  var hasPct = String(v).trim() !== '';
+  // % 를 지우면 내용도 함께 지움(DB 도 줄째 지움)
+  var noteNow = hasPct ? cleanNote(n) : '';
+  var dirty = String(v).trim() !== saved || (hasPct && noteNow !== savedNote);
   function save() {
     if (!dirty || busy || bad || !st.self_open) return;
     setBusy(true);
-    sb.rpc('contrib_save_self', { p_year: st.year, p_project: p.project_id, p_percent: parsed }).then(function(r) {
+    sb.rpc('contrib_save_self', { p_year: st.year, p_project: p.project_id, p_percent: parsed, p_note: noteNow }).then(function(r) {
       setBusy(false);
       if (r.error) { toast(errText(r.error), true); return; }
-      onSaved(p.project_id, r.data && r.data.percent !== undefined ? r.data.percent : parsed);
+      var d = r.data || {};
+      onSaved(p.project_id, d.percent !== undefined ? d.percent : parsed, d.note !== undefined ? d.note : (noteNow || null));
       setFlash(true); setTimeout(function() { setFlash(false); }, 1500);
     });
   }
+  function revert() { setV(saved); setN(savedNote); }
   return (
     <div className={'cb-row' + (saved ? ' has' : '')}>
       <div className="cb-main">
@@ -244,8 +272,11 @@ function MineRow({ p, st, onSaved, toast }) {
         <input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" placeholder="—" value={v}
           aria-label={p.name + ' 내 기여도(%)'} disabled={!st.self_open || busy}
           onChange={function(e) { setV(e.target.value); }}
-          onKeyDown={function(e) { if (e.key === 'Enter') save(); if (e.key === 'Escape') setV(saved); }} />
+          onKeyDown={function(e) { if (e.key === 'Enter') save(); if (e.key === 'Escape') revert(); }} />
         <span>%</span>
+      </div>
+      {hasPct && <NoteIn v={n} onChange={setN} disabled={!st.self_open || busy} label={p.name + ' ' + NOTE_LABEL} onEnter={save} />}
+      <div className="cb-act">
         {st.self_open && dirty
           ? <button className="btn btn-p btn-sm" disabled={busy || bad} onClick={save}>{parsed === null ? '지우기' : '저장'}</button>
           : (flash ? <span className="cb-saved">저장됨 ✓</span> : null)}
@@ -263,8 +294,8 @@ function MineTab({ st, targets, setTargets, toast }) {
     if (!qq) return true;
     return [p.name, p.client, p.pm_name, p.mgmt_no].some(function(x) { return x && String(x).toLowerCase().indexOf(qq) >= 0; });
   });
-  function onSaved(pid, pct) {
-    setTargets(function(list) { return list.map(function(p) { return p.project_id === pid ? Object.assign({}, p, { my_percent: pct }) : p; }); });
+  function onSaved(pid, pct, note) {
+    setTargets(function(list) { return list.map(function(p) { return p.project_id === pid ? Object.assign({}, p, { my_percent: pct, my_note: pct === null ? null : note }) : p; }); });
   }
   return (
     <div className="cb-card">
@@ -273,7 +304,7 @@ function MineTab({ st, targets, setTargets, toast }) {
         <span className="cb-note">입력한 용역 <b>{mineN}</b>개</span>
       </div>
       {!st.self_open && <div className="cb-al w">팀원 입력 기간이 끝났어요. 입력한 값은 PM 이 보고 조정합니다(보기만 할 수 있어요).</div>}
-      {st.self_open && <div className="cb-al i">참여한 용역에만 본인 기여도(%)를 넣고 [저장] 또는 Enter. 지우려면 칸을 비우고 [지우기]. 금액은 보이지 않아요.</div>}
+      {st.self_open && <div className="cb-al i">참여한 용역에만 본인 기여도(%)와 {NOTE_LABEL}(선택, {NOTE_MAX}자까지)을 넣고 [저장] 또는 Enter. 지우려면 칸을 비우고 [지우기]. 금액은 보이지 않아요.</div>}
       <div className="cb-bar">
         <input className="cb-in cb-search" type="search" placeholder="용역명 · 발주처 · PM · 관리번호 찾기" value={q} onChange={function(e) { setQ(e.target.value); }} />
         <div className="cb-chips">
@@ -308,16 +339,17 @@ function PmCard({ p, st, ents, users, teams, onSaved, toast }) {
   var self = ents.filter(function(e) { return e.stage === 'self'; });
   var pm = ents.filter(function(e) { return e.stage === 'pm'; });
   function initRows() {
-    var ids = [], vals = {};
-    pm.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) ids.push(e.user_id); vals[e.user_id] = fmtPct(e.percent); });
-    self.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) { ids.push(e.user_id); vals[e.user_id] = pm.length ? '' : fmtPct(e.percent); } });
-    return ids.map(function(id) { return { user_id: id, v: vals[id] }; });
+    var ids = [], vals = {}, notes = {};
+    pm.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) ids.push(e.user_id); vals[e.user_id] = fmtPct(e.percent); notes[e.user_id] = e.note || ''; });
+    // 처음(PM 값 없음)은 팀원 값·내용으로 미리 채움 — 팀원 원문은 그대로 남고, 저장하면 PM 값·PM 내용이 됨
+    self.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) { ids.push(e.user_id); vals[e.user_id] = pm.length ? '' : fmtPct(e.percent); notes[e.user_id] = pm.length ? '' : (e.note || ''); } });
+    return ids.map(function(id) { return { user_id: id, v: vals[id], n: notes[id] || '' }; });
   }
   const [rows, setRows] = useState(initRows);
   const [busy, setBusy] = useState(false);
   useEffect(function() { setRows(initRows()); }, [ents]);
   var uById = {}; users.forEach(function(u) { uById[u.id] = u; });
-  var selfBy = {}; self.forEach(function(e) { selfBy[e.user_id] = e.percent; });
+  var selfBy = {}, selfNote = {}; self.forEach(function(e) { selfBy[e.user_id] = e.percent; selfNote[e.user_id] = e.note || ''; });
   var pmBy = {}; pm.forEach(function(e) { pmBy[e.user_id] = e.percent; });
   var used = rows.filter(function(r) { return String(r.v).trim() !== ''; });
   var anyBad = used.some(function(r) { return isNaN(parsePct(r.v)); });
@@ -325,13 +357,13 @@ function PmCard({ p, st, ents, users, teams, onSaved, toast }) {
   var total = anyBad ? NaN : sumPct(vals);
   var ok = !anyBad && used.length > 0 && is100(vals);
   var canEdit = st.pm_open;
-  var dirty = JSON.stringify(used.map(function(r) { return [r.user_id, parsePct(r.v)]; }).sort()) !==
-              JSON.stringify(pm.map(function(e) { return [e.user_id, Number(e.percent)]; }).sort());
-  function setV(uid, v) { setRows(function(rs) { return rs.map(function(r) { return r.user_id === uid ? { user_id: uid, v: v } : r; }); }); }
+  var dirty = JSON.stringify(used.map(function(r) { return [r.user_id, parsePct(r.v), cleanNote(r.n)]; }).sort()) !==
+              JSON.stringify(pm.map(function(e) { return [e.user_id, Number(e.percent), e.note || '']; }).sort());
+  function setF(uid, k, v) { setRows(function(rs) { return rs.map(function(r) { if (r.user_id !== uid) return r; var x = Object.assign({}, r); x[k] = v; return x; }); }); }
   function save() {
     if (!ok || busy) return;
     setBusy(true);
-    var payload = used.map(function(r) { return { user_id: r.user_id, percent: parsePct(r.v) }; });
+    var payload = used.map(function(r) { return { user_id: r.user_id, percent: parsePct(r.v), note: cleanNote(r.n) }; });
     sb.rpc('contrib_save_pm', { p_year: st.year, p_project: p.project_id, p_rows: payload }).then(function(r) {
       setBusy(false);
       if (r.error) { toast(errText(r.error), true); return; }
@@ -352,17 +384,18 @@ function PmCard({ p, st, ents, users, teams, onSaved, toast }) {
       {!pm.length && self.length > 0 && <div className="cb-al i">팀원 입력값으로 미리 채웠어요. 조정한 뒤 [PM 값 저장]을 눌러야 PM 값이 됩니다. 칸을 비우면 그 사람은 빠져요.</div>}
       <div className="cb-scroll">
         <table className="cb-tbl">
-          <thead><tr><th>직원</th><th className="r">팀원 입력</th><th className="r">PM 값</th><th></th></tr></thead>
+          <thead><tr><th>직원</th><th>팀원 입력 · {NOTE_LABEL}</th><th>PM 값 · {NOTE_LABEL}</th><th></th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={4} className="cb-note">아직 입력한 팀원이 없어요. 아래에서 참여 직원을 추가해 주세요.</td></tr>}
             {rows.map(function(r) {
               var bad = String(r.v).trim() !== '' && isNaN(parsePct(r.v));
               return (
                 <tr key={r.user_id}>
-                  <td>{userLabel(uById[r.user_id], teams)}</td>
-                  <td className="r num">{selfBy[r.user_id] !== undefined ? fmtPct(selfBy[r.user_id]) + '%' : '—'}</td>
-                  <td className="r"><span className="num"><input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" value={r.v} disabled={!canEdit || busy}
-                    aria-label={(uById[r.user_id] ? uById[r.user_id].name : '') + ' PM 기여도(%)'} onChange={function(e) { setV(r.user_id, e.target.value); }} /> %</span></td>
+                  <td className="cb-who">{userLabel(uById[r.user_id], teams)}</td>
+                  <td className="cb-ncol"><span className="num">{selfBy[r.user_id] !== undefined ? fmtPct(selfBy[r.user_id]) + '%' : '—'}</span><NoteText t={selfNote[r.user_id]} /></td>
+                  <td className="cb-ncol"><span className="num"><input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" value={r.v} disabled={!canEdit || busy}
+                    aria-label={(uById[r.user_id] ? uById[r.user_id].name : '') + ' PM 기여도(%)'} onChange={function(e) { setF(r.user_id, 'v', e.target.value); }} /> %</span>
+                    {(canEdit || r.n) && <NoteIn v={r.n} disabled={!canEdit || busy} label={(uById[r.user_id] ? uById[r.user_id].name : '') + ' PM ' + NOTE_LABEL} onChange={function(v) { setF(r.user_id, 'n', v); }} />}</td>
                   <td className="r">{canEdit && selfBy[r.user_id] === undefined &&
                     <button className="btn btn-s btn-sm" onClick={function() { setRows(function(rs) { return rs.filter(function(x) { return x.user_id !== r.user_id; }); }); }} aria-label="빼기">✕</button>}</td>
                 </tr>
@@ -373,7 +406,7 @@ function PmCard({ p, st, ents, users, teams, onSaved, toast }) {
       </div>
       <div className="cb-bar" style={{ marginTop: 10, marginBottom: 0 }}>
         {canEdit && <AddPerson users={users} teams={teams} year={st.year} exclude={rows.map(function(r) { return r.user_id; })}
-          onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '' }]); }); }} />}
+          onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '', n: '' }]); }); }} />}
         <span style={{ flex: 1 }}></span>
         <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ' (100% 여야 저장)'}</span>
         {canEdit && <button className="btn btn-p" disabled={!ok || busy || !dirty} onClick={save}>PM 값 저장</button>}
@@ -387,7 +420,7 @@ function PmTab({ st, targets, users, teams, toast }) {
   function load() {
     var ids = mine.map(function(p) { return p.project_id; });
     if (!ids.length) { setEnts([]); return; }
-    sb.from('contribution_entries').select('project_id,user_id,stage,percent').eq('year', st.year).in('project_id', ids).then(function(r) {
+    sb.from('contribution_entries').select('project_id,user_id,stage,percent,note').eq('year', st.year).in('project_id', ids).then(function(r) {
       if (r.error) { toast(errText(r.error), true); setEnts([]); return; }
       setEnts(r.data || []);
     });
@@ -416,13 +449,13 @@ function PmTab({ st, targets, users, teams, toast }) {
 
 // ── ③ 관리부 ──
 function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
-  var by = { self: {}, pm: {}, final: {} };
-  ents.forEach(function(e) { by[e.stage][e.user_id] = e.percent; });
+  var by = { self: {}, pm: {}, final: {} }, byN = { self: {}, pm: {}, final: {} };
+  ents.forEach(function(e) { by[e.stage][e.user_id] = e.percent; byN[e.stage][e.user_id] = e.note || ''; });
   function initRows() {
     var ids = [];
     ['final', 'pm', 'self'].forEach(function(s) { Object.keys(by[s]).forEach(function(id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
-    var hasFinal = Object.keys(by.final).length > 0;
-    return ids.map(function(id) { return { user_id: id, v: hasFinal ? (by.final[id] !== undefined ? fmtPct(by.final[id]) : '') : (by.pm[id] !== undefined ? fmtPct(by.pm[id]) : '') }; });
+    var src = Object.keys(by.final).length > 0 ? 'final' : 'pm';
+    return ids.map(function(id) { return { user_id: id, v: by[src][id] !== undefined ? fmtPct(by[src][id]) : '', n: byN[src][id] || '' }; });
   }
   const [rows, setRows] = useState(initRows);
   const [busy, setBusy] = useState(false);
@@ -435,18 +468,18 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
   var total = anyBad ? NaN : sumPct(vals);
   var ok = !anyBad && used.length > 0 && is100(vals);
   var finalIds = Object.keys(by.final);
-  var dirty = JSON.stringify(used.map(function(r) { return [r.user_id, parsePct(r.v)]; }).sort()) !==
-              JSON.stringify(finalIds.map(function(id) { return [id, Number(by.final[id])]; }).sort());
+  var dirty = JSON.stringify(used.map(function(r) { return [r.user_id, parsePct(r.v), cleanNote(r.n)]; }).sort()) !==
+              JSON.stringify(finalIds.map(function(id) { return [id, Number(by.final[id]), byN.final[id] || '']; }).sort());
   var finalOk = finalIds.length > 0 && is100(finalIds.map(function(id) { return by.final[id]; }));
   var locked = o.finalized;
   function fill(stage) {
     var ids = rows.map(function(r) { return r.user_id; });
-    setRows(ids.map(function(id) { return { user_id: id, v: by[stage][id] !== undefined ? fmtPct(by[stage][id]) : '' }; }));
+    setRows(ids.map(function(id) { return { user_id: id, v: by[stage][id] !== undefined ? fmtPct(by[stage][id]) : '', n: byN[stage][id] || '' }; }));
   }
   function saveFinal() {
     if (!ok || busy) return;
     setBusy(true);
-    sb.rpc('contrib_save_final', { p_year: st.year, p_project: o.project_id, p_rows: used.map(function(r) { return { user_id: r.user_id, percent: parsePct(r.v) }; }) }).then(function(r) {
+    sb.rpc('contrib_save_final', { p_year: st.year, p_project: o.project_id, p_rows: used.map(function(r) { return { user_id: r.user_id, percent: parsePct(r.v), note: cleanNote(r.n) }; }) }).then(function(r) {
       setBusy(false);
       if (r.error) { toast(errText(r.error), true); return; }
       toast('최종 기여도를 저장했어요'); onChanged();
@@ -477,6 +510,7 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
       } });
   }
   var canEdit = !locked;
+  function setF(uid, k, v) { setRows(function(rs) { return rs.map(function(x) { if (x.user_id !== uid) return x; var y = Object.assign({}, x); y[k] = v; return y; }); }); }
   return (
     <div className="cb-detail">
       <div className="cb-sub" style={{ marginBottom: 8 }}>
@@ -485,7 +519,7 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
       </div>
       <div className="cb-scroll">
         <table className="cb-tbl">
-          <thead><tr><th>직원</th><th className="r">팀원</th><th className="r">PM</th><th className="r">최종</th><th className="r cb-hide-m">성과 몫(참고)</th><th></th></tr></thead>
+          <thead><tr><th>직원</th><th>팀원 · {NOTE_LABEL}</th><th>PM · {NOTE_LABEL}</th><th>최종 · {NOTE_LABEL}</th><th className="r cb-hide-m">성과 몫(참고)</th><th></th></tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={6} className="cb-note">입력된 값이 없어요. [+ 직원 추가]로 최종값을 넣을 수 있어요.</td></tr>}
             {rows.map(function(r) {
@@ -493,11 +527,12 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
               var bad = String(r.v).trim() !== '' && isNaN(pv);
               return (
                 <tr key={r.user_id}>
-                  <td>{userLabel(uById[r.user_id], teams)}</td>
-                  <td className="r num">{by.self[r.user_id] !== undefined ? fmtPct(by.self[r.user_id]) + '%' : '—'}</td>
-                  <td className="r num">{by.pm[r.user_id] !== undefined ? fmtPct(by.pm[r.user_id]) + '%' : '—'}</td>
-                  <td className="r"><span className="num"><input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" value={r.v} disabled={!canEdit || busy}
-                    aria-label="최종 기여도(%)" onChange={function(e) { var v = e.target.value; setRows(function(rs) { return rs.map(function(x) { return x.user_id === r.user_id ? { user_id: x.user_id, v: v } : x; }); }); }} /> %</span></td>
+                  <td className="cb-who">{userLabel(uById[r.user_id], teams)}</td>
+                  <td className="cb-ncol"><span className="num">{by.self[r.user_id] !== undefined ? fmtPct(by.self[r.user_id]) + '%' : '—'}</span><NoteText t={byN.self[r.user_id]} /></td>
+                  <td className="cb-ncol"><span className="num">{by.pm[r.user_id] !== undefined ? fmtPct(by.pm[r.user_id]) + '%' : '—'}</span><NoteText t={byN.pm[r.user_id]} /></td>
+                  <td className="cb-ncol"><span className="num"><input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" value={r.v} disabled={!canEdit || busy}
+                    aria-label="최종 기여도(%)" onChange={function(e) { setF(r.user_id, 'v', e.target.value); }} /> %</span>
+                    {canEdit ? <NoteIn v={r.n} disabled={busy} label={'최종 ' + NOTE_LABEL} onChange={function(v) { setF(r.user_id, 'n', v); }} /> : <NoteText t={r.n} />}</td>
                   <td className="r num cb-hide-m">{typeof pv === 'number' && !isNaN(pv) ? fmtWon(pv / 100 * o.profit) : ''}</td>
                   <td className="r">{canEdit && by.self[r.user_id] === undefined && by.pm[r.user_id] === undefined &&
                     <button className="btn btn-s btn-sm" aria-label="빼기" onClick={function() { setRows(function(rs) { return rs.filter(function(x) { return x.user_id !== r.user_id; }); }); }}>✕</button>}</td>
@@ -511,7 +546,7 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
         {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('pm'); }} disabled={!o.pm_n}>PM 값으로 채우기</button>}
         {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('self'); }} disabled={!o.self_n}>팀원 값으로 채우기</button>}
         {canEdit && <AddPerson users={users} teams={teams} year={st.year} exclude={rows.map(function(r) { return r.user_id; })}
-          onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '' }]); }); }} />}
+          onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '', n: '' }]); }); }} />}
         <span style={{ flex: 1 }}></span>
         <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ''}</span>
         {canEdit && <button className="btn btn-p" disabled={!ok || busy || !dirty} onClick={saveFinal}>최종 저장</button>}
@@ -621,6 +656,8 @@ function AdminPeople({ st, ov, ents, users, teams }) {
   var oBy = {}; ov.forEach(function(o) { oBy[o.project_id] = o; });
   var uById = {}; users.forEach(function(u) { uById[u.id] = u; });
   var per = {};
+  var nBy = {}; ents.forEach(function(e) { nBy[e.project_id + '|' + e.user_id + '|' + e.stage] = e.note || ''; });
+  function noteOf(pid, uid) { var k = pid + '|' + uid + '|'; return nBy[k + 'final'] || nBy[k + 'pm'] || nBy[k + 'self'] || ''; }
   ents.forEach(function(e) {
     if (e.stage !== 'final') return;
     var o = oBy[e.project_id]; if (!o) return;
@@ -636,10 +673,10 @@ function AdminPeople({ st, ov, ents, users, teams }) {
     var a = list.map(function(x) { var u = uById[x.id]; return [u ? uName(u) : x.id, teamOf(u, teams), x.n, Math.round(x.total)]; });
     var b = [];
     list.forEach(function(x) { var u = uById[x.id]; x.items.forEach(function(it) {
-      b.push([u ? uName(u) : x.id, teamOf(u, teams), it.o.mgmt_no || '', it.o.name, it.o.profit, it.pct, Math.round(it.amt), it.o.finalized ? '확정' : '']); }); });
+      b.push([u ? uName(u) : x.id, teamOf(u, teams), it.o.mgmt_no || '', it.o.name, it.o.profit, it.pct, Math.round(it.amt), noteOf(it.o.project_id, x.id), it.o.finalized ? '확정' : '']); }); });
     exportXlsx(st.year + '_직원별', [
       { name: '직원별 합산', header: ['직원','팀','용역 수','Σ 최종 기여도 × 이익(원)'], rows: a },
-      { name: '상세', header: ['직원','팀','관리번호','용역명','이익','최종(%)','성과 몫(원)','확정'], rows: b }]);
+      { name: '상세', header: ['직원','팀','관리번호','용역명','이익','최종(%)','성과 몫(원)',NOTE_LABEL,'확정'], rows: b }]);
   }
   return (
     <div className="cb-card">
@@ -667,6 +704,7 @@ function AdminPeople({ st, ov, ents, users, teams }) {
                     {x.items.map(function(it) { return <div key={it.o.project_id} className="cb-sub" style={{ display: 'flex', gap: 8 }}>
                       <span style={{ flex: 1, minWidth: 0 }}>{it.o.mgmt_no ? it.o.mgmt_no + ' ' : ''}{it.o.name}</span>
                       <span className="num">{fmtPct(it.pct)}% × {fmtWon(it.o.profit)} = {fmtWon(it.amt)}</span></div>; })}
+                    {x.items.some(function(it) { return noteOf(it.o.project_id, x.id); }) && <div className="cb-note" style={{ marginTop: 6 }}>{NOTE_LABEL}: {x.items.filter(function(it) { return noteOf(it.o.project_id, x.id); }).map(function(it) { return (it.o.mgmt_no || it.o.name) + ' — ' + noteOf(it.o.project_id, x.id); }).join(' / ')}</div>}
                   </div></td></tr> : null
                 ];
               })}
@@ -697,11 +735,12 @@ function AdminLogs({ st, ov, users, toast }) {
     if (l.stage === 'finalize' || l.stage === 'unfinalize') return l.detail && l.detail.restore ? '수금관리 기여율 되돌림' : '';
     return (l.old_percent === null ? '—' : fmtPct(l.old_percent) + '%') + ' → ' + (l.new_percent === null ? '—' : fmtPct(l.new_percent) + '%');
   }
+  function noteChg(l) { return (l.old_note || l.new_note) && l.old_note !== l.new_note ? (l.old_note || '—') + ' → ' + (l.new_note || '—') : (l.new_note || ''); }
   function exp() {
-    exportXlsx(st.year + '_기록', [{ name: '기여도 기록', header: ['시각','단계','동작','용역','직원','이전(%)','변경(%)','한 사람','상세'],
+    exportXlsx(st.year + '_기록', [{ name: '기여도 기록', header: ['시각','단계','동작','용역','직원','이전(%)','변경(%)','이전 ' + NOTE_LABEL,'변경 ' + NOTE_LABEL,'한 사람','상세'],
       rows: (logs || []).map(function(l) { return [Sysbar.dtText(l.created_at, { seconds: true }), STAGE_LABEL[l.stage] || l.stage, l.action, pName(l.project_id),
         l.user_id ? (uBy[l.user_id] ? uBy[l.user_id].name : l.user_id) : '', l.old_percent === null ? '' : Number(l.old_percent), l.new_percent === null ? '' : Number(l.new_percent),
-        l.actor_name || '', l.detail ? JSON.stringify(l.detail) : '']; }) }]);
+        l.old_note || '', l.new_note || '', l.actor_name || '', l.detail ? JSON.stringify(l.detail) : '']; }) }]);
   }
   return (
     <div className="cb-card">
@@ -709,7 +748,7 @@ function AdminLogs({ st, ov, users, toast }) {
       {logs === null ? <div className="cb-note">불러오는 중…</div> : logs.length === 0 ? <div className="cb-note">기록이 없어요.</div> : (
         <div className="cb-scroll">
           <table className="cb-tbl">
-            <thead><tr><th>시각</th><th>단계</th><th>용역</th><th>직원</th><th>변경</th><th>한 사람</th></tr></thead>
+            <thead><tr><th>시각</th><th>단계</th><th>용역</th><th>직원</th><th>변경</th><th>{NOTE_LABEL}</th><th>한 사람</th></tr></thead>
             <tbody>
               {logs.map(function(l) {
                 return <tr key={l.id}>
@@ -718,6 +757,7 @@ function AdminLogs({ st, ov, users, toast }) {
                   <td>{pName(l.project_id)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{l.user_id ? (uBy[l.user_id] ? uBy[l.user_id].name : '(알 수 없음)') : ''}</td>
                   <td className="num">{chg(l)}</td>
+                  <td className="cb-ncol"><NoteText t={noteChg(l)} /></td>
                   <td style={{ whiteSpace: 'nowrap' }}>{l.actor_name || ''}</td>
                 </tr>;
               })}
@@ -789,7 +829,7 @@ function AdminTab({ st, users, teams, toast, ask, onPeriodSaved }) {
   function load() {
     Promise.all([
       sb.rpc('contrib_admin_overview', { p_year: st.year }),
-      sb.from('contribution_entries').select('project_id,user_id,stage,percent').eq('year', st.year).range(0, 9999)
+      sb.from('contribution_entries').select('project_id,user_id,stage,percent,note').eq('year', st.year).range(0, 9999)
     ]).then(function(rs) {
       if (rs[0].error) { toast(errText(rs[0].error), true); setOv([]); return; }
       if (rs[1].error) { toast(errText(rs[1].error), true); }

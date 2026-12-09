@@ -107,6 +107,9 @@ var APP_CONFIG = {
     NOTICE_TITLE: '용역 실적 입력 안내',
     DEFAULT_NOTICE: '참여한 용역에 본인이 맡은 몫을 %로 적어 주세요. 여러 용역의 합계를 맞출 필요는 없습니다. 기여도 산정 기준은 관리부가 안내합니다.',
     EXCEL_PREFIX: '기여도',
+    NOTE_LABEL: '기여 내용',                                   // % 옆 글 칸 이름(팀원·PM·관리부 · 엑셀 열)
+    NOTE_PLACEHOLDER: '예: 실시설계 도면 작성, 인허가 서류',
+    NOTE_MAX: 100,                                             // 최대 글자 수 — DB 제약(contribution_entries_note_len)도 100, 늘리려면 DB 도 같이
   },
 
   // ── 계약서 자동등록 (project.html 관리 → 새 프로젝트 등록) ────────

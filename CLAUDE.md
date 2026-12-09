@@ -104,6 +104,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.29.0 · 2026-12-09 · 내 용역 「기여 내용」 글 칸(% 옆, 선택 · 100자, config CONTRIB.NOTE_*) — 팀원 입력 · PM 은 팀원 내용 보기 + PM 내용(팀원 원문 보존) · 관리부 펼침에 세 단계 내용 · 직원별 합산·기록 엑셀 열 · DB contribution_entries.note · 기록 old_note/new_note
   - 2.28.2 · 2026-12-09 · 수금관리 「PM 100% 자동」 = 그해 기여율 줄이 하나도 없을 때만(200% 겹침 해소 — 26-203 · 철마면) · 기여도에 그해 재직한 퇴사자 포함(PM·관리부 직원 추가 「(퇴사)」, DB contrib_can_receive)
   - 2.28.1 · 2026-12-09 · 내 용역 후속 — 대상 제외 규칙 설정(분류 · 업무 구분(감리) · PM 없는 용역, 2026 = 50건) · 안내 상자 제목 DB 설정(기본 「용역 실적 입력 안내」, 관리팀 수정 가능) · 퇴사자 PM 윤종수 → 장용기 3건
   - 2.28.0 · 2026-12-09 · 업무관리 「내 용역」(contrib.html) — 용역별 기여도 3단계: 팀원 본인 입력(~팀원 마감) → PM 조정(합계 100%, PM 기간) → 관리부 최종·확정(수금관리 기여율 반영) · 이익 = 그해 수금 − 외주비 · 직원별 합산·엑셀·기록 · 기간·공지 DB 설정 · 권한 키 contrib_admin
@@ -230,19 +231,22 @@
 
 ## ✅ 완료된 작업
 
-### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0 ~ v2.28.2, sysbar.js `?v=2026120903`)
+### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0 ~ v2.29.0, sysbar.js `?v=2026120904`)
 - **화면 = `contrib.html`**(업무관리 하위 — `SECTION_TABS.worklog` 의 `contrib`, url 항목, 협력업체 제외). 탭 주소 `#mine`(전원) · `#pm`(대상 용역 중 내가 PM 인 것이 있을 때) · `#admin`(`contrib_admin`). 권한·목록을 읽은 뒤에 주소 검사.
   이름·안내·새 연도 제외 분류 = config **`CONTRIB`**(`MENU_LABEL` · `DEFAULT_NOTICE` · `EXCLUDE_CATEGORIES` · `EXCEL_PREFIX`). **연도·기간·공지 문구·제외 분류 = DB `contribution_periods`**(관리부 화면 「기간 · 공지 설정」, 다른 연도를 넣으면 새로 만듦) — 코드에 날짜·연도 없음.
 - **대상 용역 = DB `contrib_target_ids(연도)` 한 곳**(목록·입력·현황 함수가 모두 이것): 그해 수금 줄(외주비만 줄 제외)이 있고 − 제외 분류(`exclude_categories`, `projects.category`) − 제외 업무 구분(`exclude_work_types`, `projects.work_type`) − `exclude_no_pm` 이면 PM 없는 용역.
   2026 = 기술지원 · 감리 · PM 없음 제외 → **50건**(v2.28.1, 처음엔 56). 제외된 용역에 이미 든 값은 지우지 않고 목록·집계에서만 빠짐. 안내 상자 제목 = `contribution_periods.notice_title`(기본 config `CONTRIB.NOTICE_TITLE`).
   `contrib_period_save` 의 새 인자(`p_title` · `p_exclude_work_types` · `p_exclude_no_pm`)는 null = 지금 값 그대로. 새 연도 기본값 = config `EXCLUDE_WORK_TYPES` · `EXCLUDE_NO_PM`.
-- **값 = `contribution_entries`(year · project_id · user_id · stage self/pm/final · percent, 유일)**. 쓰기는 함수로만(표에 쓰기 권한·정책 없음):
+- **값 = `contribution_entries`(year · project_id · user_id · stage self/pm/final · percent · note, 유일)**. 쓰기는 함수로만(표에 쓰기 권한·정책 없음):
+  **「기여 내용」 note**(2.29.0, 칸 ≤ 100자 제약 `contribution_entries_note_len`, 이름·자리표시·최대 = config `CONTRIB.NOTE_LABEL/NOTE_PLACEHOLDER/NOTE_MAX` — 100 넘게 늘리려면 DB 제약도): `contrib_save_self(…, p_note)` · `contrib_replace_stage` 행의 `note` 키 —
+  **주지 않음(null·키 없음) = 지금 내용 그대로**(예전 화면 호환), 공백·빈 글자 = 지움, 앞뒤 공백·줄바꿈 정리(`contrib_note_clean`), % 를 지우면 줄째 지워져 내용도 없음. 보는 사람 = 같은 줄 RLS(따로 열린 곳 없음). 기록 `contribution_logs.old_note/new_note`.
+  PM 화면은 PM 값이 없을 때 팀원 내용으로 PM 내용 칸을 미리 채우고(저장해야 PM 내용), 관리부 최종 칸은 PM(최종이 있으면 최종) 내용으로. 직원별 합산 엑셀 「상세」 기여 내용 = 최종 → PM → 팀원 순 첫 값.
   `contrib_save_self`(본인, 팀원 마감일까지, 0·빈칸 = 지움, 합계 강제 없음) · `contrib_save_pm`(그 용역 `projects.pm_id` 본인 + PM 기간 안, **합계 100%**) · `contrib_save_final`(contrib_admin, 기간 제한 없음, **합계 100%**) — 확정된 용역은 모두 거부.
   보기 RLS = 팀원 본인 self 만 / PM = 담당 용역의 self·pm(최종 안 보임) / contrib_admin = 전부. 이익·현황 = `contrib_admin_overview`(그해 수금 − 그해 외주지출, 기타경비·급여 안 뺌).
 - **확정 = `contrib_finalize`**(contrib_admin, 최종 합 100%): 용역별 잠금(`contribution_projects.finalized`) + **수금관리 `performance` 그 용역·연도를 최종값으로 덮어씀**(최종값에 없는 사람 0, PM 줄이 없으면 PM 0 — 2.28.2 규칙에선 없어도 되지만 예전 화면 사본이 남아 있을 때를 위해 유지, 지우지 않음).
   **기여도를 받을 수 있는 직원 = DB `contrib_can_receive(직원, 연도)` 한 곳**(협력업체 아님 + 퇴사일 없음 또는 그해 1/1 이후 — 그해 재직한 퇴사자 포함, 2.28.2). PM·최종 입력(`contrib_replace_stage`)과 확정이 이것을 쓰고, 화면 `canReceive` 가 같은 규칙(목록에 「(퇴사)」, 재직자 다음).
   반영 전 값 = `perf_before` + 기록. **확정 해제 = `contrib_unfinalize`(관리자만)** — 「수금관리 기여율도 확정 전 값으로」를 고르면 되돌림. 기록 = `contribution_logs`(추가만 — 수정·삭제 트리거로 막음, 보기 contrib_admin).
-- DB 저장소 밖 `security-fix/241~244_contrib_*`(시험 66/66 적용 전·후, 시험 값 전부 되돌림, psql 적용이라 MCP 이주 목록에 없음) · 2차 `245~250_contrib2_*`(제외 규칙·제목 + PM 교체 247, 시험 27/27, 롤백 248) · 3차 `251~254`(251 = PM 자동 규칙 전/후 점검, 252 퇴사자 판정 함수, 시험 17/17, 롤백 253). 헤드리스(가짜 DB) 47/47 + 3차 12/12(`run3.mjs`) — `security-fix/contrib_test/`, 캡처 `security-fix/contrib_caps/`. 백업 `backup/*_20261209.*`.
+- DB 저장소 밖 `security-fix/241~244_contrib_*`(시험 66/66 적용 전·후, 시험 값 전부 되돌림, psql 적용이라 MCP 이주 목록에 없음) · 2차 `245~250_contrib2_*`(제외 규칙·제목 + PM 교체 247, 시험 27/27, 롤백 248) · 3차 `251~254`(251 = PM 자동 규칙 전/후 점검, 252 퇴사자 판정 함수, 시험 17/17, 롤백 253) · 기여 내용 `259~262`(시험 30/30, 롤백 261 = 함수만 되돌림·칸 남김). 헤드리스(가짜 DB) 47/47 + 3차 12/12(`run3.mjs`) + 기여 내용 32/32(`run4.mjs`, 폭 1500·1024·390) — `security-fix/contrib_test/`, 캡처 `security-fix/contrib_caps/`. 백업 `backup/*_20261209.*`.
 
 ### 공정관리 주간보고 인쇄 — A4 가로 기본 + A3 선택 (2026-12-07, v2.27.1, sysbar.js `?v=2026120701`)
 - 인쇄 단추 옆 용지 고르기 [A4 가로][A3 세로] — 기본 = config **`WEEKLY_PRINT_PAPER`**('A4'), 고른 값은 이 PC localStorage `SESSION_PREFIX + '_weekly_print_paper'`. 단추 「🖨 A3 인쇄」 → 「🖨 인쇄」.
