@@ -104,6 +104,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.28.1 · 2026-12-09 · 내 용역 후속 — 대상 제외 규칙 설정(분류 · 업무 구분(감리) · PM 없는 용역, 2026 = 50건) · 안내 상자 제목 DB 설정(기본 「용역 실적 입력 안내」, 관리팀 수정 가능) · 퇴사자 PM 윤종수 → 장용기 3건
   - 2.28.0 · 2026-12-09 · 업무관리 「내 용역」(contrib.html) — 용역별 기여도 3단계: 팀원 본인 입력(~팀원 마감) → PM 조정(합계 100%, PM 기간) → 관리부 최종·확정(수금관리 기여율 반영) · 이익 = 그해 수금 − 외주비 · 직원별 합산·엑셀·기록 · 기간·공지 DB 설정 · 권한 키 contrib_admin
   - 2.27.1 · 2026-12-07 · 공정관리 주간보고 인쇄 — 용지 고르기(A4 가로 기본 · A3 세로, config WEEKLY_PRINT_PAPER, 이 PC 기억) · 단추 「🖨 인쇄」 · 쪽마다 머리글 반복 · 쪽 아래 「주간 공정 보고서 · 주차 · 쪽/전체」(@page @bottom-center)
   - 2.27.0 · 2026-12-04 · 서류작성 공문 「지난 공문 불러오기」(작성 화면 창 — 찾기(제목·수신·본문·번호) · 내 공문/전체 공문 · 미리보기 · 덮어쓰기 확인) + 공문 대장 「복사해서 새로 쓰기」(본문 없는 줄 = 「본문 없음」 막힘) · 주소 #letter/copy/<id> · DB 변경 없음
@@ -228,16 +229,18 @@
 
 ## ✅ 완료된 작업
 
-### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0, sysbar.js `?v=2026120901`)
+### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0 · v2.28.1, sysbar.js `?v=2026120902`)
 - **화면 = `contrib.html`**(업무관리 하위 — `SECTION_TABS.worklog` 의 `contrib`, url 항목, 협력업체 제외). 탭 주소 `#mine`(전원) · `#pm`(대상 용역 중 내가 PM 인 것이 있을 때) · `#admin`(`contrib_admin`). 권한·목록을 읽은 뒤에 주소 검사.
   이름·안내·새 연도 제외 분류 = config **`CONTRIB`**(`MENU_LABEL` · `DEFAULT_NOTICE` · `EXCLUDE_CATEGORIES` · `EXCEL_PREFIX`). **연도·기간·공지 문구·제외 분류 = DB `contribution_periods`**(관리부 화면 「기간 · 공지 설정」, 다른 연도를 넣으면 새로 만듦) — 코드에 날짜·연도 없음.
-- **대상 용역 = DB `contrib_target_ids(연도)`**: 그해 수금 줄(외주비만 줄 제외)이 있고 분류(`projects.category`)가 제외 분류가 아닌 것(2026 = 기술지원 제외 → 56건, 감리 포함). 기술지원 구분 = 분류 「기술지원」.
+- **대상 용역 = DB `contrib_target_ids(연도)` 한 곳**(목록·입력·현황 함수가 모두 이것): 그해 수금 줄(외주비만 줄 제외)이 있고 − 제외 분류(`exclude_categories`, `projects.category`) − 제외 업무 구분(`exclude_work_types`, `projects.work_type`) − `exclude_no_pm` 이면 PM 없는 용역.
+  2026 = 기술지원 · 감리 · PM 없음 제외 → **50건**(v2.28.1, 처음엔 56). 제외된 용역에 이미 든 값은 지우지 않고 목록·집계에서만 빠짐. 안내 상자 제목 = `contribution_periods.notice_title`(기본 config `CONTRIB.NOTICE_TITLE`).
+  `contrib_period_save` 의 새 인자(`p_title` · `p_exclude_work_types` · `p_exclude_no_pm`)는 null = 지금 값 그대로. 새 연도 기본값 = config `EXCLUDE_WORK_TYPES` · `EXCLUDE_NO_PM`.
 - **값 = `contribution_entries`(year · project_id · user_id · stage self/pm/final · percent, 유일)**. 쓰기는 함수로만(표에 쓰기 권한·정책 없음):
   `contrib_save_self`(본인, 팀원 마감일까지, 0·빈칸 = 지움, 합계 강제 없음) · `contrib_save_pm`(그 용역 `projects.pm_id` 본인 + PM 기간 안, **합계 100%**) · `contrib_save_final`(contrib_admin, 기간 제한 없음, **합계 100%**) — 확정된 용역은 모두 거부.
   보기 RLS = 팀원 본인 self 만 / PM = 담당 용역의 self·pm(최종 안 보임) / contrib_admin = 전부. 이익·현황 = `contrib_admin_overview`(그해 수금 − 그해 외주지출, 기타경비·급여 안 뺌).
 - **확정 = `contrib_finalize`**(contrib_admin, 최종 합 100%): 용역별 잠금(`contribution_projects.finalized`) + **수금관리 `performance` 그 용역·연도를 최종값으로 덮어씀**(최종값에 없는 사람 0, PM 줄이 없으면 PM 0 — 수금관리 「PM 100% 자동」이 끼지 않게, 지우지 않음).
   반영 전 값 = `perf_before` + 기록. **확정 해제 = `contrib_unfinalize`(관리자만)** — 「수금관리 기여율도 확정 전 값으로」를 고르면 되돌림. 기록 = `contribution_logs`(추가만 — 수정·삭제 트리거로 막음, 보기 contrib_admin).
-- DB 저장소 밖 `security-fix/241~244_contrib_*`(시험 66/66 적용 전·후, 시험 값 전부 되돌림, psql 적용이라 MCP 이주 목록에 없음). 헤드리스(가짜 DB) 42/42 — `security-fix/contrib_test/`, 캡처 `security-fix/contrib_caps/`. 백업 `backup/*_20261209.*`.
+- DB 저장소 밖 `security-fix/241~244_contrib_*`(시험 66/66 적용 전·후, 시험 값 전부 되돌림, psql 적용이라 MCP 이주 목록에 없음) · 2차 `245~250_contrib2_*`(제외 규칙·제목 + PM 교체 247, 시험 27/27, 롤백 248). 헤드리스(가짜 DB) 47/47 — `security-fix/contrib_test/`, 캡처 `security-fix/contrib_caps/`. 백업 `backup/*_20261209.*`.
 
 ### 공정관리 주간보고 인쇄 — A4 가로 기본 + A3 선택 (2026-12-07, v2.27.1, sysbar.js `?v=2026120701`)
 - 인쇄 단추 옆 용지 고르기 [A4 가로][A3 세로] — 기본 = config **`WEEKLY_PRINT_PAPER`**('A4'), 고른 값은 이 PC localStorage `SESSION_PREFIX + '_weekly_print_paper'`. 단추 「🖨 A3 인쇄」 → 「🖨 인쇄」.

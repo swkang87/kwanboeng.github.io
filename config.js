@@ -102,6 +102,9 @@ var APP_CONFIG = {
   CONTRIB: {
     MENU_LABEL: '내 용역',
     EXCLUDE_CATEGORIES: ['기술지원'],
+    EXCLUDE_WORK_TYPES: ['감리'],
+    EXCLUDE_NO_PM: true,
+    NOTICE_TITLE: '용역 실적 입력 안내',
     DEFAULT_NOTICE: '참여한 용역에 본인이 맡은 몫을 %로 적어 주세요. 여러 용역의 합계를 맞출 필요는 없습니다. 기여도 산정 기준은 관리부가 안내합니다.',
     EXCEL_PREFIX: '기여도',
   },
