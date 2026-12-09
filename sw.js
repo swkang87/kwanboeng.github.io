@@ -22,7 +22,7 @@ var BASE = new URL('./', self.location.href);  // 등록 범위(저장소 루트
 var VERSION = new URL(self.location.href).searchParams.get('v') || '';
 
 var SHELL_PAGES = [
-  'home.html', 'project.html', 'leave.html', 'worklog.html', 'me.html', 'docs.html', 'guest.html', 'import_weekly.html',
+  'home.html', 'project.html', 'leave.html', 'worklog.html', 'me.html', 'docs.html', 'contrib.html', 'guest.html', 'import_weekly.html',
   'admin-portal.html', 'admin-worklog.html', 'admin-perf.html', 'admin-account.html', 'admin-staff.html',
   'admin-system.html', 'admin-docs.html'
 ];

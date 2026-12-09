@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>내 용역</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
+</style>
+<script src="config.js"></script>
+<script src="sysbar.js?v=2026120901"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
+.cb-title{position:sticky;top:var(--sysbar-h,38px);z-index:101;background:var(--theme,#0f172a);padding:6px 18px 8px;border-bottom:2px solid #1d4ed8;}
+.cb-title .en{font-size:9px;line-height:1.2;color:#475569;letter-spacing:1px;text-transform:uppercase;font-weight:600;}
+.cb-title .ko{font-size:14px;line-height:1.3;font-weight:800;color:#fff;letter-spacing:-.3px;}
+.cb-page{max-width:1080px;margin:0 auto;padding:16px 14px 60px;}
+.cb-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:12px;}
+.cb-note{font-size:12px;color:#64748b;line-height:1.6;}
+.cb-notice{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px 16px;margin-bottom:12px;}
+.cb-nh{font-size:14px;font-weight:800;color:#1e3a8a;margin-bottom:8px;}
+.cb-steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.cb-step{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #dbeafe;border-radius:999px;padding:4px 10px;font-size:12px;color:#334155;white-space:nowrap;}
+.cb-step b{font-weight:700;color:#0f172a;}
+.cb-step.on{border-color:#2563eb;background:#2563eb;color:#fff;}
+.cb-step.on b{color:#fff;}
+.cb-step.done{color:#94a3b8;}
+.cb-ntext{font-size:13px;color:#1e293b;line-height:1.7;white-space:pre-wrap;}
+.cb-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;}
+.cb-tab{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;color:#475569;cursor:pointer;white-space:nowrap;}
+.cb-tab.on{background:#0f172a;border-color:#0f172a;color:#fff;}
+.cb-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.cb-chip{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap;}
+.cb-chip.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
+.cb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+.cb-in{padding:8px 10px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;background:#fff;min-width:0;}
+.cb-in:focus{outline:none;border-color:#1d4ed8;}
+.cb-search{flex:1 1 200px;}
+.btn{border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.btn-p{background:#1d4ed8;color:#fff;}
+.btn-s{background:#e2e8f0;color:#334155;}
+.btn-g{background:#059669;color:#fff;}
+.btn-r{background:#dc2626;color:#fff;}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.cb-list{display:flex;flex-direction:column;gap:0;}
+.cb-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f1f5f9;}
+.cb-row:last-child{border-bottom:none;}
+.cb-row.has{background:#f0fdf4;}
+.cb-main{flex:1 1 auto;min-width:0;}
+.cb-name{font-size:14px;font-weight:700;color:#0f172a;line-height:1.4;}
+.cb-sub{font-size:12px;color:#64748b;margin-top:2px;}
+.cb-tag{display:inline-block;font-size:11px;font-weight:700;color:#1e40af;background:#dbeafe;border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px;white-space:nowrap;}
+.cb-badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap;}
+.b-ok{background:#dcfce7;color:#166534;}
+.b-wait{background:#fef3c7;color:#92400e;}
+.b-no{background:#f1f5f9;color:#64748b;}
+.b-lock{background:#ede9fe;color:#5b21b6;}
+.b-bad{background:#fee2e2;color:#991b1b;}
+.cb-inp{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.cb-pin{width:76px;padding:7px 8px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:14px;text-align:right;font-variant-numeric:tabular-nums;}
+.cb-pin:focus{outline:none;border-color:#1d4ed8;}
+.cb-pin:disabled{background:#f8fafc;color:#64748b;}
+.cb-pin.bad{border-color:#dc2626;}
+.cb-saved{font-size:12px;color:#059669;font-weight:700;}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.r{text-align:right;}
+.cb-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.cb-ht{font-size:15px;font-weight:800;color:#0f172a;}
+.cb-tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.cb-tbl th{background:#f8fafc;color:#475569;font-weight:700;font-size:12px;padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap;}
+.cb-tbl td{padding:7px 8px;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
+.cb-tbl tr.click{cursor:pointer;}
+.cb-tbl tr.click:hover td{background:#f8fafc;}
+.cb-tbl tr.sel td{background:#eff6ff;}
+.cb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.cb-sum{font-size:13px;font-weight:800;}
+.cb-sum.ok{color:#059669;}
+.cb-sum.bad{color:#dc2626;}
+.cb-al{font-size:12px;border-radius:8px;padding:9px 12px;margin-bottom:10px;line-height:1.6;}
+.cb-al.i{background:#f1f5f9;color:#334155;}
+.cb-al.w{background:#fef3c7;color:#92400e;}
+.cb-al.e{background:#fee2e2;color:#991b1b;}
+.cb-detail{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:6px 0 10px;}
+.cb-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+.cb-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;}
+.cb-kpi .l{font-size:11px;color:#64748b;font-weight:600;}
+.cb-kpi .v{font-size:18px;font-weight:800;color:#0f172a;margin-top:2px;}
+.cb-fg{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;}
+.cb-fl{font-size:12px;font-weight:600;color:#475569;}
+.cb-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;z-index:900;max-width:90vw;box-shadow:0 8px 24px rgba(0,0,0,.25);}
+.cb-toast.e{background:#991b1b;}
+.cb-modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:800;display:flex;align-items:center;justify-content:center;padding:16px;}
+.cb-modal{background:#fff;border-radius:14px;padding:18px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.cb-modal h3{font-size:15px;font-weight:800;margin-bottom:8px;}
+.cb-modal p{font-size:13px;color:#334155;line-height:1.7;white-space:pre-wrap;}
+.cb-modal .act{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+html.sys-m .cb-page{padding:12px 10px 60px;}
+html.sys-m .cb-row{flex-wrap:wrap;}
+html.sys-m .cb-inp{margin-left:auto;}
+html.sys-m .cb-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+html.sys-m .cb-hide-m{display:none;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useMemo } = React;
+
+// 업무관리 → 내 용역(2026-12-09) — 용역별 기여도 3단계 입력
+//   ① 팀원: 대상 용역 전체 목록에서 참여한 용역에 본인 기여도(%)만(합계 강제 없음) — DB contrib_save_self
+//   ② PM: 본인이 PM 인 용역의 팀원 입력값을 보고 PM 값(합계 100%)을 PM 기간 안에 — contrib_save_pm
+//   ③ 관리부(contrib_admin): 모든 값 · 최종값(합계 100%) · 확정(수금관리 기여율 반영) · 이익 · 직원별 합산 · 기록 · 기간 설정
+// 공개 범위·기간·합계는 DB(RLS·함수)가 판정하고 화면은 같은 규칙을 보여 줄 뿐이다. 연도·기간·공지 = DB contribution_periods.
+const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KEY);
+const SysBar = Sysbar.createComponent(React);
+const CFG = (window.APP_CONFIG && APP_CONFIG.CONTRIB) || {};
+const MENU_LABEL = CFG.MENU_LABEL || '내 용역';
+const LoginScreen = Sysbar.createLoginComponent(React, { subtitle: MENU_LABEL, blockedRoles: [] });
+const WD = ['일','월','화','수','목','금','토'];
+const EMPTY = [];   // 빈 목록(늘 같은 배열 — 입력 칸 초기화 effect 가 렌더마다 돌지 않게)
+
+function fmtDay(ds) {
+  if (!ds) return '';
+  var p = String(ds).slice(0, 10).split('-');
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  return Number(p[1]) + '/' + Number(p[2]) + '(' + WD[d.getDay()] + ')';
+}
+function dayDiff(a, b) {   // b − a (일), 'YYYY-MM-DD'
+  var pa = String(a).split('-'), pb = String(b).split('-');
+  return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 86400000);
+}
+function fmtPct(v) { if (v === null || v === undefined || v === '') return ''; return String(Math.round(Number(v) * 100) / 100); }
+function fmtWon(n) { return (Math.round(Number(n) || 0)).toLocaleString('ko-KR'); }
+// '' → null, 숫자 0~100(소수 둘째 자리까지) → 숫자, 그 밖 → NaN
+function parsePct(s) {
+  var t = String(s === null || s === undefined ? '' : s).trim().replace(/%$/, '').trim();
+  if (t === '') return null;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return NaN;
+  var v = Number(t);
+  return (v >= 0 && v <= 100) ? v : NaN;
+}
+function sumPct(list) { var c = 0; list.forEach(function(v) { c += Math.round((Number(v) || 0) * 100); }); return c / 100; }
+function is100(list) { var c = 0; list.forEach(function(v) { c += Math.round((Number(v) || 0) * 100); }); return c === 10000; }
+function errText(e) {
+  if (!e) return '알 수 없는 오류';
+  var m = e.message || String(e);
+  if (e.code === '42501' && !/[가-힣]/.test(m)) return '권한이 없습니다';
+  return m;
+}
+function hashKey() { return Sysbar.hashTab ? Sysbar.hashTab() : (location.hash || '').replace(/^#/, ''); }
+function exportXlsx(name, sheets) {
+  var wb = XLSX.utils.book_new();
+  sheets.forEach(function(sh) {
+    var ws = XLSX.utils.aoa_to_sheet([sh.header].concat(sh.rows));
+    XLSX.utils.book_append_sheet(wb, ws, String(sh.name).slice(0, 30));
+  });
+  XLSX.writeFile(wb, (CFG.EXCEL_PREFIX || '기여도') + '_' + name + '_' + Sysbar.dtDate(new Date().toISOString()) + '.xlsx');
+}
+function teamOf(u, teams) { if (!u || !u.team_id) return ''; var t = teams[u.team_id]; return t || ''; }
+function userLabel(u, teams) { if (!u) return '(알 수 없음)'; var t = teamOf(u, teams); return u.name + (t ? ' · ' + t : ''); }
+function userActive(u, today) { return u && u.role !== 'contractor' && (!u.leave_date || u.leave_date >= today); }
+
+function Toast({ t }) { if (!t) return null; return <div className={'cb-toast' + (t.err ? ' e' : '')} role="status">{t.msg}</div>; }
+function Confirm({ c, onClose }) {
+  if (!c) return null;
+  return (
+    <div className="cb-modal-bg" onClick={onClose}>
+      <div className="cb-modal" role="dialog" aria-modal="true" onClick={function(e) { e.stopPropagation(); }}>
+        <h3>{c.title}</h3>
+        <p>{c.body}</p>
+        {c.extra}
+        <div className="act">
+          <button className="btn btn-s" autoFocus onClick={onClose}>취소</button>
+          <button className={'btn ' + (c.danger ? 'btn-r' : 'btn-p')} onClick={function() { onClose(); c.onOk(); }}>{c.okLabel || '확인'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 안내 상자(기간 · 공지 문구) ──
+function Notice({ st }) {
+  var per = st.period;
+  if (!per) return <div className="cb-al w">{st.year}년 기여도 입력 기간이 아직 정해지지 않았어요. 관리부에 문의해 주세요.</div>;
+  var t = st.today;
+  var selfLeft = dayDiff(t, per.self_end);
+  var s1 = st.self_open ? 'on' : 'done';
+  var s2 = st.pm_open ? 'on' : (t > per.pm_end ? 'done' : '');
+  var s3 = t > per.pm_end ? 'on' : '';
+  return (
+    <div className="cb-notice">
+      <div className="cb-nh">📢 {st.year}년 용역 기여도 입력 안내</div>
+      <div className="cb-steps">
+        <span className={'cb-step ' + s1}>① 팀원 입력 <b>~ {fmtDay(per.self_end)}</b>{st.self_open ? (selfLeft === 0 ? ' · 오늘 마감' : ' · ' + selfLeft + '일 남음') : ' · 마감'}</span>
+        <span className={'cb-step ' + s2}>② PM 조정 <b>{fmtDay(per.pm_start)} ~ {fmtDay(per.pm_end)}</b>{st.pm_open ? ' · 진행 중' : ''}</span>
+        <span className={'cb-step ' + s3}>③ 관리부 확정</span>
+      </div>
+      <div className="cb-ntext">{per.notice_text || CFG.DEFAULT_NOTICE || ''}</div>
+    </div>
+  );
+}
+
+// ── ① 팀원: 내 용역 ──
+function MineRow({ p, st, onSaved, toast }) {
+  var saved = p.my_percent === null || p.my_percent === undefined ? '' : fmtPct(p.my_percent);
+  const [v, setV] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState(false);
+  useEffect(function() { setV(saved); }, [saved]);
+  var parsed = parsePct(v);
+  var bad = typeof parsed === 'number' && isNaN(parsed);
+  var dirty = String(v).trim() !== saved;
+  function save() {
+    if (!dirty || busy || bad || !st.self_open) return;
+    setBusy(true);
+    sb.rpc('contrib_save_self', { p_year: st.year, p_project: p.project_id, p_percent: parsed }).then(function(r) {
+      setBusy(false);
+      if (r.error) { toast(errText(r.error), true); return; }
+      onSaved(p.project_id, r.data && r.data.percent !== undefined ? r.data.percent : parsed);
+      setFlash(true); setTimeout(function() { setFlash(false); }, 1500);
+    });
+  }
+  return (
+    <div className={'cb-row' + (saved ? ' has' : '')}>
+      <div className="cb-main">
+        <div className="cb-name">{p.mgmt_no && <span className="cb-tag">{p.mgmt_no}</span>}{p.name}</div>
+        <div className="cb-sub">{p.client || '발주처 없음'} · PM {p.pm_name || '없음'}{p.is_pm ? ' (나)' : ''}</div>
+      </div>
+      <div className="cb-inp">
+        <input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" placeholder="—" value={v}
+          aria-label={p.name + ' 내 기여도(%)'} disabled={!st.self_open || busy}
+          onChange={function(e) { setV(e.target.value); }}
+          onKeyDown={function(e) { if (e.key === 'Enter') save(); if (e.key === 'Escape') setV(saved); }} />
+        <span>%</span>
+        {st.self_open && dirty
+          ? <button className="btn btn-p btn-sm" disabled={busy || bad} onClick={save}>{parsed === null ? '지우기' : '저장'}</button>
+          : (flash ? <span className="cb-saved">저장됨 ✓</span> : null)}
+      </div>
+    </div>
+  );
+}
+function MineTab({ st, targets, setTargets, toast }) {
+  const [q, setQ] = useState('');
+  const [only, setOnly] = useState(false);
+  var mineN = targets.filter(function(p) { return p.my_percent !== null && p.my_percent !== undefined; }).length;
+  var qq = q.trim().toLowerCase();
+  var rows = targets.filter(function(p) {
+    if (only && (p.my_percent === null || p.my_percent === undefined)) return false;
+    if (!qq) return true;
+    return [p.name, p.client, p.pm_name, p.mgmt_no].some(function(x) { return x && String(x).toLowerCase().indexOf(qq) >= 0; });
+  });
+  function onSaved(pid, pct) {
+    setTargets(function(list) { return list.map(function(p) { return p.project_id === pid ? Object.assign({}, p, { my_percent: pct }) : p; }); });
+  }
+  return (
+    <div className="cb-card">
+      <div className="cb-h">
+        <span className="cb-ht">{MENU_LABEL}({st.year}년) — 대상 용역 {targets.length}개</span>
+        <span className="cb-note">입력한 용역 <b>{mineN}</b>개</span>
+      </div>
+      {!st.self_open && <div className="cb-al w">팀원 입력 기간이 끝났어요. 입력한 값은 PM 이 보고 조정합니다(보기만 할 수 있어요).</div>}
+      {st.self_open && <div className="cb-al i">참여한 용역에만 본인 기여도(%)를 넣고 [저장] 또는 Enter. 지우려면 칸을 비우고 [지우기]. 금액은 보이지 않아요.</div>}
+      <div className="cb-bar">
+        <input className="cb-in cb-search" type="search" placeholder="용역명 · 발주처 · PM · 관리번호 찾기" value={q} onChange={function(e) { setQ(e.target.value); }} />
+        <div className="cb-chips">
+          <button className={'cb-chip' + (!only ? ' on' : '')} onClick={function() { setOnly(false); }}>전체</button>
+          <button className={'cb-chip' + (only ? ' on' : '')} onClick={function() { setOnly(true); }}>입력한 용역만 ({mineN})</button>
+        </div>
+      </div>
+      {rows.length === 0 ? <div className="cb-note" style={{ padding: '20px 4px' }}>{only ? '아직 입력한 용역이 없어요.' : '찾는 용역이 없어요.'}</div> : (
+        <div className="cb-list">
+          {rows.map(function(p) { return <MineRow key={p.project_id} p={p} st={st} onSaved={onSaved} toast={toast} />; })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// 직원 고르기(추가)
+function AddPerson({ users, teams, exclude, today, onAdd }) {
+  var list = users.filter(function(u) { return userActive(u, today) && exclude.indexOf(u.id) < 0; })
+    .sort(function(a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
+  return (
+    <select className="cb-in" value="" onChange={function(e) { if (e.target.value) onAdd(e.target.value); }} aria-label="참여 직원 추가">
+      <option value="">+ 직원 추가</option>
+      {list.map(function(u) { return <option key={u.id} value={u.id}>{userLabel(u, teams)}</option>; })}
+    </select>
+  );
+}
+
+// ── ② PM 조정 ──
+function PmCard({ p, st, ents, users, teams, onSaved, toast }) {
+  var self = ents.filter(function(e) { return e.stage === 'self'; });
+  var pm = ents.filter(function(e) { return e.stage === 'pm'; });
+  function initRows() {
+    var ids = [], vals = {};
+    pm.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) ids.push(e.user_id); vals[e.user_id] = fmtPct(e.percent); });
+    self.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) { ids.push(e.user_id); vals[e.user_id] = pm.length ? '' : fmtPct(e.percent); } });
+    return ids.map(function(id) { return { user_id: id, v: vals[id] }; });
+  }
+  const [rows, setRows] = useState(initRows);
+  const [busy, setBusy] = useState(false);
+  useEffect(function() { setRows(initRows()); }, [ents]);
+  var uById = {}; users.forEach(function(u) { uById[u.id] = u; });
+  var selfBy = {}; self.forEach(function(e) { selfBy[e.user_id] = e.percent; });
+  var pmBy = {}; pm.forEach(function(e) { pmBy[e.user_id] = e.percent; });
+  var used = rows.filter(function(r) { return String(r.v).trim() !== ''; });
+  var anyBad = used.some(function(r) { return isNaN(parsePct(r.v)); });
+  var vals = used.map(function(r) { return parsePct(r.v); });
+  var total = anyBad ? NaN : sumPct(vals);
+  var ok = !anyBad && used.length > 0 && is100(vals);
+  var canEdit = st.pm_open;
+  var dirty = JSON.stringify(used.map(function(r) { return [r.user_id, parsePct(r.v)]; }).sort()) !==
+              JSON.stringify(pm.map(function(e) { return [e.user_id, Number(e.percent)]; }).sort());
+  function setV(uid, v) { setRows(function(rs) { return rs.map(function(r) { return r.user_id === uid ? { user_id: uid, v: v } : r; }); }); }
+  function save() {
+    if (!ok || busy) return;
+    setBusy(true);
+    var payload = used.map(function(r) { return { user_id: r.user_id, percent: parsePct(r.v) }; });
+    sb.rpc('contrib_save_pm', { p_year: st.year, p_project: p.project_id, p_rows: payload }).then(function(r) {
+      setBusy(false);
+      if (r.error) { toast(errText(r.error), true); return; }
+      toast('PM 기여도를 저장했어요');
+      onSaved();
+    });
+  }
+  var status = pm.length ? <span className="cb-badge b-ok">PM 저장됨</span> : <span className="cb-badge b-wait">PM 미입력</span>;
+  return (
+    <div className="cb-card">
+      <div className="cb-h">
+        <div className="cb-main">
+          <div className="cb-name">{p.mgmt_no && <span className="cb-tag">{p.mgmt_no}</span>}{p.name}</div>
+          <div className="cb-sub">{p.client || '발주처 없음'} · 팀원 입력 {self.length}명</div>
+        </div>
+        {status}
+      </div>
+      {!pm.length && self.length > 0 && <div className="cb-al i">팀원 입력값으로 미리 채웠어요. 조정한 뒤 [PM 값 저장]을 눌러야 PM 값이 됩니다. 칸을 비우면 그 사람은 빠져요.</div>}
+      <div className="cb-scroll">
+        <table className="cb-tbl">
+          <thead><tr><th>직원</th><th className="r">팀원 입력</th><th className="r">PM 값</th><th></th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={4} className="cb-note">아직 입력한 팀원이 없어요. 아래에서 참여 직원을 추가해 주세요.</td></tr>}
+            {rows.map(function(r) {
+              var bad = String(r.v).trim() !== '' && isNaN(parsePct(r.v));
+              return (
+                <tr key={r.user_id}>
+                  <td>{userLabel(uById[r.user_id], teams)}</td>
+                  <td className="r num">{selfBy[r.user_id] !== undefined ? fmtPct(selfBy[r.user_id]) + '%' : '—'}</td>
+                  <td className="r"><span className="num"><input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" value={r.v} disabled={!canEdit || busy}
+                    aria-label={(uById[r.user_id] ? uById[r.user_id].name : '') + ' PM 기여도(%)'} onChange={function(e) { setV(r.user_id, e.target.value); }} /> %</span></td>
+                  <td className="r">{canEdit && selfBy[r.user_id] === undefined &&
+                    <button className="btn btn-s btn-sm" onClick={function() { setRows(function(rs) { return rs.filter(function(x) { return x.user_id !== r.user_id; }); }); }} aria-label="빼기">✕</button>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="cb-bar" style={{ marginTop: 10, marginBottom: 0 }}>
+        {canEdit && <AddPerson users={users} teams={teams} today={st.today} exclude={rows.map(function(r) { return r.user_id; })}
+          onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '' }]); }); }} />}
+        <span style={{ flex: 1 }}></span>
+        <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ' (100% 여야 저장)'}</span>
+        {canEdit && <button className="btn btn-p" disabled={!ok || busy || !dirty} onClick={save}>PM 값 저장</button>}
+      </div>
+    </div>
+  );
+}
+function PmTab({ st, targets, users, teams, toast }) {
+  var mine = targets.filter(function(p) { return p.is_pm; });
+  const [ents, setEnts] = useState(null);
+  function load() {
+    var ids = mine.map(function(p) { return p.project_id; });
+    if (!ids.length) { setEnts([]); return; }
+    sb.from('contribution_entries').select('project_id,user_id,stage,percent').eq('year', st.year).in('project_id', ids).then(function(r) {
+      if (r.error) { toast(errText(r.error), true); setEnts([]); return; }
+      setEnts(r.data || []);
+    });
+  }
+  useEffect(load, [st.year, targets.length]);
+  var byP = useMemo(function() {
+    var m = {}; (ents || []).forEach(function(e) { (m[e.project_id] = m[e.project_id] || []).push(e); }); return m;
+  }, [ents]);
+  var per = st.period || {};
+  var doneN = mine.filter(function(p) { return (byP[p.project_id] || []).some(function(e) { return e.stage === 'pm'; }); }).length;
+  return (
+    <div>
+      <div className={'cb-al ' + (st.pm_open ? 'i' : 'w')}>
+        {st.pm_open
+          ? <span>PM 조정 기간이에요({fmtDay(per.pm_start)} ~ {fmtDay(per.pm_end)}). 담당 용역마다 팀원 값을 보고 PM 값을 넣어 합계 100%로 저장해 주세요. 팀원이 넣지 않은 참여자는 [+ 직원 추가].</span>
+          : <span>PM 조정 기간은 {fmtDay(per.pm_start)} ~ {fmtDay(per.pm_end)} 이에요. 지금은 팀원 입력값을 보기만 할 수 있어요.</span>}
+        {' '}담당 용역 {mine.length}개 중 PM 값 저장 {doneN}개.
+      </div>
+      {ents === null ? <div className="cb-card cb-note">불러오는 중…</div> :
+        mine.map(function(p) {
+          return <PmCard key={p.project_id} p={p} st={st} ents={byP[p.project_id] || EMPTY} users={users} teams={teams} onSaved={load} toast={toast} />;
+        })}
+    </div>
+  );
+}
+
+// ── ③ 관리부 ──
+function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
+  var by = { self: {}, pm: {}, final: {} };
+  ents.forEach(function(e) { by[e.stage][e.user_id] = e.percent; });
+  function initRows() {
+    var ids = [];
+    ['final', 'pm', 'self'].forEach(function(s) { Object.keys(by[s]).forEach(function(id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
+    var hasFinal = Object.keys(by.final).length > 0;
+    return ids.map(function(id) { return { user_id: id, v: hasFinal ? (by.final[id] !== undefined ? fmtPct(by.final[id]) : '') : (by.pm[id] !== undefined ? fmtPct(by.pm[id]) : '') }; });
+  }
+  const [rows, setRows] = useState(initRows);
+  const [busy, setBusy] = useState(false);
+  const [restore, setRestore] = useState(false);
+  useEffect(function() { setRows(initRows()); }, [ents]);
+  var uById = {}; users.forEach(function(u) { uById[u.id] = u; });
+  var used = rows.filter(function(r) { return String(r.v).trim() !== ''; });
+  var anyBad = used.some(function(r) { return isNaN(parsePct(r.v)); });
+  var vals = used.map(function(r) { return parsePct(r.v); });
+  var total = anyBad ? NaN : sumPct(vals);
+  var ok = !anyBad && used.length > 0 && is100(vals);
+  var finalIds = Object.keys(by.final);
+  var dirty = JSON.stringify(used.map(function(r) { return [r.user_id, parsePct(r.v)]; }).sort()) !==
+              JSON.stringify(finalIds.map(function(id) { return [id, Number(by.final[id])]; }).sort());
+  var finalOk = finalIds.length > 0 && is100(finalIds.map(function(id) { return by.final[id]; }));
+  var locked = o.finalized;
+  function fill(stage) {
+    var ids = rows.map(function(r) { return r.user_id; });
+    setRows(ids.map(function(id) { return { user_id: id, v: by[stage][id] !== undefined ? fmtPct(by[stage][id]) : '' }; }));
+  }
+  function saveFinal() {
+    if (!ok || busy) return;
+    setBusy(true);
+    sb.rpc('contrib_save_final', { p_year: st.year, p_project: o.project_id, p_rows: used.map(function(r) { return { user_id: r.user_id, percent: parsePct(r.v) }; }) }).then(function(r) {
+      setBusy(false);
+      if (r.error) { toast(errText(r.error), true); return; }
+      toast('최종 기여도를 저장했어요'); onChanged();
+    });
+  }
+  function finalize() {
+    ask({ title: '확정할까요?', okLabel: '확정',
+      body: o.name + '\n\n확정하면 이 용역의 ' + st.year + '년 수금관리 기여율이 최종값으로 바뀌고(최종값에 없는 사람은 0%), 팀원·PM·최종 입력이 모두 잠깁니다.\n바뀌기 전 기여율은 기록에 남아 되돌릴 수 있어요.',
+      onOk: function() {
+        setBusy(true);
+        sb.rpc('contrib_finalize', { p_year: st.year, p_project: o.project_id }).then(function(r) {
+          setBusy(false);
+          if (r.error) { toast(errText(r.error), true); return; }
+          toast('확정했어요 — 수금관리 기여율에 반영됨'); onChanged();
+        });
+      } });
+  }
+  function unfinalize() {
+    ask({ title: '확정을 해제할까요?', okLabel: '확정 해제', danger: true,
+      body: o.name + '\n\n해제하면 최종값을 다시 고칠 수 있어요.' + (restore ? '\n수금관리 기여율은 확정 전 값으로 되돌립니다.' : '\n수금관리 기여율은 지금 값 그대로 둡니다.'),
+      onOk: function() {
+        setBusy(true);
+        sb.rpc('contrib_unfinalize', { p_year: st.year, p_project: o.project_id, p_restore: restore }).then(function(r) {
+          setBusy(false);
+          if (r.error) { toast(errText(r.error), true); return; }
+          toast('확정을 해제했어요'); onChanged();
+        });
+      } });
+  }
+  var canEdit = !locked;
+  return (
+    <div className="cb-detail">
+      <div className="cb-sub" style={{ marginBottom: 8 }}>
+        이익(그해 수금 {fmtWon(o.col_y)} − 외주비 {fmtWon(o.out_y)}) = <b className="num">{fmtWon(o.profit)}원</b>
+        {locked && <span> · <span className="cb-badge b-lock">확정됨 {o.finalized_at ? Sysbar.dtText(o.finalized_at) : ''}</span></span>}
+      </div>
+      <div className="cb-scroll">
+        <table className="cb-tbl">
+          <thead><tr><th>직원</th><th className="r">팀원</th><th className="r">PM</th><th className="r">최종</th><th className="r cb-hide-m">성과 몫(참고)</th><th></th></tr></thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={6} className="cb-note">입력된 값이 없어요. [+ 직원 추가]로 최종값을 넣을 수 있어요.</td></tr>}
+            {rows.map(function(r) {
+              var pv = parsePct(r.v);
+              var bad = String(r.v).trim() !== '' && isNaN(pv);
+              return (
+                <tr key={r.user_id}>
+                  <td>{userLabel(uById[r.user_id], teams)}</td>
+                  <td className="r num">{by.self[r.user_id] !== undefined ? fmtPct(by.self[r.user_id]) + '%' : '—'}</td>
+                  <td className="r num">{by.pm[r.user_id] !== undefined ? fmtPct(by.pm[r.user_id]) + '%' : '—'}</td>
+                  <td className="r"><span className="num"><input className={'cb-pin' + (bad ? ' bad' : '')} type="text" inputMode="decimal" value={r.v} disabled={!canEdit || busy}
+                    aria-label="최종 기여도(%)" onChange={function(e) { var v = e.target.value; setRows(function(rs) { return rs.map(function(x) { return x.user_id === r.user_id ? { user_id: x.user_id, v: v } : x; }); }); }} /> %</span></td>
+                  <td className="r num cb-hide-m">{typeof pv === 'number' && !isNaN(pv) ? fmtWon(pv / 100 * o.profit) : ''}</td>
+                  <td className="r">{canEdit && by.self[r.user_id] === undefined && by.pm[r.user_id] === undefined &&
+                    <button className="btn btn-s btn-sm" aria-label="빼기" onClick={function() { setRows(function(rs) { return rs.filter(function(x) { return x.user_id !== r.user_id; }); }); }}>✕</button>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="cb-bar" style={{ marginTop: 10, marginBottom: 0 }}>
+        {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('pm'); }} disabled={!o.pm_n}>PM 값으로 채우기</button>}
+        {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('self'); }} disabled={!o.self_n}>팀원 값으로 채우기</button>}
+        {canEdit && <AddPerson users={users} teams={teams} today={st.today} exclude={rows.map(function(r) { return r.user_id; })}
+          onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '' }]); }); }} />}
+        <span style={{ flex: 1 }}></span>
+        <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ''}</span>
+        {canEdit && <button className="btn btn-p" disabled={!ok || busy || !dirty} onClick={saveFinal}>최종 저장</button>}
+        {canEdit && <button className="btn btn-g" disabled={!finalOk || dirty || busy} onClick={finalize} title={dirty ? '먼저 최종 저장' : ''}>확정</button>}
+        {locked && st.can_unfinalize && <label className="cb-note" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+          <input type="checkbox" checked={restore} onChange={function(e) { setRestore(e.target.checked); }} /> 수금관리 기여율도 확정 전 값으로</label>}
+        {locked && st.can_unfinalize && <button className="btn btn-r btn-sm" disabled={busy} onClick={unfinalize}>확정 해제</button>}
+        {locked && !st.can_unfinalize && <span className="cb-note">확정 해제는 관리자만 할 수 있어요.</span>}
+      </div>
+    </div>
+  );
+}
+
+function AdminProjects({ st, ov, ents, users, teams, reload, toast, ask }) {
+  const [q, setQ] = useState('');
+  const [f, setF] = useState('all');
+  const [open, setOpen] = useState(null);
+  var byP = useMemo(function() { var m = {}; ents.forEach(function(e) { (m[e.project_id] = m[e.project_id] || []).push(e); }); return m; }, [ents]);
+  var n = { all: ov.length, self: 0, pmDone: 0, pmWait: 0, ready: 0, fin: 0 };
+  ov.forEach(function(o) {
+    if (o.self_n) n.self++;
+    if (o.pm_n && Number(o.pm_sum) === 100) n.pmDone++; else n.pmWait++;
+    if (o.finalized) n.fin++; else if (o.final_n && Number(o.final_sum) === 100) n.ready++;
+  });
+  var qq = q.trim().toLowerCase();
+  var rows = ov.filter(function(o) {
+    if (f === 'pmWait' && o.pm_n && Number(o.pm_sum) === 100) return false;
+    if (f === 'pmDone' && !(o.pm_n && Number(o.pm_sum) === 100)) return false;
+    if (f === 'notFin' && o.finalized) return false;
+    if (f === 'fin' && !o.finalized) return false;
+    if (!qq) return true;
+    return [o.name, o.client, o.pm_name, o.mgmt_no].some(function(x) { return x && String(x).toLowerCase().indexOf(qq) >= 0; });
+  });
+  function stateBadge(o) {
+    if (o.finalized) return <span className="cb-badge b-lock">확정</span>;
+    if (o.final_n) return Number(o.final_sum) === 100 ? <span className="cb-badge b-ok">최종 입력</span> : <span className="cb-badge b-bad">최종 {fmtPct(o.final_sum)}%</span>;
+    if (o.pm_n) return <span className="cb-badge b-ok">PM 완료</span>;
+    return <span className="cb-badge b-no">PM 미입력</span>;
+  }
+  function expDetail() {
+    var uById = {}; users.forEach(function(u) { uById[u.id] = u; });
+    var rowsX = [];
+    ov.forEach(function(o) {
+      var es = byP[o.project_id] || EMPTY;
+      var ids = [];
+      es.forEach(function(e) { if (ids.indexOf(e.user_id) < 0) ids.push(e.user_id); });
+      if (!ids.length) rowsX.push([o.mgmt_no || '', o.name, o.client || '', o.pm_name || '', o.col_y, o.out_y, o.profit, '', '', '', '', '', '', o.finalized ? '확정' : '']);
+      ids.forEach(function(id) {
+        function g(s) { var e = es.filter(function(x) { return x.stage === s && x.user_id === id; })[0]; return e ? Number(e.percent) : ''; }
+        var fv = g('final');
+        rowsX.push([o.mgmt_no || '', o.name, o.client || '', o.pm_name || '', o.col_y, o.out_y, o.profit,
+          uById[id] ? uById[id].name : id, teamOf(uById[id], teams), g('self'), g('pm'), fv, fv === '' ? '' : Math.round(fv / 100 * o.profit), o.finalized ? '확정' : '']);
+      });
+    });
+    exportXlsx(st.year + '_용역별', [{ name: '용역별 기여도', header: ['관리번호','용역명','발주처','PM','그해 수금','그해 외주비','이익','직원','팀','팀원(%)','PM(%)','최종(%)','성과 몫(원)','확정'], rows: rowsX }]);
+  }
+  return (
+    <div>
+      <div className="cb-kpis">
+        <div className="cb-kpi"><div className="l">대상 용역</div><div className="v num">{n.all}</div></div>
+        <div className="cb-kpi"><div className="l">팀원 입력 있는 용역</div><div className="v num">{n.self}</div></div>
+        <div className="cb-kpi"><div className="l">PM 완료(100%)</div><div className="v num">{n.pmDone}</div></div>
+        <div className="cb-kpi"><div className="l">확정</div><div className="v num">{n.fin}</div></div>
+      </div>
+      <div className="cb-card">
+        <div className="cb-bar">
+          <input className="cb-in cb-search" type="search" placeholder="용역명 · 발주처 · PM · 관리번호" value={q} onChange={function(e) { setQ(e.target.value); }} />
+          <div className="cb-chips">
+            {[['all','전체 ' + n.all],['pmWait','PM 미완료 ' + n.pmWait],['pmDone','PM 완료 ' + n.pmDone],['notFin','확정 전 ' + (n.all - n.fin)],['fin','확정 ' + n.fin]].map(function(c) {
+              return <button key={c[0]} className={'cb-chip' + (f === c[0] ? ' on' : '')} onClick={function() { setF(c[0]); }}>{c[1]}</button>;
+            })}
+          </div>
+          <button className="btn btn-s btn-sm" onClick={expDetail}>📥 엑셀</button>
+        </div>
+        <div className="cb-scroll">
+          <table className="cb-tbl">
+            <thead><tr><th>용역</th><th className="cb-hide-m">PM</th><th className="r">이익</th><th className="r">팀원</th><th className="r">PM</th><th className="r">최종</th><th>상태</th></tr></thead>
+            <tbody>
+              {rows.map(function(o) {
+                var sel = open === o.project_id;
+                return [
+                  <tr key={o.project_id} className={'click' + (sel ? ' sel' : '')} onClick={function() { setOpen(sel ? null : o.project_id); }}>
+                    <td><div className="cb-name" style={{ fontSize: 13 }}>{o.mgmt_no && <span className="cb-tag">{o.mgmt_no}</span>}{o.name}</div><div className="cb-sub">{o.client || ''}</div></td>
+                    <td className="cb-hide-m" style={{ whiteSpace: 'nowrap' }}>{o.pm_name || '—'}</td>
+                    <td className="r num">{fmtWon(o.profit)}</td>
+                    <td className="r num">{o.self_n ? o.self_n + '명' : '—'}</td>
+                    <td className="r num">{o.pm_n ? fmtPct(o.pm_sum) + '%' : '—'}</td>
+                    <td className="r num">{o.final_n ? fmtPct(o.final_sum) + '%' : '—'}</td>
+                    <td>{stateBadge(o)}</td>
+                  </tr>,
+                  sel ? <tr key={o.project_id + '-d'}><td colSpan={7} style={{ padding: 0 }}>
+                    <AdminDetail o={o} st={st} ents={byP[o.project_id] || EMPTY} users={users} teams={teams} onChanged={reload} toast={toast} ask={ask} />
+                  </td></tr> : null
+                ];
+              })}
+              {rows.length === 0 && <tr><td colSpan={7} className="cb-note">해당하는 용역이 없어요.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AdminPeople({ st, ov, ents, users, teams }) {
+  const [finOnly, setFinOnly] = useState(true);
+  var oBy = {}; ov.forEach(function(o) { oBy[o.project_id] = o; });
+  var uById = {}; users.forEach(function(u) { uById[u.id] = u; });
+  var per = {};
+  ents.forEach(function(e) {
+    if (e.stage !== 'final') return;
+    var o = oBy[e.project_id]; if (!o) return;
+    if (finOnly && !o.finalized) return;
+    var x = per[e.user_id] = per[e.user_id] || { id: e.user_id, n: 0, total: 0, items: [] };
+    var amt = Number(e.percent) / 100 * Number(o.profit || 0);
+    x.n++; x.total += amt; x.items.push({ o: o, pct: Number(e.percent), amt: amt });
+  });
+  var list = Object.keys(per).map(function(k) { return per[k]; }).sort(function(a, b) { return b.total - a.total; });
+  var sum = 0; list.forEach(function(x) { sum += x.total; });
+  const [open, setOpen] = useState(null);
+  function exp() {
+    var a = list.map(function(x) { var u = uById[x.id]; return [u ? u.name : x.id, teamOf(u, teams), x.n, Math.round(x.total)]; });
+    var b = [];
+    list.forEach(function(x) { var u = uById[x.id]; x.items.forEach(function(it) {
+      b.push([u ? u.name : x.id, teamOf(u, teams), it.o.mgmt_no || '', it.o.name, it.o.profit, it.pct, Math.round(it.amt), it.o.finalized ? '확정' : '']); }); });
+    exportXlsx(st.year + '_직원별', [
+      { name: '직원별 합산', header: ['직원','팀','용역 수','Σ 최종 기여도 × 이익(원)'], rows: a },
+      { name: '상세', header: ['직원','팀','관리번호','용역명','이익','최종(%)','성과 몫(원)','확정'], rows: b }]);
+  }
+  return (
+    <div className="cb-card">
+      <div className="cb-h">
+        <span className="cb-ht">직원별 합산 — Σ 최종 기여도 × 이익(참고)</span>
+        <span className="cb-chips">
+          <label className="cb-note" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><input type="checkbox" checked={finOnly} onChange={function(e) { setFinOnly(e.target.checked); }} /> 확정된 용역만</label>
+          <button className="btn btn-s btn-sm" onClick={exp}>📥 엑셀</button>
+        </span>
+      </div>
+      <div className="cb-note" style={{ marginBottom: 8 }}>이익 = 그해 수금 − 그해 외주비(기타경비·급여는 빼지 않음). 성과급 산정용 참고 숫자예요.</div>
+      {list.length === 0 ? <div className="cb-note">{finOnly ? '확정된 용역이 아직 없어요.' : '최종값이 아직 없어요.'}</div> : (
+        <div className="cb-scroll">
+          <table className="cb-tbl">
+            <thead><tr><th>직원</th><th className="cb-hide-m">팀</th><th className="r">용역 수</th><th className="r">합산(원)</th></tr></thead>
+            <tbody>
+              {list.map(function(x) {
+                var u = uById[x.id], sel = open === x.id;
+                return [
+                  <tr key={x.id} className={'click' + (sel ? ' sel' : '')} onClick={function() { setOpen(sel ? null : x.id); }}>
+                    <td>{u ? u.name : '(알 수 없음)'}</td><td className="cb-hide-m">{teamOf(u, teams)}</td>
+                    <td className="r num">{x.n}</td><td className="r num">{fmtWon(x.total)}</td>
+                  </tr>,
+                  sel ? <tr key={x.id + '-d'}><td colSpan={4}><div className="cb-detail">
+                    {x.items.map(function(it) { return <div key={it.o.project_id} className="cb-sub" style={{ display: 'flex', gap: 8 }}>
+                      <span style={{ flex: 1, minWidth: 0 }}>{it.o.mgmt_no ? it.o.mgmt_no + ' ' : ''}{it.o.name}</span>
+                      <span className="num">{fmtPct(it.pct)}% × {fmtWon(it.o.profit)} = {fmtWon(it.amt)}</span></div>; })}
+                  </div></td></tr> : null
+                ];
+              })}
+              <tr><td><b>합계</b></td><td className="cb-hide-m"></td><td></td><td className="r num"><b>{fmtWon(sum)}</b></td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const STAGE_LABEL = { self: '팀원', pm: 'PM', final: '최종', finalize: '확정', unfinalize: '확정 해제', period: '기간 설정' };
+function AdminLogs({ st, ov, users, toast }) {
+  const [logs, setLogs] = useState(null);
+  const [lim, setLim] = useState(500);
+  useEffect(function() {
+    sb.from('contribution_logs').select('*').eq('year', st.year).order('created_at', { ascending: false }).range(0, lim - 1).then(function(r) {
+      if (r.error) { toast(errText(r.error), true); setLogs([]); return; }
+      setLogs(r.data || []);
+    });
+  }, [st.year, lim]);
+  var pBy = {}; ov.forEach(function(o) { pBy[o.project_id] = o; });
+  var uBy = {}; users.forEach(function(u) { uBy[u.id] = u; });
+  function pName(id) { var o = pBy[id]; return id ? (o ? (o.mgmt_no ? o.mgmt_no + ' ' : '') + o.name : '(대상 밖 용역)') : ''; }
+  function chg(l) {
+    if (l.stage === 'period') return '기간·공지 변경';
+    if (l.stage === 'finalize' || l.stage === 'unfinalize') return l.detail && l.detail.restore ? '수금관리 기여율 되돌림' : '';
+    return (l.old_percent === null ? '—' : fmtPct(l.old_percent) + '%') + ' → ' + (l.new_percent === null ? '—' : fmtPct(l.new_percent) + '%');
+  }
+  function exp() {
+    exportXlsx(st.year + '_기록', [{ name: '기여도 기록', header: ['시각','단계','동작','용역','직원','이전(%)','변경(%)','한 사람','상세'],
+      rows: (logs || []).map(function(l) { return [Sysbar.dtText(l.created_at, { seconds: true }), STAGE_LABEL[l.stage] || l.stage, l.action, pName(l.project_id),
+        l.user_id ? (uBy[l.user_id] ? uBy[l.user_id].name : l.user_id) : '', l.old_percent === null ? '' : Number(l.old_percent), l.new_percent === null ? '' : Number(l.new_percent),
+        l.actor_name || '', l.detail ? JSON.stringify(l.detail) : '']; }) }]);
+  }
+  return (
+    <div className="cb-card">
+      <div className="cb-h"><span className="cb-ht">입력·수정 기록 ({st.year}년)</span><button className="btn btn-s btn-sm" onClick={exp} disabled={!logs || !logs.length}>📥 엑셀</button></div>
+      {logs === null ? <div className="cb-note">불러오는 중…</div> : logs.length === 0 ? <div className="cb-note">기록이 없어요.</div> : (
+        <div className="cb-scroll">
+          <table className="cb-tbl">
+            <thead><tr><th>시각</th><th>단계</th><th>용역</th><th>직원</th><th>변경</th><th>한 사람</th></tr></thead>
+            <tbody>
+              {logs.map(function(l) {
+                return <tr key={l.id}>
+                  <td className="num">{Sysbar.dtText(l.created_at)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{STAGE_LABEL[l.stage] || l.stage} · {l.action}</td>
+                  <td>{pName(l.project_id)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{l.user_id ? (uBy[l.user_id] ? uBy[l.user_id].name : '(알 수 없음)') : ''}</td>
+                  <td className="num">{chg(l)}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{l.actor_name || ''}</td>
+                </tr>;
+              })}
+            </tbody>
+          </table>
+          {logs.length >= lim && <div style={{ textAlign: 'center', marginTop: 8 }}><button className="btn btn-s btn-sm" onClick={function() { setLim(lim + 500); }}>더 보기</button></div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminSettings({ st, onSaved, toast }) {
+  var per = st.period || {};
+  var nextYear = st.year || Number(String(st.today).slice(0, 4));
+  const [f, setF] = useState({
+    year: String(per.year || nextYear), self_end: per.self_end || '', pm_start: per.pm_start || '', pm_end: per.pm_end || '',
+    notice: per.notice_text || '', exclude: (per.year ? (per.exclude_categories || []) : (CFG.EXCLUDE_CATEGORIES || [])).join(', ')
+  });
+  const [busy, setBusy] = useState(false);
+  function set(k, v) { setF(function(x) { var y = Object.assign({}, x); y[k] = v; return y; }); }
+  function save() {
+    var y = Number(f.year);
+    if (!(y >= 2000 && y <= 2100)) { toast('연도를 확인해 주세요', true); return; }
+    if (!f.self_end || !f.pm_start || !f.pm_end) { toast('기간을 모두 넣어 주세요', true); return; }
+    if (f.pm_start > f.pm_end) { toast('PM 입력 시작일이 끝나는 날보다 늦어요', true); return; }
+    setBusy(true);
+    var ex = f.exclude.split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+    sb.rpc('contrib_period_save', { p_year: y, p_self_end: f.self_end, p_pm_start: f.pm_start, p_pm_end: f.pm_end, p_notice: f.notice, p_exclude: ex }).then(function(r) {
+      setBusy(false);
+      if (r.error) { toast(errText(r.error), true); return; }
+      toast('저장했어요'); onSaved(y);
+    });
+  }
+  return (
+    <div className="cb-card" style={{ maxWidth: 640 }}>
+      <div className="cb-h"><span className="cb-ht">기간 · 공지 설정</span></div>
+      <div className="cb-note" style={{ marginBottom: 10 }}>다른 연도를 넣고 저장하면 그 연도가 새로 만들어져요. 팀원 입력은 마감일까지, PM 입력은 시작~끝 사이에만 저장됩니다(날짜는 한국 시간).</div>
+      <div className="cb-fg"><label className="cb-fl" htmlFor="cs-y">연도</label><input id="cs-y" className="cb-in" type="number" value={f.year} onChange={function(e) { set('year', e.target.value); }} style={{ maxWidth: 120 }} /></div>
+      <div className="cb-bar">
+        <div className="cb-fg"><label className="cb-fl" htmlFor="cs-se">팀원 입력 마감</label><input id="cs-se" className="cb-in" type="date" value={f.self_end} onChange={function(e) { set('self_end', e.target.value); }} /></div>
+        <div className="cb-fg"><label className="cb-fl" htmlFor="cs-ps">PM 입력 시작</label><input id="cs-ps" className="cb-in" type="date" value={f.pm_start} onChange={function(e) { set('pm_start', e.target.value); }} /></div>
+        <div className="cb-fg"><label className="cb-fl" htmlFor="cs-pe">PM 입력 끝</label><input id="cs-pe" className="cb-in" type="date" value={f.pm_end} onChange={function(e) { set('pm_end', e.target.value); }} /></div>
+      </div>
+      <div className="cb-fg"><label className="cb-fl" htmlFor="cs-n">공지 문구(기여도 산정 기준 등 — 모든 직원 화면 위에 보임)</label>
+        <textarea id="cs-n" className="cb-in" rows={6} value={f.notice} placeholder={CFG.DEFAULT_NOTICE || ''} onChange={function(e) { set('notice', e.target.value); }} /></div>
+      <div className="cb-fg"><label className="cb-fl" htmlFor="cs-x">대상에서 뺄 분류(쉼표로 구분 — 공정관리 분류 이름)</label>
+        <input id="cs-x" className="cb-in" value={f.exclude} onChange={function(e) { set('exclude', e.target.value); }} /></div>
+      <button className="btn btn-p" disabled={busy} onClick={save}>저장</button>
+    </div>
+  );
+}
+
+function AdminTab({ st, users, teams, toast, ask, onPeriodSaved }) {
+  const [sub, setSub] = useState('proj');
+  const [ov, setOv] = useState(null);
+  const [ents, setEnts] = useState([]);
+  function load() {
+    Promise.all([
+      sb.rpc('contrib_admin_overview', { p_year: st.year }),
+      sb.from('contribution_entries').select('project_id,user_id,stage,percent').eq('year', st.year).range(0, 9999)
+    ]).then(function(rs) {
+      if (rs[0].error) { toast(errText(rs[0].error), true); setOv([]); return; }
+      if (rs[1].error) { toast(errText(rs[1].error), true); }
+      setOv(rs[0].data || []); setEnts(rs[1].data || []);
+    });
+  }
+  useEffect(function() { if (st.period) load(); else setOv([]); }, [st.year, st.period ? 1 : 0]);
+  return (
+    <div>
+      <div className="cb-chips" style={{ marginBottom: 10 }}>
+        {[['proj','용역별'],['people','직원별 합산'],['logs','기록'],['settings','기간 · 공지 설정']].map(function(c) {
+          return <button key={c[0]} className={'cb-chip' + (sub === c[0] ? ' on' : '')} onClick={function() { setSub(c[0]); }}>{c[1]}</button>;
+        })}
+        <button className="cb-chip" onClick={load} title="다시 읽기">↻</button>
+      </div>
+      {sub === 'settings' ? <AdminSettings st={st} toast={toast} onSaved={onPeriodSaved} /> :
+        !st.period ? <div className="cb-al w">이 연도 기간이 없어요. 「기간 · 공지 설정」에서 만들어 주세요.</div> :
+        ov === null ? <div className="cb-card cb-note">불러오는 중…</div> :
+        sub === 'proj' ? <AdminProjects st={st} ov={ov} ents={ents} users={users} teams={teams} reload={load} toast={toast} ask={ask} /> :
+        sub === 'people' ? <AdminPeople st={st} ov={ov} ents={ents} users={users} teams={teams} /> :
+        <AdminLogs st={st} ov={ov} users={users} toast={toast} />}
+    </div>
+  );
+}
+
+// ── 화면 ──
+function Contrib({ user }) {
+  const [st, setSt] = useState(null);
+  const [year, setYear] = useState(null);
+  const [targets, setTargets] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [teams, setTeams] = useState({});
+  const [err, setErr] = useState('');
+  const [tab, setTab] = useState(null);
+  const [toastV, setToastV] = useState(null);
+  const [conf, setConf] = useState(null);
+  function toast(msg, isErr) { setToastV({ msg: msg, err: !!isErr }); setTimeout(function() { setToastV(null); }, isErr ? 4500 : 2200); }
+
+  function loadAll(y) {
+    sb.rpc('contrib_state', { p_year: y || null }).then(function(r) {
+      if (r.error) { setErr(errText(r.error)); return; }
+      var s = r.data; setSt(s); setYear(s.year);
+      if (!s.period) { setTargets([]); return; }
+      sb.rpc('contrib_targets', { p_year: s.year }).then(function(t) {
+        if (t.error) { setErr(errText(t.error)); return; }
+        setTargets(t.data || []);
+      });
+    });
+  }
+  useEffect(function() {
+    loadAll(null);
+    sb.from('users').select('id,name,team_id,role,leave_date').then(function(r) { if (!r.error) setUsers(r.data || []); });
+    sb.from('teams').select('id,name').then(function(r) { var m = {}; (r.data || []).forEach(function(t) { m[t.id] = t.name; }); setTeams(m); });
+  }, []);
+
+  var tabs = [];
+  if (st && targets) {
+    tabs.push({ key: 'mine', label: MENU_LABEL });
+    if (targets.some(function(p) { return p.is_pm; })) tabs.push({ key: 'pm', label: 'PM 조정' });
+    if (st.is_admin) tabs.push({ key: 'admin', label: '관리부' });
+  }
+  var keys = tabs.map(function(t) { return t.key; });
+  // 권한·목록을 읽은 뒤에 주소(#탭)를 검사
+  useEffect(function() {
+    if (!keys.length) return;
+    var h = hashKey();
+    var k = keys.indexOf(h) >= 0 ? h : 'mine';
+    setTab(k);
+    if (h !== k) history.replaceState(null, '', '#' + k);
+  }, [keys.join(',')]);
+  useEffect(function() {
+    function onPop() { var h = hashKey(); if (keys.indexOf(h) >= 0) setTab(h); }
+    window.addEventListener('popstate', onPop);
+    return function() { window.removeEventListener('popstate', onPop); };
+  }, [keys.join(',')]);
+  function go(k) { if (k === tab) return; setTab(k); history.pushState(null, '', '#' + k); }
+
+  if (err) return <div className="cb-page"><div className="cb-al e">{err}</div></div>;
+  if (!st || !targets || !tab) return <div className="cb-page"><div className="cb-card cb-note">불러오는 중…</div></div>;
+  return (
+    <div className="cb-page">
+      <Notice st={st} />
+      <div className="cb-tabs" role="tablist">
+        {tabs.map(function(t) { return <button key={t.key} role="tab" aria-selected={tab === t.key} className={'cb-tab' + (tab === t.key ? ' on' : '')} onClick={function() { go(t.key); }}>{t.label}</button>; })}
+        {st.is_admin && st.years && st.years.length > 1 && (
+          <select className="cb-in" style={{ marginLeft: 'auto' }} value={year} aria-label="연도" onChange={function(e) { setTargets(null); loadAll(Number(e.target.value)); }}>
+            {st.years.map(function(y) { return <option key={y} value={y}>{y}년</option>; })}
+          </select>
+        )}
+      </div>
+      {tab === 'mine' && (st.period ? <MineTab st={st} targets={targets} setTargets={setTargets} toast={toast} /> : null)}
+      {tab === 'pm' && <PmTab st={st} targets={targets} users={users} teams={teams} toast={toast} />}
+      {tab === 'admin' && <AdminTab st={st} users={users} teams={teams} toast={toast} ask={setConf}
+        onPeriodSaved={function(y) { setTargets(null); loadAll(y); }} />}
+      <Confirm c={conf} onClose={function() { setConf(null); }} />
+      <Toast t={toastV} />
+    </div>
+  );
+}
+
+function App() {
+  var initialUser = (function() { var v = Sysbar.Auth.getSession(); return (v && v.id && v.role) ? v : null; })();
+  const [user, setUser] = useState(initialUser);
+  const [checked, setChecked] = useState(false);
+  const [teamName, setTeamName] = useState('');
+  const [permsReady, setPermsReady] = useState(false);
+
+  useEffect(function() {
+    if (!user || !user.team_id) { setTeamName(''); return; }
+    sb.from('teams').select('name').eq('id', user.team_id).single().then(function(r) { setTeamName((r.data && r.data.name) || ''); });
+  }, [user && user.team_id]);
+  useEffect(function() {
+    var wasInvalidated = Sysbar.SessionManager.checkOnLoad(sb);
+    if (wasInvalidated || !initialUser) { if (wasInvalidated) setUser(null); setChecked(true); return; }
+    Sysbar.Auth.verifySession(sb).then(function(res) {
+      if (res && res.ok && res.user) setUser(res.user);
+      else if (res && !res.hold) { Sysbar.Auth.logout(sb); setUser(null); }
+      setChecked(true);
+    });
+    Sysbar.SessionManager.onLogin(function() { logout(); });
+  }, []);
+  useEffect(function() {
+    if (!user) { setPermsReady(false); return; }
+    var alive = true;
+    Sysbar.loadPerms(sb).then(function() { if (alive) setPermsReady(true); });
+    return function() { alive = false; };
+  }, [user ? user.id : null]);
+
+  function handleLogin(u) { setUser(u); setChecked(true); Sysbar.SessionManager.onLogin(function() { logout(); }); }
+  function logout() { Sysbar.Auth.logout(sb); setUser(null); }
+
+  if (!user) return <LoginScreen supabaseClient={sb} onLogin={handleLogin} />;
+  var contractor = user.role === 'contractor';
+  return (
+    <div>
+      <SysBar sb={sb} activeKey="worklog" activeSub="contrib" user={user} teamName={teamName} onLogout={logout} />
+      <div className="sys-page-head cb-title">
+        <p className="en">{APP_CONFIG.COMPANY_EN}</p>
+        <p className="ko">업무관리 · {MENU_LABEL}</p>
+      </div>
+      {!checked || !permsReady ? <div className="cb-page"><div className="cb-card cb-note">확인 중...</div></div> :
+        contractor ? <div className="cb-page"><div className="cb-al e">협력업체 계정은 이 화면을 쓸 수 없어요.</div></div> :
+        <Contrib user={user} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

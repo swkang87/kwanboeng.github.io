@@ -1,7 +1,9 @@
 /**
- * SYSBAR MODULE v3.27
+ * SYSBAR MODULE v3.28
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.28 (2026-12-09): APP_VERSION 2.28.0 — 업무관리 하위 「내 용역」(contrib.html — 용역별 기여도 팀원 → PM → 관리부 확정).
+ *   권한 키 contrib_admin(기여도 관리부 — 기본 admin + 관리팀).
  * v3.27 (2026-12-04): APP_VERSION 2.27.0 — 서류작성 공문 「지난 공문 불러오기」 · 대장 「복사해서 새로 쓰기」(docs.html, sysbar 기능 변화 없음).
  * v3.26 (2026-12-04): APP_VERSION 2.26.0 — 권한 키 project_no(용역 관리번호·계약일 고치기, 기본 admin + 관리팀).
  *   syncAppSettings 가 config PROJECT_NO(번호대)를 app_settings.project_no 로 복사(DB 번호 받기 함수가 씀).
@@ -99,7 +101,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.27.1';
+  var APP_VERSION = '2.28.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -161,6 +163,9 @@
       { key:'history',  label:'내 기록',       short:'기록',    icon:'📅', svg:'cal' },
       { key:'supply',   label:'비품관리',      short:'비품',    icon:'🧾', svg:'box' },
       { key:'logs',     label:'작성이력',      short:'이력',    icon:'🗒️', svg:'list', show:function(c) { return c.can('worklog_history'); } },
+      // 내 용역(2026-12-09) — 용역별 기여도 입력(contrib.html, 다른 화면). 내부 직원 전체(협력업체 제외). 이름 = config CONTRIB.MENU_LABEL
+      { key:'contrib',  label:((global.APP_CONFIG && global.APP_CONFIG.CONTRIB && global.APP_CONFIG.CONTRIB.MENU_LABEL) || '내 용역'), short:'용역', icon:'🧮', svg:'chart',
+        url:'contrib.html', show:function(c) { return !c.contractor; } },
     ],
     // 서류작성(2026-11-30 상위 메뉴): 탭 키 = docs.html#키. 서류별 권한 키(DB has_perm 과 같은 키). 협력업체는 has_perm 이 늘 false.
     //   순서 = 공문 → 준공사진 → 착수계 → (계약서류 — 화면이 생기면 여기 추가, 권한 키 docs_contract 는 이미 있음)
@@ -266,6 +271,7 @@
     { key:'worklog_all',     group:'업무관리', label:'다른 사람 일지 보기',  desc:'전체 업무일지에서 다른 사람이 쓴 내용 보기',                                          pages:['worklog.html#all_logs'] },
     { key:'worklog_history', group:'업무관리', label:'작성이력',           desc:'업무일지 「작성이력」 탭(전 직원 수정 기록)',                                         pages:['worklog.html#logs'] },
     { key:'supply_admin',    group:'업무관리', label:'비품 전체 수정',      desc:'비품관리에서 다른 사람 기록 수정·삭제 (본인 기록은 누구나)',                            pages:['worklog.html#supply'] },
+    { key:'contrib_admin',   group:'업무관리', label:'기여도 관리부',       desc:'내 용역 → 관리부: 모든 기여도(팀원·PM·최종) 보기, 최종 입력·확정(수금관리 기여율에 반영), 이익·직원별 합산, 기록, 기간·공지 설정. 확정 해제는 관리자만', pages:['contrib.html#admin'] },
     // 서류작성(2026-11-30): 기본값 = 공문·준공사진 관리팀 + config DOCS.WRITER_TEAMS(없으면 TEAMS 전체) / 착수계·계약서류 관리팀 (DB perm_default_for)
     { key:'docs_letter',     group:'서류작성', label:'공문',               desc:'서류작성 → 공문: 공문 작성·번호 받기·공문 대장 보기 (본인 공문 고치기 포함)',               pages:['docs.html#letter'] },
     { key:'letter_admin',    group:'서류작성', label:'공문 대장 관리',      desc:'서류작성 → 공문: 다른 사람 공문 고치기·취소, 대장 비고 고치기 (공문 권한도 있어야 함)',      pages:['docs.html#letter'] },

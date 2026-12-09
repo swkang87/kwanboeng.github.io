@@ -95,6 +95,17 @@ var APP_CONFIG = {
     EXCEL_PREFIX: '수금관리',       // 엑셀 파일 이름 앞부분
   },
 
+  // ── 용역별 기여도(업무관리 「내 용역」 = contrib.html, 2026-12-09) ── 팀원 본인 입력 → PM 조정(합계 100%) → 관리부 확정
+  //   연도·기간·공지 문구·제외 분류는 DB contribution_periods(관리부 화면 「설정」에서 고침). 여기는 화면 이름·새 연도 기본값만.
+  //   EXCLUDE_CATEGORIES = 새 연도를 만들 때 넣는 제외 분류 기본값(projects.category). 대상 = 그해 수금이 있는 용역 − 제외 분류
+  //   DEFAULT_NOTICE = DB 공지 문구가 비었을 때 보이는 안내
+  CONTRIB: {
+    MENU_LABEL: '내 용역',
+    EXCLUDE_CATEGORIES: ['기술지원'],
+    DEFAULT_NOTICE: '참여한 용역에 본인이 맡은 몫을 %로 적어 주세요. 여러 용역의 합계를 맞출 필요는 없습니다. 기여도 산정 기준은 관리부가 안내합니다.',
+    EXCEL_PREFIX: '기여도',
+  },
+
   // ── 계약서 자동등록 (project.html 관리 → 새 프로젝트 등록) ────────
   // 나라장터 전자계약서 PDF를 읽어 프로젝트를 등록·변경한다. 우리 회사 판별은 COMPANY_BIZ_NO 를 쓴다.
   CONTRACT_IMPORT: {
