@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121007"></script>
+<script src="sysbar.js?v=2026121008"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -164,6 +164,13 @@ function kText(v) { return v ? Sysbar.dtText(v) : ''; }
 function mdw(ds) { if (!ds) return '날짜 없음'; var p = ds.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + '/' + (+p[2]) + ' (' + WD[d.getDay()] + ')'; }
 function hm(v) { var t = kText(v); return t ? t.slice(11, 16) : ''; }
 function shortDt(v) { if (!v) return '—'; var t = kText(v); return (+t.slice(5, 7)) + '/' + (+t.slice(8, 10)) + ' ' + t.slice(11, 16); }
+// 공고 일시: 출처가 날짜만 주면 00:00 으로 들어옴 → 날짜만 + 「시각 미상」
+function noTime(v) { return !!v && kText(v).slice(11, 16) === '00:00'; }
+function dueShort(v) { if (!v) return '—'; if (!noTime(v)) return shortDt(v); var t = kText(v); return (+t.slice(5, 7)) + '/' + (+t.slice(8, 10)); }
+function Due({ v }) { return <span>{dueShort(v)}{noTime(v) && <span className="muted" style={{fontSize:10.5}}> 시각 미상</span>}</span>; }
+function dueLong(v) { if (!v) return '—'; return noTime(v) ? kText(v).slice(0, 10) + ' (시각 미상)' : kText(v); }
+// 금액: 0 은 출처가 아직 공개 안 한 값 → 금액 모름
+function amt(v) { return v == null || Number(v) === 0 ? null : Number(v); }
 function won(n) { return n == null ? '' : Math.round(n).toLocaleString('ko-KR'); }
 function normNo(s) { return String(s || '').toUpperCase().replace(/\s+/g, '').replace(/-\d{1,3}$/, '').replace(/-/g, ''); }
 function normText(s) { return String(s || '').toLowerCase().replace(/[\s()（）\[\]{}·•,./\-_:;'"`]+/g, ''); }
@@ -295,6 +302,11 @@ function NoticesView({ user, data, reload, isNew }) {
     });
     return c;
   }, [base, data.judg, data.entities, fV]);
+  // 「확인 필요」 중 지역제한 정보 없이 공고명·기관에 다른 시도만 보이는 것(판정 배지 「지역 확인」) = 같은 날 묶음 안에서 뒤로(숨기지 않음)
+  function farTier(n) {
+    var j = verdictOf(data.judg[n.id], ent);
+    return j && j.verdict === '확인' && (j.badges || []).indexOf('지역 확인') >= 0 ? 1 : 0;
+  }
   // 날짜 묶음
   const groups = useMemo(function() {
     var g = {};
@@ -302,12 +314,14 @@ function NoticesView({ user, data, reload, isNew }) {
     var keys = Object.keys(g).sort(function(a, b) { if (!a) return 1; if (!b) return -1; return range === 'yesterday' ? b.localeCompare(a) : a.localeCompare(b); });
     return keys.map(function(k) {
       var arr = g[k].sort(function(a, b) {
+        var ta = farTier(a), tb = farTier(b);
+        if (ta !== tb) return ta - tb;
         var x = (basis === 'open' ? a.open_at : a.bid_close_at) || '9', y = (basis === 'open' ? b.open_at : b.bid_close_at) || '9';
         return String(x).localeCompare(String(y));
       });
       return { day: k, items: arr };
     });
-  }, [list, basis, range]);
+  }, [list, basis, range, data.judg, ent]);
 
   // 요약 한 줄
   const summary = useMemo(function() {
@@ -420,9 +434,10 @@ function NoticesView({ user, data, reload, isNew }) {
 }
 
 function Amount({ n, st }) {
-  if (n.base_amount != null) return <div className="num"><b>{won(n.base_amount)}</b><div className="small">기초금액{n.est_price != null ? ' · 추정 ' + won(n.est_price) : ''}</div></div>;
-  if (n.est_price != null) return <div className="num"><span className="amt-est" title="기초금액 공개 전 — 추정가격 × 1.1(계산값)">{won(n.est_price * 1.1)} ⚠</span><div className="small">추정가격 {won(n.est_price)}</div></div>;
-  return <span className="muted">—</span>;
+  var b = amt(n.base_amount), e = amt(n.est_price);
+  if (b != null) return <div className="num"><b>{won(b)}</b><div className="small">기초금액{e != null ? ' · 추정 ' + won(e) : ''}</div></div>;
+  if (e != null) return <div className="num"><span className="amt-est" title="기초금액 공개 전 — 추정가격 × 1.1(계산값)">{won(e * 1.1)} ⚠</span><div className="small">추정가격 {won(e)}</div></div>;
+  return <div className="num"><span className="muted">—</span><div className="small">금액 모름</div></div>;
 }
 function Rates({ n, st }) {
   var lw = n.lwlt_rate != null ? <span>{Number(n.lwlt_rate)}%</span> : (st.default_lwlt_rate != null ? <span className="amt-est" title="출처가 하한율을 주지 않아 설정 가정값">{Number(st.default_lwlt_rate)}% ⚠</span> : <span className="muted">—</span>);
@@ -457,9 +472,9 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
   return (
     <tr className={'nt' + (sel ? ' sel' : '') + (n.canceled ? ' cx' : '')} onClick={onOpen}>
       <td className="c-d"><div className="dl">
-        {n.reg_close_at && <div><span className="k">신청</span>{shortDt(n.reg_close_at)}</div>}
-        <div className={soon ? 'soon' : ''}><span className="k">투찰</span>{shortDt(n.bid_close_at)}</div>
-        <div><span className="k">개찰</span>{shortDt(n.open_at)}</div>
+        {n.reg_close_at && <div><span className="k">신청</span><Due v={n.reg_close_at}/></div>}
+        <div className={soon ? 'soon' : ''}><span className="k">투찰</span><Due v={n.bid_close_at}/></div>
+        <div><span className="k">개찰</span><Due v={n.open_at}/></div>
       </div></td>
       <td className="c-t">
         <div className="t1">{n.title || '(공고명 없음)'}</div>
@@ -566,13 +581,13 @@ function Detail({ n, data, user, onClose, reload }) {
               <span className="k">업종제한</span><span className="v lic">{licText(n, (js[0] && js[0].matched) || [], names)}{n.license_raw ? <div className="small">원문: {n.license_raw}</div> : null}</span>
               <span className="k">지역제한</span><span className="v">{n.region_raw || (n.regions && n.regions.length ? n.regions.join('·') : '없음(전국)')}</span>
               <span className="k">공동도급</span><span className="v">{n.joint_allowed === true ? '허용' : n.joint_allowed === false ? '불가' : '모름'}</span>
-              <span className="k">추정가격</span><span className="v num">{n.est_price != null ? won(n.est_price) + '원' : '—'}</span>
-              <span className="k">기초금액</span><span className="v num">{n.base_amount != null ? won(n.base_amount) + '원' + (n.base_open_at ? ' (' + shortDt(n.base_open_at) + ' 공개)' : '') : <span className="amt-est">공개 전{n.est_price != null ? ' — 추정 × 1.1 = ' + won(n.est_price * 1.1) + ' ⚠' : ''}</span>}</span>
+              <span className="k">추정가격</span><span className="v num">{amt(n.est_price) != null ? won(n.est_price) + '원' : '— (금액 모름)'}</span>
+              <span className="k">기초금액</span><span className="v num">{amt(n.base_amount) != null ? won(n.base_amount) + '원' + (n.base_open_at ? ' (' + shortDt(n.base_open_at) + ' 공개)' : '') : <span className="amt-est">공개 전{amt(n.est_price) != null ? ' — 추정 × 1.1 = ' + won(n.est_price * 1.1) + ' ⚠' : ''}</span>}</span>
               <span className="k">하한율·예가</span><span className="v"><Rates n={n} st={data.settings || {}} /></span>
-              <span className="k">참가신청 마감</span><span className="v">{kText(n.reg_close_at) || '—'}</span>
-              <span className="k">입찰 개시</span><span className="v">{kText(n.bid_begin_at) || '—'}</span>
-              <span className="k">투찰 마감</span><span className="v"><b>{kText(n.bid_close_at) || '—'}</b></span>
-              <span className="k">개찰</span><span className="v">{kText(n.open_at) || '—'}</span>
+              <span className="k">참가신청 마감</span><span className="v">{dueLong(n.reg_close_at)}</span>
+              <span className="k">입찰 개시</span><span className="v">{dueLong(n.bid_begin_at)}</span>
+              <span className="k">투찰 마감</span><span className="v"><b>{dueLong(n.bid_close_at)}</b></span>
+              <span className="k">개찰</span><span className="v">{dueLong(n.open_at)}</span>
               <span className="k">처음 받음</span><span className="v">{kText(n.first_seen_at)}</span>
             </div>
             <div className="row" style={{marginTop:8}}>
@@ -583,7 +598,7 @@ function Detail({ n, data, user, onClose, reload }) {
           {hist.length > 1 && <div className="dp-sec">
             <div className="dp-st">정정 이력</div>
             <table className="lst"><tbody>{hist.map(function(h) {
-              return <tr key={h.id}><td className="num">{h.notice_ord}</td><td>{h.notice_kind || ''}{h.canceled ? ' (취소)' : ''}</td><td>{h.title}</td><td className="num">{shortDt(h.bid_close_at)}</td></tr>;
+              return <tr key={h.id}><td className="num">{h.notice_ord}</td><td>{h.notice_kind || ''}{h.canceled ? ' (취소)' : ''}</td><td>{h.title}</td><td className="num">{dueShort(h.bid_close_at)}</td></tr>;
             })}</tbody></table>
           </div>}
           <div className="dp-sec">

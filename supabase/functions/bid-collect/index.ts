@@ -1,4 +1,4 @@
-// Supabase Edge Function: bid-collect — 입찰공고 수집·알림 (2026-12-10, v2.34.0)
+// Supabase Edge Function: bid-collect — 입찰공고 수집·알림 (2026-12-10, v2.34.0 · 보완1 v2.34.1: 문자셋 · 표준 하루 단위 · 국방 상세 · 출처별 시간 몫)
 //
 // 호출자 인증 (verify_jwt = false — 아래에서 직접 확인한다)
 //   · 예약 실행(pg_cron → pg_net, 30분마다): x-hook-token → DB 함수 bid_hook_ok 로 Vault 'bid_hook_token' 과 대조
@@ -99,7 +99,12 @@ async function call(base: string, op: string, params: Record<string, string>): P
   } catch (e) {
     throw new Error('연결 실패: ' + hide(String((e as Error)?.message || e)).slice(0, 120))
   }
-  const text = await res.text()
+  // 문자셋: LH 는 EUC-KR XML 이라 UTF-8 로 읽으면 한글이 깨진다(2026-12-10 보완 — 그래서 「용역」 거르기에 전부 빠져 0건이었음)
+  const buf = new Uint8Array(await res.arrayBuffer())
+  const headAscii = new TextDecoder('latin1').decode(buf.slice(0, 200))
+  const cs = ((headAscii.match(/encoding="([^"]+)"/i) || (res.headers.get('content-type') || '').match(/charset=([^;\s]+)/i) || [])[1] || 'utf-8').toLowerCase()
+  let text: string
+  try { text = new TextDecoder(cs).decode(buf) } catch { text = new TextDecoder('utf-8').decode(buf) }
   const t = text.trim()
   if (t.startsWith('<')) {
     const code = (t.match(/<returnReasonCode>([^<]*)</) || t.match(/<resultCode>([^<]*)</) || [])[1]
@@ -292,10 +297,18 @@ async function g2bPending1(n: Notice, ctx: Ctx) {
 
 // 조달청 공공데이터개방표준(입찰공고) — 나라장터 밖 자체조달 기관 포함
 const STD = 'https://apis.data.go.kr/1230000/ao/PubDataOpnStdService/'
+// 조회 기간은 같은 날짜(한국시간) 안이어야 한다 — 하루를 넘기면 오류 07(입력범위값 초과). 한 페이지 999건까지 됨(2026-12-10 확인)
+const kstDayEnd = (t: number) => { const k = kstParts(t); return new Date(k.y + '-' + k.m + '-' + k.d + 'T23:59:00+09:00').getTime() }
 const stdAdapter: Adapter = {
-  chunkMs: 3 * 86400_000,
+  chunkMs: 86400_000,
   async fetch(from, to, ctx) {
-    const items = await callAll(STD, 'getDataSetOpnStdBidPblancInfo', { bidNtceBgnDt: ymdhm(from), bidNtceEndDt: ymdhm(to), type: 'json' }, 999, 20, ctx)
+    const items: any[] = []
+    for (let a = from; a < to;) {
+      const dayEnd = kstDayEnd(a)
+      const b = Math.min(dayEnd, to)
+      if (b > a) items.push(...await callAll(STD, 'getDataSetOpnStdBidPblancInfo', { bidNtceBgnDt: ymdhm(a), bidNtceEndDt: ymdhm(b), type: 'json' }, 999, 20, ctx))
+      a = dayEnd + 60_000
+    }
     const out: Notice[] = []
     for (const it of items) {
       const div = String(it.bsnsDivNm || '')
@@ -337,6 +350,9 @@ function lhNotice(it: any, ctx: Ctx): Notice | null {
   for (let g = 1; g <= 10; g++) for (let l = 1; l <= 10; l++) { const v = str(it['req' + g + 'Reqlic' + l + 'Nm']); if (v) names.push(v) }
   // 면허 조건이 묶음마다 어떻게 쓰이는지 확인 전이라 하나라도 맞으면 통과(놓치지 않기 우선)
   n.license_raw = names.join(', ') || null; n.license_groups = names.length ? [names.map((x) => ({ name: x, code: null }))] : []
+  if (!names.length) n.flags.push('업종정보없음')   // 2026-12-10 실제 응답: 용역 76건 모두 면허 칸이 비어 있음
+  if (n.base_amount === 0) n.base_amount = null
+  if (n.est_price === 0) n.est_price = null
   const zones = [1, 2, 3, 4].map((i) => str(it['zoneRstrct' + i])).filter(Boolean) as string[]
   n.region_raw = zones.join(', ') || null; n.regions = regionShort(n.region_raw || '')
   if (zones.length && !n.regions.length) n.flags.push('지역제한')
@@ -365,11 +381,47 @@ function dapaNotice(it: any, ctx: Ctx): Notice | null {
   const n = blank('dapa', String(it.pblancNo || it.g2bPblancNo || '').trim(), String(it.pblancOdr || it.g2bPblancOdr || '000').trim())
   n.title = str(it.cntrwkNm) || str(it.bidNm); n.org_name = str(it.ornt); n.demand_name = n.org_name
   n.work_div = div || null; n.contract_method = str(it.cntrctMth); n.award_method = str(it.bidStle)
-  n.base_amount = int(it.baseAmnt) ?? int(it.bsicExpt)
+  n.base_amount = (int(it.baseAmnt) ?? int(it.bsicExpt)) || null
   n.reg_close_at = kstIso(it.bidPartcptRegistClosDt); n.bid_close_at = kstIso(it.biddocPresentnClosDt); n.open_at = kstIso(it.opengDt)
-  n.notice_kind = str(it.pblancSe); n.flags.push('업종정보없음')
-  n.raw = it
+  n.notice_kind = str(it.pblancSe)
+  n.flags.push('상세대기')                 // 목록에는 업종·지역이 없음 → 상세 오퍼레이션으로 채움(after)
+  n.raw = { ...it, __list: it.cntrwkNo ? 'fclty' : 'dmstc' }
   return finish(n, ctx)
+}
+// 상세의 면허 목록: '[3588] 엔지니어링사업(토질, 지질)^[7378] 기술사사무소(토질,지질)' — 코드는 나라장터 업종코드와 같은 체계.
+// 구분자 '^' 와 '|' 의 뜻(그리고/또는)을 명세가 밝히지 않아 하나라도 맞으면 통과(놓치지 않기 우선), '|' 가 섞이면 「자격 확인」
+function dapaApplyDetail(n: Notice, d: any) {
+  const licRaw = String(d.lcnsLmttList || '').trim()
+  const items = licRaw ? licRaw.split(/[\^|]/).map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = x.match(/^\[(\d{3,5})\]\s*(.*)$/)
+    return m ? { code: m[1].padStart(4, '0'), name: m[2].trim() || m[1] } : { code: null, name: x }
+  }) : []
+  n.license_raw = licRaw ? licRaw.replace(/\^/g, ', ').replace(/\|/g, ' / ') : null
+  n.license_groups = items.length ? [items] : []
+  if (/\|/.test(licRaw) && /\^/.test(licRaw) && !n.flags.includes('자격확인')) n.flags.push('자격확인')
+  const area = String(d.areaLmttList || '').replace(/\[\d+\]\s*/g, '').replace(/[\^|]/g, ', ').trim()
+  n.region_raw = area || null; n.regions = regionShort(area)
+  n.flags = n.flags.filter((f) => f !== '상세대기' && f !== '업종정보없음' && f !== '지역제한')
+  if (area && !n.regions.length) n.flags.push('지역제한')
+  n.est_price = int(d.estmPrce) || n.est_price
+  const lw = num(d.scsbidLwltRt); n.lwlt_rate = lw && lw > 0 ? lw : null
+  const rb = num(d.asessRtLwlt), re = num(d.asessRtUplmt)
+  if (rb != null && re != null && !(rb === 0 && re === 0)) { n.range_begin = rb; n.range_end = re }
+  const cm = String(d.copertnOutsrcFlflMthd || '')
+  n.joint_allowed = /단독/.test(cm) ? false : (/공동|분담|주계약/.test(cm) ? true : n.joint_allowed)
+  n.reg_close_at = kstIso(d.bidPartcptReqstClosDt || d.bidPartcptRegistClosDt) ?? n.reg_close_at
+  n.award_method = str(d.sucbidrDecsnMth) || n.award_method
+  n.contract_method = str(d.cntrctMth) || n.contract_method
+  if (!n.base_amount) n.base_amount = int(d.baseAmnt) || null
+}
+async function dapaDetail(raw: any, ctx: Ctx): Promise<any | null> {
+  const fclty = raw.__list === 'fclty' || !!raw.cntrwkNo
+  const p: Record<string, string> = fclty
+    ? { pblancYear: String(raw.pblancYear || ''), pblancSeCode: String(raw.pblancSeCode || ''), pblancNo: String(raw.pblancNo || ''), pblancOdr: String(raw.pblancOdr || ''), cntrwkNo: String(raw.cntrwkNo || ''), orntCode: String(raw.orntCode || '') }
+    : { demandYear: String(raw.demandYear || ''), orntCode: String(raw.orntCode || ''), dcsNo: String(raw.dcsNo || ''), pblancNo: String(raw.pblancNo || ''), pblancOdr: String(raw.pblancOdr || '') }
+  const r = await call(DAPA, fclty ? 'getFcltyCmpetBidPblancDetail' : 'getDmstcCmpetBidPblancDetail', { ...p, numOfRows: '10', pageNo: '1' })
+  ctx.calls++
+  return r.items[0] || null
 }
 const dapaAdapter: Adapter = {
   chunkMs: 3 * 86400_000,
@@ -378,6 +430,25 @@ const dapaAdapter: Adapter = {
     const a = await callAll(DAPA, 'getFcltyCmpetBidPblancList', p, 100, 20, ctx)
     const b = await callAll(DAPA, 'getDmstcCmpetBidPblancList', p, 100, 20, ctx)
     return [...a, ...b].map((it) => dapaNotice(it, ctx)).filter(Boolean) as Notice[]
+  },
+  async after(ctx, deadline) {
+    // 상세를 아직 못 받은 공고(마감 전·마감 모름) — 한 건씩(공고마다 상세 1번)
+    const { data } = await admin.from('bid_notices').select('*').eq('source', 'dapa').eq('is_latest', true)
+      .contains('flags', ['상세대기']).or('bid_close_at.is.null,bid_close_at.gt.' + new Date().toISOString()).order('collected_at').limit(60)
+    for (const row of data || []) {
+      if (Date.now() > deadline) break
+      const n = { ...row } as any as Notice
+      let d: any = null
+      try { d = await dapaDetail((row as any).raw || {}, ctx) } catch (e) { console.warn('국방 상세 실패', hide(String((e as Error)?.message || e)).slice(0, 120)) }
+      if (d) {
+        dapaApplyDetail(n, d)
+        await admin.from('bid_notices').update({ license_groups: n.license_groups, license_raw: n.license_raw, region_raw: n.region_raw, regions: n.regions, flags: n.flags,
+          est_price: n.est_price, base_amount: n.base_amount, lwlt_rate: n.lwlt_rate, range_begin: n.range_begin, range_end: n.range_end, joint_allowed: n.joint_allowed,
+          reg_close_at: n.reg_close_at, award_method: n.award_method, contract_method: n.contract_method, collected_at: new Date().toISOString() }).eq('id', (row as any).id)
+      } else {
+        await admin.from('bid_notices').update({ collected_at: new Date().toISOString() }).eq('id', (row as any).id)
+      }
+    }
   },
 }
 
@@ -413,7 +484,7 @@ function kwaterNotice(it: any, ctx: Ctx): Notice {
   const n = blank('kwater', String(it.tndrPbanno || '').trim(), '000')
   n.title = str(it.tndrPblancNm); n.org_name = '한국수자원공사' + (str(it.cntrctDeptNm) ? ' ' + it.cntrctDeptNm : ''); n.demand_name = '한국수자원공사'
   n.work_div = str(it.cntrctDivNm) || '용역'; n.contract_method = str(it.ctrmthdCdNm)
-  n.est_price = int(it.tndrPlnprc)
+  n.est_price = int(it.tndrPlnprc) || null           // 0 = 아직 공개 안 됨(원문 확인 — 금액 모름)
   n.bid_begin_at = kstIso(it.tndrPblancDe); n.bid_close_at = kstIso(it.tndrPblancEnddt)
   n.notice_kind = str(it.tndrStat); n.flags.push('업종정보없음'); n.raw = it
   return finish(n, ctx)
@@ -444,7 +515,7 @@ async function save(ns: Notice[]): Promise<{ count: number; fresh: number }> {
   for (let i = 0; i < list.length; i += 200) {
     const part = list.slice(i, i + 200)
     const src = part[0].source
-    const { data: olds } = await admin.from('bid_notices').select('source,notice_no,notice_ord,license_groups,license_raw,region_raw,regions,base_amount,base_open_at,range_begin,range_end,flags')
+    const { data: olds } = await admin.from('bid_notices').select('source,notice_no,notice_ord,license_groups,license_raw,region_raw,regions,base_amount,base_open_at,range_begin,range_end,lwlt_rate,est_price,joint_allowed,reg_close_at,flags')
       .eq('source', src).in('notice_no', [...new Set(part.map((p) => p.notice_no))])
     const om = new Map((olds || []).map((o: any) => [o.notice_no + '|' + o.notice_ord, o]))
     const now = new Date().toISOString()
@@ -459,7 +530,15 @@ async function save(ns: Notice[]): Promise<{ count: number; fresh: number }> {
         if (!n.regions.length && !n.region_raw && (o.region_raw || (o.regions || []).length)) {
           r.region_raw = o.region_raw; r.regions = o.regions; r.flags = r.flags.filter((f: string) => f !== '지역제한')
         }
-        for (const k of ['base_amount', 'base_open_at', 'range_begin', 'range_end']) if (r[k] == null && o[k] != null) r[k] = o[k]
+        // 국방: 상세를 이미 받은 공고(상세대기·업종정보없음이 없는 예전 줄)는 목록만 다시 와도 상세값 유지
+        const of: string[] = o.flags || []
+        if (r.flags.includes('상세대기') && !of.includes('상세대기') && !of.includes('업종정보없음')) {
+          r.flags = r.flags.filter((f: string) => f !== '상세대기')
+          if (of.includes('자격확인') && !r.flags.includes('자격확인')) r.flags.push('자격확인')
+          if (of.includes('지역제한') && !r.flags.includes('지역제한')) r.flags.push('지역제한')
+          for (const k of ['joint_allowed', 'reg_close_at']) if (o[k] != null) r[k] = o[k]
+        }
+        for (const k of ['base_amount', 'base_open_at', 'range_begin', 'range_end', 'lwlt_rate', 'est_price']) if (r[k] == null && o[k] != null && o[k] !== 0) r[k] = o[k]
       }
       return r
     })
@@ -479,14 +558,17 @@ async function saveLateBsis(late: any[]) {
 }
 
 // ── 출처 하나 수집(빈틈 없이: 커서는 성공한 기간만큼만 앞으로) ────────
-async function collectSource(key: string, deadline: number, trigger: string, ctx: Ctx) {
+async function collectSource(key: string, deadline: number, trigger: string, ctx: Ctx, again = false) {
   const ad = ADAPTERS[key]
   if (!ad) return { source: key, skipped: 'no-adapter' }
   const now = Date.now()
   // 잠금: 3분 안에 다른 실행이 시작했으면 건너뜀
   const lockBefore = new Date(now - SRC_LOCK_MS).toISOString()
-  const { data: locked } = await admin.from('bid_sources').update({ last_run_at: new Date(now).toISOString() })
-    .eq('key', key).or('last_run_at.is.null,last_run_at.lt.' + lockBefore).select('*')
+  // again = 같은 실행의 두 번째 차례(이미 잠근 출처) — 잠금 시각만 새로
+  const { data: locked } = again
+    ? await admin.from('bid_sources').update({ last_run_at: new Date(now).toISOString() }).eq('key', key).select('*')
+    : await admin.from('bid_sources').update({ last_run_at: new Date(now).toISOString() })
+      .eq('key', key).or('last_run_at.is.null,last_run_at.lt.' + lockBefore).select('*')
   if (!locked || !locked.length) return { source: key, skipped: 'running' }
   const src: any = locked[0]
   const { data: st } = await admin.from('bid_settings').select('backfill_days').eq('id', 1).maybeSingle()
@@ -534,11 +616,19 @@ async function collectAll(only: string | null, trigger: string) {
   const deadline = Date.now() + BUDGET_MS
   const ctx = await makeCtx()
   const { data: ss } = await admin.from('bid_sources').select('key,enabled,kind,sort').eq('kind', 'api').order('sort')
+  // 출처별 시간 몫(2026-12-10 보완): 남은 시간을 남은 출처 수로 나눠 차례로 → 한 출처(백필 중인 나라장터)가 시간을 다 쓰지 않게.
+  // 몫 안에 끝내지 못한 출처(백필 중)는 남은 시간으로 한 번 더. 커서는 성공한 기간만큼만 앞으로 가므로 빈틈 없음.
+  const list = (ss || []).filter((s: any) => (only ? s.key === only : s.enabled))
   const out: any[] = []
-  for (const s of ss || []) {
-    if (only ? s.key !== only : !s.enabled) continue
-    if (Date.now() > deadline) { out.push({ source: s.key, skipped: 'time' }); continue }
-    out.push(await collectSource(s.key, deadline, trigger, ctx))
+  for (let i = 0; i < list.length; i++) {
+    const left = deadline - Date.now()
+    if (left <= 0) { out.push({ source: list[i].key, skipped: 'time' }); continue }
+    const share = Date.now() + Math.max(8_000, Math.floor(left / (list.length - i)))
+    out.push(await collectSource(list[i].key, Math.min(share, deadline), trigger, ctx))
+  }
+  for (const r of out.slice()) {
+    if (Date.now() > deadline - 8_000) break
+    if (r && r.ok && r.done === false) out.push({ ...(await collectSource(r.source, deadline, trigger, ctx, true)), pass: 2 })
   }
   return { results: out, calls: ctx.calls }
 }
