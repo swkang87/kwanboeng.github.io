@@ -192,6 +192,24 @@ var APP_CONFIG = {
     },
   },
 
+  // ── 나라장터 계약정보 API(2026-12-10, v2.33.0) ── 공정관리 「나라장터에서 불러오기」 · 미등록 계약 알림
+//   서버 = Edge Function g2b-contract(서비스키 = Secret DATA_GO_KR_KEY). 아래 값은 관리자가 화면을 열면 DB app_settings.g2b 로 복사(Sysbar.syncAppSettings).
+//   나라장터 기간 조회는 업체 사업자번호로 거를 수 없어, 계약기관 이름 낱말(INSTT_KEYWORDS)로 좁힌 뒤 업체 목록에서 COMPANY_BIZ_NO 를 찾는다.
+//   낱말에 걸리지 않는 기관(예: 다른 지역·국가 기관)의 계약은 알림에 안 나옴 — 계약번호 불러오기는 기관과 상관없이 됨.
+  G2B: {
+    ENABLED: true,
+    API_BASE: 'https://apis.data.go.kr/1230000/ao/CntrctInfoService/',
+    OP: 'getCntrctInfoListServcPPSSrch',
+    INSTT_KEYWORDS: ['부산', '경남', '경상남도', '김해', '양산', '울산', '창원'],
+    SCAN_DAYS: 30,                 // 미등록 알림 = 최근 며칠 계약(7일씩 나눠 조회)
+    SCAN_EVERY_HOURS: 24,          // 마지막 조회가 이보다 오래면 관리 탭을 열 때 1번 다시 조회
+    LOOKUP_PER_HOUR: 120,          // 사람마다 한 시간 계약번호 조회 수
+    BUTTON: '🏛 나라장터에서 불러오기',
+    NOTE: '조달청 나라장터 계약만 불러옵니다. 자체 조달 기관(한전·코레일·수자원공사·교육청 일부 등) 계약은 나라장터에 없어요 — 계약서 PDF 로 채우거나 직접 입력해 주세요.',
+    BANNER: '나라장터 계약 중 시스템에 없는 계약 {n}건',
+    SCAN_SCOPE: '계약기관 이름에 {kw} 가 들어간 기관만 살펴봐요',
+  },
+
   PROJECT_STATUS: {
     LIST:     ['진행중', '중지', '완료', '계약취소'],
     COLORS:   { '진행중': '#2563eb', '중지': '#94a3b8', '완료': '#6b7280', '계약취소': '#a8a29e' },

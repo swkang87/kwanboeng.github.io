@@ -105,6 +105,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.33.0 · 2026-12-10 · 나라장터 계약정보 API 연동 — Edge Function g2b-contract(계약번호 조회 · 최근 30일 우리 계약 조회, 서비스키 = Secret DATA_GO_KR_KEY) · 캐시 표 g2b_contracts · 공정관리 새 프로젝트 등록 「🏛 나라장터에서 불러오기」(계약번호 또는 최근 우리 계약 → 폼 채움, 같은 계약번호면 값 반영 흐름) · 관리 탭 위 「시스템에 없는 계약 N건」 알림 띠(24시간마다 자동 조회 1번) · config G2B
   - 2.32.1 · 2026-12-10 · 계약방식 기준 정정 — 입찰 = 공고가 있는 계약(견적입찰 포함), 수의 = 1인 견적 수의(칸 옆 도움말 config PROJECT_CONTRACT.HELP) · 계약서 PDF 「수의계약」은 소액 조항(제25조①5호) + 2,200만 원 초과 = 입찰 추정 / 이하 = 수의 추정, 그 밖 = 비움 — 노란 「확인 필요」(PDF 규칙) · 26-242·26-244 수의 → 입찰, 한전 3건(26-212·215·226) → 입찰 · 낙찰 감리 2건 등록(26-306 에스컬레이터 · 26-307 SWM)
   - 2.32.0 · 2026-12-10 · 과거 용역 탭 — 연도별 건수 띠 삭제 → 거르기 줄 연도 고르기(전체 + 데이터 연도) · 관리팀·관리자(project_archive)는 연도를 고르면 「○○년 전체 수주」 요약(총 수주액·건수 + 사급/관급/감리 금액·건수·비중, 금액 미입력 N건 — 다른 거르기와 무관, config PROJECT_ARCHIVE.SUM_*) · 직원은 요약 없음 · 휴대폰 2열
   - 2.31.0 · 2026-12-10 · 나라장터 계약목록 반영 — projects·project_archive 에 계약방식(입찰/수의)·나라장터 계약번호 칸(config PROJECT_CONTRACT) · 등록·수정 폼(관급·기술지원) · 계약서 PDF 판독이 채움 · 공정관리 상세 · 과거 용역 목록·상세·엑셀·거르기 · 관리번호 재정리 42건 · 대장 신규 62(2007~2025, 감리 포함) · 2026 신규 등록 3건(26-244 · 26-304 · 26-305)
@@ -235,6 +236,22 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 나라장터 계약정보 API 연동 — 등록 자동 채움 + 미등록 계약 알림 (2026-12-10, v2.33.0, sysbar.js `?v=2026121005`)
+- **서버 = Edge Function `g2b-contract`**(verify_jwt true, 소스 `supabase/functions/g2b-contract/index.ts`). 조달청 「나라장터 계약정보서비스」 용역 오퍼레이션 `getCntrctInfoListServcPPSSrch`.
+  `lookup {no}` = 계약번호(앞 13자리 + 차수) — `inqryDiv=2 · dcsnCntrctNo=번호13+차수2` 를 00 부터 없을 때까지 불러 한 줄로(계약일·착수일 = 최초, 준공일·금액·용역명 = 마지막 차수).
+  `scan {days, force}` = 최근 N일을 7일씩(나라장터 한도) · config `G2B.INSTT_KEYWORDS`(계약기관 이름 낱말 `insttNm`)마다 조회 → 업체 목록 `corpList` 끝 칸 사업자번호 = `COMPANY_BIZ_NO` 인 것만. **나라장터에 사업자번호 거르기가 없어** 하루치 전체(수천 건)를 받지 않으려고 기관 낱말로 좁힌다 — 낱말 밖 기관(국가 기관 등)은 알림에 안 나옴(계약번호 조회는 됨).
+  `ping` = 접속 확인. 권한 = 로그인 + `has_perm('project_admin')`(그 밖 401/403), 서버 키(service_role)로 부르면 시스템 호출(DB 로 진짜 키인지 확인 — 위조 토큰 401).
+  횟수 = 사람마다 한 시간 `lookup_per_hour`(표 `g2b_api_calls`, 3일 지난 기록은 함수가 지움), scan = 10분에 한 번 + 3분 잠금(`g2b_sync.scan_lock_at`, 동시 호출 409). 오류는 한국어, **서비스키는 응답·오류에서 가림**.
+- **설정 = DB `app_settings.g2b`**(config `G2B` + `COMPANY_BIZ_NO` + `PROJECT_CONTRACT.PDF` 정규식을 `Sysbar.syncAppSettings` 가 복사 — 함수에 회사 값 없음). 서비스키 = Secret `DATA_GO_KR_KEY`(원본 파일 저장소 밖 `security-fix/secrets/`). 키를 바꾸면 Secret 만 다시 등록.
+- **캐시 `g2b_contracts`**(base_no 앞 13자리 PK · 정규화 칸 · 공동도급 `our_share`/`our_amount`/`corps` · `method`/`method_check` · raw(차수별 원문) · `project_id`(projects.g2b_contract_no 앞 13자리로 연결) · `seen_in_scan_at`(기간 조회에 나온 것 = 「최근 우리 계약」)).
+  쓰기는 함수(service_role)만, 보기 = `has_perm('project_admin')`. `g2b_sync`(마지막 조회·결과). 캐시라 정리 삭제 허용.
+- **계약방식 판정(서버)**: 공고번호 있음 또는 경쟁 = 입찰(확정) / 수의 + 공고 없음 = 수의 + 「확인 필요」(소액수의 2,200만 초과면 문구에 「견적입찰이었으면 입찰로」) / 그 밖 = 비움 + 확인 필요. 화면은 `pcmOf(r)` = `r.pcm`(나라장터) 또는 `pcmFromPdf(r)`(계약서).
+- **화면 project.html**: `g2bToR(row)` 가 캐시 한 줄을 계약서 판독 결과 모양으로 바꿔 **계약서 PDF 흐름을 그대로 씀**(`onParsed`·`ContractNewInfo`·`ContractChangePanel` — r.source 'g2b'). `G2bImportBar`(등록 폼 위, 계약번호 입력 + 최근 우리 계약 목록 · 자체 조달 안내 `G2B.NOTE`) ·
+  같은 계약번호의 프로젝트가 있으면(`g2bProjectOf`) 새로 만들지 않고 「이미 등록된 계약 — 나라장터 값 반영」(착수·준공·금액 차이 → 확인 → 비고 한 줄 · 변경 기록 「계약변경(나라장터)」). 새 등록 기록 = 「나라장터 등록」, 비고 첫 줄 「나라장터 계약번호 …」 + 공동도급 지분.
+  `G2bBanner`(관리자 메뉴 위): 캐시 중 공정관리에 없는 계약 수(화면에서 projects 와 비교) → 목록 → [등록] = 새 프로젝트 등록 탭에 채움. 마지막 조회가 `SCAN_EVERY_HOURS`(24) 넘으면 열 때 1번(이 창 sessionStorage 로 한 번만), 「다시 조회」 = force.
+  보이는 사람 = `g2bOn()` = `G2B.ENABLED` + `project_admin`. 관리번호 받기는 저장 뒤 기존 흐름 그대로.
+- DB 저장소 밖 `security-fix/281~285_g2b_api_*`(시험 12/12 적용 전·후, 롤백 283 = 표 3개 + 칸 삭제, 285 = 설정 첫 값). 헤드리스(가짜 DB·가짜 함수) 33/33 — `security-fix/g2b_api_test/`, 캡처 `security-fix/g2b_api_caps/`. 실제 API 결과 `security-fix/g2b_api_work/`. 백업 `backup/*_20261210_5.*`.
 
 ### 나라장터 계약목록 반영 — 계약방식 · 나라장터 계약번호 + 관리번호 재정리 (2026-12-10, v2.31.0, sysbar.js `?v=2026121002`)
 - **칸 = `contract_method`(계약방식 — DB check `'입찰'`·`'수의'`만, NULL = 미상) · `g2b_contract_no`(나라장터 계약번호 — 끝 -00 = 최초 계약, -01… = 변경 횟수)** — `projects` · `project_archive` 둘 다. 권한은 기존 칸과 같음(새 키 없음).
