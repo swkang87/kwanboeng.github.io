@@ -160,6 +160,20 @@ var APP_CONFIG = {
     EXCEL_PREFIX: '과거용역',
   },
 
+  // ── 계약방식 · 나라장터 계약번호(2026-12-10, v2.31.0) ── projects · project_archive 의 contract_method · g2b_contract_no
+  //   METHODS = DB check 와 같은 값(바꾸려면 DB 제약도). SHOW_CATEGORIES = 등록·수정 칸을 보이는 분류(관급 발주 감리는 분류가 관급)
+  //   PARSE = 계약서 PDF 「계약방법」 글자 → 값(정규식 글자, 위에서부터). 나라장터 계약번호 끝 -00 = 최초 계약, -01… = 변경 횟수
+  PROJECT_CONTRACT: {
+    LABEL: '계약방식',
+    G2B_LABEL: '나라장터 계약번호',
+    G2B_PLACEHOLDER: '예: R26TA01234567-00',
+    METHODS: ['입찰', '수의'],
+    COLORS: { '입찰': '#0369a1', '수의': '#64748b' },
+    NONE_LABEL: '미상',
+    SHOW_CATEGORIES: ['관급', '기술지원'],
+    PARSE: [['수의', '수의'], ['입찰', '(경쟁|입찰)']],
+  },
+
   PROJECT_STATUS: {
     LIST:     ['진행중', '중지', '완료', '계약취소'],
     COLORS:   { '진행중': '#2563eb', '중지': '#94a3b8', '완료': '#6b7280', '계약취소': '#a8a29e' },
