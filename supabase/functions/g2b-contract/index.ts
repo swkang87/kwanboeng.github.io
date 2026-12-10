@@ -139,9 +139,17 @@ Deno.serve(async (req) => {
     const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: auth } } })
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } })
     // 시스템 호출 = 서버 키(service_role)로 부름(사무실 PC 예약 작업·점검용 — 이 키를 가진 쪽은 이미 DB 전체 권한)
-    const svc = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    let uid: string | null = null
-    if (!(svc && auth === 'Bearer ' + svc)) {
+    //   판정 = 토큰 role 이 service_role 이고, 그 토큰으로 서버 전용 표(g2b_api_calls — authenticated 권한 없음)를 실제로 읽을 수 있을 때만(위조 토큰은 DB 가 거부)
+    let uid: string | null = null, system = false
+    try {
+      const tok = auth.slice(7), pl = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+      if (pl && pl.role === 'service_role') {
+        const t = createClient(url, tok, { auth: { autoRefreshToken: false, persistSession: false } })
+        const { error } = await t.from('g2b_api_calls').select('id', { head: true, count: 'exact' }).limit(1)
+        system = !error
+      }
+    } catch { /* 사용자 토큰 */ }
+    if (!system) {
       const { data: who, error: whoErr } = await caller.auth.getUser()
       if (whoErr || !who?.user) return json(401, { error: '로그인이 필요합니다.' })
       const { data: can, error: permErr } = await caller.rpc('has_perm', { p_key: 'project_admin' })
