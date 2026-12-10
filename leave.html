@@ -19,7 +19,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121008"></script>
+<script src="sysbar.js?v=2026121009"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha384-tMH8h3BGESGckSAVGZ82T9n90ztNXxvdwvdM6UoR56cYcf+0iGXBliJ29D+wZ/x8" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha384-bm7MnzvK++ykSwVJ2tynSE5TRdN+xL418osEVF2DE/L/gfWHj91J2Sphe582B1Bh" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
@@ -1205,8 +1205,9 @@ function AdminApprove({user,users,teams,leaves,onRefresh}){
       {tab==='team'&&(teamPending.length===0
         ?<div style={{...card,textAlign:'center',padding:'28px',color:'#94a3b8',fontSize:13}}><span style={{fontSize:28}}>✅</span><p style={{margin:'8px 0 0'}}>팀장 결재 대기 중인 건이 없습니다</p></div>
         :teamPending.map(l=><LeaveCard key={l.id} l={l}>
+            {l.user_id===user.id?<span style={{fontSize:11,color:'#94a3b8'}}>본인 건 — 다른 승인권자가 처리</span>:<>
             <button onClick={()=>adminDirectApprove(l)} style={{...btn('success'),fontSize:11}}>직접 승인</button>
-            <button onClick={()=>adminDirectReject(l)} style={{...btn('danger'),fontSize:11}}>반려</button>
+            <button onClick={()=>adminDirectReject(l)} style={{...btn('danger'),fontSize:11}}>반려</button></>}
           </LeaveCard>)
       )}
 
@@ -1214,8 +1215,9 @@ function AdminApprove({user,users,teams,leaves,onRefresh}){
       {tab==='final'&&(finalPending.length===0
         ?<div style={{...card,textAlign:'center',padding:'28px',color:'#94a3b8',fontSize:13}}><span style={{fontSize:28}}>✅</span><p style={{margin:'8px 0 0'}}>대기 중인 승인이 없습니다</p></div>
         :finalPending.map(l=><LeaveCard key={l.id} l={l}>
+            {l.user_id===user.id?<span style={{fontSize:11,color:'#94a3b8'}}>본인 건 — 다른 승인권자가 처리</span>:<>
             <button onClick={()=>approve(l)} style={{...btn('success'),fontSize:11}}>최종 승인</button>
-            <button onClick={()=>setRid(l.id)} style={{...btn('danger'),fontSize:11}}>반려</button>
+            <button onClick={()=>setRid(l.id)} style={{...btn('danger'),fontSize:11}}>반려</button></>}
           </LeaveCard>)
       )}
 
@@ -1515,8 +1517,8 @@ function AdminAudit({user,users,auditLogs,onRefresh}){
 // ── Admin Dashboard ───────────────────────────────────────
 function AdminDash({user,users,teams,leaves,onNav}){
   const yr=thisYear(),td=today();
-  // 최종승인 대기 = 결재 숫자(DB my_pending_approvals)와 같게 퇴사자·외부인원 신청은 빼고 센다(승인 관리 탭 목록에는 그대로 있음)
-  const pending=leaves.filter(l=>{if(!['manager_approved','cancel_pending'].includes(l.status))return false;const u=users.find(x=>x.id===l.user_id);return !isRetired(u)&&!isExternal(u);});
+  // 최종승인 대기 = 결재 숫자(DB my_pending_approvals)와 같게 퇴사자·외부인원·본인 신청은 빼고 센다(승인 관리 탭 목록에는 그대로 있음)
+  const pending=leaves.filter(l=>{if(!['manager_approved','cancel_pending'].includes(l.status))return false;const u=users.find(x=>x.id===l.user_id);return l.user_id!==user.id&&!isRetired(u)&&!isExternal(u);});   // 본인 건 제외(자기 결재 방지 — DB 와 같게)
   const todayLeaves=leaves.filter(l=>l.status==='approved'&&l.start_date<=td&&(l.end_date||l.start_date)>=td);
   const totalUsed=leaves.filter(l=>l.status==='approved'&&l.type==='연차'&&l.start_date?.startsWith(String(yr))).reduce((s,l)=>s+Number(l.days),0);
   const empCount=users.filter(isLeaveMember).length;   // 퇴사자·외부인원 제외

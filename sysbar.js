@@ -1,7 +1,8 @@
 /**
- * SYSBAR MODULE v3.31
+ * SYSBAR MODULE v3.32
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.32 (2026-12-10): APP_VERSION 2.36.0 — 관리자 「직원 화면으로 보기」(viewAsEmployee · setViewEmployee — 메뉴·탭·버튼 = 내 팀 직원 기준, 실제 권한 그대로).
  * v3.31 (2026-12-10): APP_VERSION 2.35.0 — 홈 대시보드 1차(데이터만, 화면은 다음 작업): 권한 키 home_manage(홈 출장·투표 관리 — 기본 admin + 관리팀).
  *   데이터 = home-data.js(HomeData, 규격 docs/home-data-contract.md), DB home_prefs·staff_status·polls, Edge Function weather.
  * v3.30 (2026-12-10): APP_VERSION 2.34.0 — 관리포털 「입찰관리」(admin-bid.html — 입찰공고 수집·면허 매칭·검토·알림·고래입찰 대조).
@@ -107,7 +108,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.35.1';
+  var APP_VERSION = '2.36.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -190,7 +191,7 @@
     var defs = SECTION_TABS[section];
     var u = user || _me();
     if (!defs || !u) return [];
-    var role = u.role;
+    var role = viewRole(u);   // 「직원 화면으로 보기」 중인 관리자 = employee(메뉴·탭 표시만)
     var c = { role: role, admin: role === 'admin', manager: role === 'manager', contractor: role === 'contractor', can: can };
     return defs.filter(function(t) { return !t.show || t.show(c); }).map(function(t) {
       return { key: t.key, label: t.label, short: t.short || t.label, icon: typeof t.icon === 'function' ? t.icon(c) : t.icon, svg: t.svg, url: t.url || null };
@@ -336,6 +337,26 @@
     return (v && v.team_id && v.perms) ? v : null;
   }
   function getPerms() { var v = getViewAs(); return v ? v.perms : _realPerms(); }
+  // 「직원 화면으로 보기」(2026-12-10, 관리자만) — 「다른 부서로 보기」와 같은 저장(이 창 sessionStorage, 로그인·로그아웃 때 지움).
+  //   켜면 메뉴·탭·버튼 판정 = 내 팀의 직원 기준(team_perms, 팀이 없으면 권한 없음) + 역할 employee. 실제 권한(RLS)은 그대로.
+  function viewAsEmployee() { var v = getViewAs(); return !!(v && v.as_employee); }
+  function viewRole(u) { return (u && u.role === 'admin' && viewAsEmployee()) ? 'employee' : (u ? u.role : null); }
+  function setViewEmployee(sbClient, on) {
+    invalidatePerms();
+    if (!on) { _ssSet(VIEW_KEY, null); return Promise.resolve(true); }
+    var u = _me();
+    if (!u || u.role !== 'admin') return Promise.resolve(false);
+    var save = function(perms, tname) {
+      _ssSet(VIEW_KEY, { team_id: u.team_id || '-', team_name: tname || '', perms: perms || {}, as_employee: true });
+      return true;
+    };
+    if (!u.team_id || !sbClient) return Promise.resolve(save({}, ''));
+    return sbClient.rpc('team_perms', { p_team: u.team_id }).then(function(r) {
+      if (r.error || !r.data) { showError(r.error, '직원 화면으로 보기'); return false; }
+      return save(r.data.perms || {}, r.data.team_name || r.data.name || '');
+    }, function(err) { showError(err, '직원 화면으로 보기'); return false; });
+  }
+  var VIEW_EMP_NOTE = '메뉴 구성만 직원 기준이며, 보이는 데이터 범위는 다를 수 있습니다.';
   function can(key) { var p = getPerms(); return !!(p && p[key]); }
   function canPortal() { return PORTAL_PAGES.some(function(pg) { return can(pg.need); }); }
   function portalCanShow(pg) { return can(pg && pg.need); }
@@ -1449,10 +1470,11 @@
       }
       el.textContent = '';
       var t = document.createElement('span');
-      t.textContent = v.team_name + ' 입장으로 보는 중 — 메뉴·버튼만 바뀌고, 데이터는 관리자 권한으로 보여요';
+      t.textContent = v.as_employee ? ('직원 화면으로 보는 중 — ' + VIEW_EMP_NOTE)
+                                    : (v.team_name + ' 입장으로 보는 중 — 메뉴·버튼만 바뀌고, 데이터는 관리자 권한으로 보여요');
       var b = document.createElement('button');
       b.type = 'button';
-      b.textContent = '원래대로';
+      b.textContent = v.as_employee ? '관리자 화면으로 돌아가기' : '원래대로';
       b.style.cssText = 'padding:4px 12px;border-radius:6px;border:1px solid #1c1917;background:#fff;color:#1c1917;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;';
       b.onclick = function() { _ssSet(VIEW_KEY, null); location.reload(); };
       el.appendChild(t); el.appendChild(b);
@@ -1805,6 +1827,10 @@
       '.sys-side-view label{display:block;font-size:10.5px;color:#64748b;margin-bottom:4px;}' +
       '.sys-side-view select{width:100%;padding:5px 6px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:12px;font-family:inherit;}' +
       '.sys-side-view.on select{border-color:#f59e0b;color:#fbbf24;}' +
+      '.sys-side-emp{display:block;width:100%;margin-top:8px;padding:6px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;text-align:center;}' +
+      '.sys-side-emp:hover{border-color:#64748b;}' +
+      '.sys-side-emp.on{border-color:#f59e0b;background:#f59e0b;color:#1c1917;}' +
+      '.sys-side-empn{margin:4px 0 0;font-size:10.5px;line-height:1.4;color:#94a3b8;}' +
       '.sys-side-who{padding:0 4px 10px;}' +
       '.sys-side-who b{display:block;font-size:13px;color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '.sys-side-who span{display:block;font-size:11px;color:#64748b;margin-top:1px;}' +
@@ -1839,6 +1865,8 @@
       'html.sys-m .sys-side-who span{font-size:13px;}' +
       'html.sys-m .sys-side-view label{font-size:13px;}' +
       'html.sys-m .sys-side-view select{min-height:44px;font-size:16px;}' +
+      'html.sys-m .sys-side-emp{min-height:44px;font-size:15px;}' +
+      'html.sys-m .sys-side-empn{font-size:12px;}' +
       'html.sys-m .sys-side-btn{min-height:44px;font-size:14px;}' +
       /* 휴대폰에서는 PC 처럼 화면 안 탭 줄·관리포털 탭 줄·화면 제목 띠를 숨긴다(서랍 메뉴와 상단 막대 제목이 대신함) */
       'html.sys-m .sys-portal-tabs,html.sys-m .sys-page-tabs,html.sys-m .sys-page-head{display:none!important;}' +
@@ -2808,6 +2836,10 @@
         var t = teams.filter(function(x) { return x.id === id; })[0] || null;
         setViewAs(sbClient, t).then(function(ok) { if (ok) location.reload(); });
       }
+      var empView = viewAsEmployee();
+      function onEmpToggle() {
+        setViewEmployee(sbClient, !empView).then(function(ok) { if (ok) location.reload(); });
+      }
       React.useEffect(function() { renderViewBand(); });
 
       // ── 휴대폰 탭 줄(관리포털 · 화면 탭): 선택된 탭이 보이도록 가로 스크롤 ──
@@ -2982,11 +3014,14 @@
         e('div', {key:'foot', className:'sys-side-foot'},
           (isRealAdmin && sbClient) ? e('div', {key:'view', className:'sys-side-view' + (viewAs ? ' on' : '')},
             e('label', {htmlFor:'sys-view-sel'}, '다른 부서로 보기'),
-            e('select', {id:'sys-view-sel', value: viewAs ? viewAs.team_id : '', onChange:onViewChange},
+            e('select', {id:'sys-view-sel', value: (viewAs && !viewAs.as_employee) ? viewAs.team_id : '', onChange:onViewChange},
               [e('option', {key:'-', value:''}, '관리자 (원래)')].concat(teams.map(function(t) {
                 return e('option', {key:t.id, value:t.id}, t.name);
               }))
-            )
+            ),
+            e('button', {key:'emp', type:'button', className:'sys-side-emp' + (empView ? ' on' : ''), 'aria-pressed': empView ? 'true' : 'false',
+              onClick:afterClose(onEmpToggle)}, empView ? '관리자 화면으로 돌아가기' : '직원 화면으로 보기'),
+            e('p', {key:'empn', className:'sys-side-empn'}, VIEW_EMP_NOTE)
           ) : null,
           user ? e('div', {key:'who', className:'sys-side-who'},
             e('b', null, user.name + ' 님'),
@@ -3618,6 +3653,9 @@
     canPortal:     canPortal,
     getPerms:      getPerms,
     getViewAs:     getViewAs,
+    viewAsEmployee: viewAsEmployee,
+    viewRole:      viewRole,
+    setViewEmployee: setViewEmployee,
     setViewAs:     setViewAs,
     clearPerms:    clearPerms,
     invalidatePerms: invalidatePerms,

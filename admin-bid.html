@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121008"></script>
+<script src="sysbar.js?v=2026121009"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -440,7 +440,9 @@ function Amount({ n, st }) {
   return <div className="num"><span className="muted">—</span><div className="small">금액 모름</div></div>;
 }
 function Rates({ n, st }) {
-  var lw = n.lwlt_rate != null ? <span>{Number(n.lwlt_rate)}%</span> : (st.default_lwlt_rate != null ? <span className="amt-est" title="출처가 하한율을 주지 않아 설정 가정값">{Number(st.default_lwlt_rate)}% ⚠</span> : <span className="muted">—</span>);
+  // 협상·수의시담·규격가격동시·설계공모는 낙찰하한율을 쓰지 않음 → 가정값 대신 「해당 없음」
+  var noLw = /협상|수의시담|규격가격|설계공모|2단계/.test((n.award_method || '') + ' ' + (n.contract_method || ''));
+  var lw = n.lwlt_rate != null ? <span>{Number(n.lwlt_rate)}%</span> : noLw ? <span className="muted" title="이 낙찰방법은 낙찰하한율을 쓰지 않음">하한율 해당 없음</span> : (st.default_lwlt_rate != null ? <span className="amt-est" title="출처가 하한율을 주지 않아 설정 가정값">{Number(st.default_lwlt_rate)}% ⚠</span> : <span className="muted">—</span>);
   var rg = (n.range_begin != null && n.range_end != null) ? <span>{Number(n.range_begin)}~+{Number(n.range_end)}%</span>
     : (st.default_range_pct != null ? <span className="amt-est" title="예가범위 미제공 — 설정 가정값">±{Number(st.default_range_pct)}% ⚠</span> : <span className="muted">—</span>);
   return <div className="num" style={{fontSize:12}}>{lw}<div>{rg}</div></div>;

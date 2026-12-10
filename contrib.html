@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121008"></script>
+<script src="sysbar.js?v=2026121009"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -509,7 +509,11 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
         });
       } });
   }
-  var canEdit = !locked;
+  // 자기 결재 방지(2026-12-10, DB contrib_is_party 와 같은 규칙): 내가 PM 이거나 기여도 줄이 있는 용역은 다른 관리부 직원이 최종 입력·확정
+  var meU = Sysbar.Auth.getSession();
+  var myId = meU ? meU.id : null;
+  var party = !!myId && (o.pm_id === myId || ents.some(function(e) { return e.user_id === myId; }));
+  var canEdit = !locked && !party;
   function setF(uid, k, v) { setRows(function(rs) { return rs.map(function(x) { if (x.user_id !== uid) return x; var y = Object.assign({}, x); y[k] = v; return y; }); }); }
   return (
     <div className="cb-detail">
@@ -545,7 +549,7 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
       <div className="cb-bar" style={{ marginTop: 10, marginBottom: 0 }}>
         {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('pm'); }} disabled={!o.pm_n}>PM 값으로 채우기</button>}
         {canEdit && <button className="btn btn-s btn-sm" onClick={function() { fill('self'); }} disabled={!o.self_n}>팀원 값으로 채우기</button>}
-        {canEdit && <AddPerson users={users} teams={teams} year={st.year} exclude={rows.map(function(r) { return r.user_id; })}
+        {canEdit && <AddPerson users={users} teams={teams} year={st.year} exclude={rows.map(function(r) { return r.user_id; }).concat(myId ? [myId] : [])}
           onAdd={function(id) { setRows(function(rs) { return rs.concat([{ user_id: id, v: '', n: '' }]); }); }} />}
         <span style={{ flex: 1 }}></span>
         <span className={'cb-sum ' + (ok ? 'ok' : 'bad')}>합계 {isNaN(total) ? '?' : total}%{ok ? ' ✓' : ''}</span>
@@ -555,6 +559,7 @@ function AdminDetail({ o, st, ents, users, teams, onChanged, toast, ask }) {
           <input type="checkbox" checked={restore} onChange={function(e) { setRestore(e.target.checked); }} /> 수금관리 기여율도 확정 전 값으로</label>}
         {locked && st.can_unfinalize && <button className="btn btn-r btn-sm" disabled={busy} onClick={unfinalize}>확정 해제</button>}
         {locked && !st.can_unfinalize && <span className="cb-note">확정 해제는 관리자만 할 수 있어요.</span>}
+        {!locked && party && <span className="cb-note">본인이 PM이거나 참여한 용역이라 다른 관리부 직원이 최종 입력·확정해요.</span>}
       </div>
     </div>
   );
