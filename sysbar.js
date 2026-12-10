@@ -1,7 +1,9 @@
 /**
- * SYSBAR MODULE v3.28
+ * SYSBAR MODULE v3.29
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.29 (2026-12-10): APP_VERSION 2.30.0 — 공정관리 하위 「과거 용역」(project.html#archive — 2025년까지 용역 조회 전용 대장, DB project_archive).
+ *   권한 키 project_archive(과거 용역 금액 보기·추가·수정·삭제 — 기본 admin + 관리팀). 탭 이름 = config PROJECT_ARCHIVE.TAB_LABEL, 협력업체 제외.
  * v3.28 (2026-12-09): APP_VERSION 2.28.0 — 업무관리 하위 「내 용역」(contrib.html — 용역별 기여도 팀원 → PM → 관리부 확정).
  *   권한 키 contrib_admin(기여도 관리부 — 기본 admin + 관리팀).
  * v3.27 (2026-12-04): APP_VERSION 2.27.0 — 서류작성 공문 「지난 공문 불러오기」 · 대장 「복사해서 새로 쓰기」(docs.html, sysbar 기능 변화 없음).
@@ -101,7 +103,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.29.0';
+  var APP_VERSION = '2.30.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -139,6 +141,8 @@
       { key:'weekly',   label:'주간보고',      icon:'📋', svg:'list' },
       { key:'monthly',  label:'월간달력',      icon:'📅', svg:'cal' },
       { key:'projects', label:'전체 프로젝트', icon:'📊', svg:'chart' },
+      // 과거 용역(2026-12-10) — 2025년까지 용역 조회 전용 대장(project_archive + 시스템 등록 과거 건). 내부 직원 전체, 이름 = config PROJECT_ARCHIVE.TAB_LABEL
+      { key:'archive',  label:((global.APP_CONFIG && global.APP_CONFIG.PROJECT_ARCHIVE && global.APP_CONFIG.PROJECT_ARCHIVE.TAB_LABEL) || '과거 용역'), short:'과거', icon:'🗄️', svg:'box', show:function(c) { return !c.contractor; } },
       { key:'admin',    label:'관리',          icon:'⚙',  svg:'gear', show:function(c) { return c.can('project_admin'); } },
     ],
     // 연차: 승인 관리 = leave_approve, 통계·감사 로그 = leave_admin. 팀 관리·직원 관리는 관리자 고정 규칙이라 관리자 + leave_admin.
@@ -266,6 +270,7 @@
     { key:'project_admin',   group:'공정관리', label:'관리 탭',           desc:'공정관리 「관리」 탭(프로젝트 등록·수정, 직원 목록)',                                  pages:['project.html#admin'] },
     { key:'project_no',      group:'공정관리', label:'관리번호·계약일',    desc:'용역 관리번호(26-101 모양)·계약일 고치기. 번호는 계약일이 있으면 저장할 때 누구에게나 자동으로 붙는다', pages:['project.html#admin'] },
     { key:'project_manage',  group:'공정관리', label:'삭제·수정 로그·계약', desc:'프로젝트·주간보고·주요공정 삭제, 수정 로그 보기, 계약금액·계약서 PDF 저장 (관리 탭 안 기능은 관리 탭 권한도 있어야 함)', pages:['project.html#admin'] },
+    { key:'project_archive', group:'공정관리', label:'과거 용역 금액·수정', desc:'과거 용역(2025년까지) 대장의 계약금액·확인 메모 보기, 추가·수정·삭제, 기록 보기. 목록·검색은 내부 직원 누구나', pages:['project.html#archive'] },
     { key:'leave_approve',   group:'연차',     label:'최종 승인',          desc:'연차 「승인 관리」 탭(최종 승인·반려·취소 승인). 팀장 「팀원 결재」는 직급 규칙 그대로',  pages:['leave.html#admin_approve'] },
     { key:'leave_admin',     group:'연차',     label:'통계·감사 로그',      desc:'연차 통계·감사 로그 탭 (팀 관리·직원 관리 탭은 관리자만 — 부서·계정 변경은 고정 규칙)',  pages:['leave.html#admin_stats', 'leave.html#admin_audit'] },
     { key:'worklog_all',     group:'업무관리', label:'다른 사람 일지 보기',  desc:'전체 업무일지에서 다른 사람이 쓴 내용 보기',                                          pages:['worklog.html#all_logs'] },

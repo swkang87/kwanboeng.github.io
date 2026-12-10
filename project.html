@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026120904"></script>
+<script src="sysbar.js?v=2026121001"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -111,6 +111,26 @@ button{cursor:pointer}
 /* 용역 관리번호 표시(2026-12-04) */
 .pno-tag{display:inline-block;font:700 11px/1.5 ui-monospace,Consolas,monospace;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px;white-space:nowrap;letter-spacing:0}
 .pno-tag-lg{font-size:13px;padding:1px 7px}
+/* 과거 용역(2026-12-10) */
+.pa-years{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:thin}
+.pa-yr{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;min-width:64px}
+.pa-yr b{font-size:12px;color:#0f172a}.pa-yr span{font-size:11px;color:#475569}.pa-yr em{font-style:normal;font-size:10px;color:#94a3b8}
+.pa-yr.on{border-color:#2563eb;background:#eff6ff}.pa-yr.on b{color:#1d4ed8}
+.pa-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.pa-tbl tbody tr{cursor:pointer}.pa-tbl tbody tr:hover td{background:#f8fafc}
+.pa-tbl td.pa-name{min-width:220px}
+.pa-tbl tr.pa-sys td{background:#fbfdff}
+.pa-badge{display:inline-block;margin-left:6px;font-size:10px;font-weight:700;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:4px;padding:0 5px;white-space:nowrap;vertical-align:1px}
+.pa-err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:8px}
+.pa-msg{background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:8px}
+.pa-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:0}
+.pa-dl dt{font-size:10px;font-weight:700;color:#94a3b8}.pa-dl dd{margin:0;font-size:13px;color:#0f172a;word-break:keep-all;overflow-wrap:anywhere}
+.pa-logs{font-size:11px;color:#475569;display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto}
+.pa-ch{color:#64748b;margin-left:8px}
+.pa-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.pa-form label{display:block;min-width:0}.pa-form .wide{grid-column:1/-1}
+html.sys-m .pa-dl,html.sys-m .pa-form{grid-template-columns:1fr}
+html.sys-m .pa-tbl td.pa-name{min-width:0}
 
 /* ── TABLE ── */
 .tbl{width:100%;border-collapse:collapse;font-size:11px}
@@ -715,7 +735,7 @@ function App() {
   if (!user) return <Login supabaseClient={sb} onLogin={handleLogin} subtitle="공정관리 시스템" />;
 
   const menuItems = projectTabs();
-  const curTab = view === 'project' ? 'projects' : view;   // 상세보기는 「전체 프로젝트」 탭으로 표시(기존과 같음)
+  const curTab = view === 'project' ? (prevView === 'archive' ? 'archive' : 'projects') : view;   // 상세보기는 「전체 프로젝트」 탭으로 표시(기존과 같음) · 과거 용역에서 연 상세는 과거 용역
 
   const isContractor = user?.role === 'contractor';
 
@@ -780,6 +800,9 @@ function App() {
         </div>
         <div style={{ display: view === 'projects' || (view === 'project') ? '' : 'none' }}>
           {mountedTabs.has('projects') && <ProjectList gp={gp} user={user} listFilter={listFilter} setListFilter={setListFilter} appData={appData} />}
+        </div>
+        <div style={{ display: view === 'archive' ? '' : 'none' }}>
+          {mountedTabs.has('archive') && !isContractor && <ArchiveView gp={gp} user={user} appData={appData} />}
         </div>
         {view === 'admin'   && Sysbar.can('project_admin') && <AdminPanel user={user} />}
       </div>
@@ -1992,6 +2015,285 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ─── 과거 용역(2026-12-10, v2.30.0) — 2025년까지 계약한 용역 조회 전용 대장 ───
+//   대장 = DB project_archive(공정관리 목록·주간보고·수금관리·내 용역에 섞이지 않음) + projects 중 계약일이 UNTIL 이전이고 관리번호가 있는 건(「시스템 등록」 — 누르면 공정관리 상세)
+//   금액·확인 메모 = 권한 키 PROJECT_ARCHIVE.EDIT_PERM(DB 표 정책과 같은 키). 그 밖 직원은 DB 함수 project_archive_list()(금액·메모 없음)
+//   문구 = config PROJECT_ARCHIVE
+const PA = (window.APP_CONFIG && APP_CONFIG.PROJECT_ARCHIVE) || {};
+const PA_UNTIL = PA.UNTIL || '2025-12-31';
+const PA_PERM = PA.EDIT_PERM || 'project_archive';
+const PA_XLSX_SRC = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const PA_XLSX_SRI = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';
+let paXlsxP = null;
+function paLoadXlsx() {      // 엑셀 도구는 내려받을 때만 불러온다(버전 고정 + SRI)
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!paXlsxP) paXlsxP = new Promise(function (res, rej) {
+    var sc = document.createElement('script');
+    sc.src = PA_XLSX_SRC; sc.integrity = PA_XLSX_SRI; sc.crossOrigin = 'anonymous';
+    sc.onload = function () { res(window.XLSX); };
+    sc.onerror = function () { paXlsxP = null; rej(new Error('엑셀 도구를 불러오지 못했습니다')); };
+    document.head.appendChild(sc);
+  });
+  return paXlsxP;
+}
+function paBandOfNo(no) {    // 관리번호 숫자 → 번호대 이름(config PROJECT_NO.RANGES)
+  var n = parseInt(String(no || '').slice(3), 10), r = PNO.RANGES || {}, sz = PNO.SIZE || 99;
+  for (var k in r) if (n >= r[k] && n < r[k] + sz) return k;
+  return '';
+}
+function paYearOfNo(no) { var y = parseInt(String(no || '').slice(0, 2), 10); return isNaN(y) ? null : 2000 + y; }
+function paDate(d, prec) { if (!d) return ''; return prec === 'month' ? String(d).slice(0, 7) : String(d).slice(0, 10); }
+function paWon(n) { return n == null || n === '' ? '' : Number(n).toLocaleString('ko-KR'); }
+function paErr(e) {
+  if (!e) return '알 수 없는 오류';
+  var m = e.message || String(e);
+  if (e.code === '42501' && !/[가-힣]/.test(m)) return '권한이 없습니다';
+  if (e.code === '23505' && !/[가-힣]/.test(m)) return '이미 있는 관리번호입니다';
+  if (e.code === '23514' && !/[가-힣]/.test(m)) return '관리번호 형식(YY-NNN)이나 연도·날짜가 맞지 않습니다';
+  return m;
+}
+async function paFetchAll(build) {   // 1000건 넘어도 다 읽기
+  var out = [], from = 0, size = 1000;
+  for (;;) {
+    var r = await build().range(from, from + size - 1);
+    if (r.error) throw r.error;
+    out = out.concat(r.data || []);
+    if (!r.data || r.data.length < size) return out;
+    from += size;
+  }
+}
+const PA_EMPTY = { id: null, mgmt_no: '', band: '', contract_date: '', date_precision: 'day', name: '', client: '', amount: '', pm_name: '', end_date: '', category_note: '', source: '', memo: '' };
+const PA_LOG_FIELDS = { mgmt_no: '관리번호', year: '연도', band: '구분', contract_date: '계약일', date_precision: '날짜 정밀도', name: '용역명', client: '발주처', amount: '계약금액', pm_name: '담당자', end_date: '준공일', category_note: '원래 구분', source: '출처', memo: '확인 메모' };
+
+function ArchiveView({ gp, user, appData }) {
+  const canEdit = Sysbar.can(PA_PERM);
+  const [arch, setArch] = useState([]);
+  const [amounts, setAmounts] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [year, setYear] = useState('all');
+  const [band, setBand] = useState('all');
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(null);       // 상세(대장 행)
+  const [form, setForm] = useState(null);     // 추가·수정 칸
+  const [logs, setLogs] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [askDel, setAskDel] = useState(false);
+  const [msg, setMsg] = useState('');
+  const showMsg = (m) => { setMsg(m); setTimeout(() => setMsg(''), 3000); };
+
+  const sysProjects = useMemo(() => (appData && appData.projects || []).filter(p => p.mgmt_no && p.contract_date && p.contract_date <= PA_UNTIL), [appData && appData.projects]);
+  const userName = useMemo(() => { const m = {}; (appData && appData.users || []).forEach(u => { m[u.id] = u.name || ''; }); return m; }, [appData && appData.users]);
+
+  const load = async () => {
+    setLoading(true); setErr('');
+    try {
+      if (canEdit) setArch(await paFetchAll(() => sb.from('project_archive').select('*').order('mgmt_no')));
+      else {
+        const r = await sb.rpc('project_archive_list');
+        if (r.error) throw r.error;
+        setArch(r.data || []);
+      }
+    } catch (e) { setErr(paErr(e)); setArch([]); }
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, [canEdit]);
+  // 시스템 등록 과거 건의 계약금액(권한 있을 때만 — 계약 표 정책이 막으면 빈칸)
+  useEffect(() => {
+    if (!canEdit || !sysProjects.length) { setAmounts({}); return; }
+    sb.from('contracts').select('project_id, amount').in('project_id', sysProjects.map(p => p.id)).then(r => {
+      const m = {}; (r.data || []).forEach(c => { m[c.project_id] = c.amount; }); setAmounts(m);
+    });
+  }, [canEdit, sysProjects.length]);
+
+  const rows = useMemo(() => {
+    const a = arch.map(x => Object.assign({ src: 'archive' }, x));
+    const s = sysProjects.map(p => ({
+      src: 'system', id: p.id, mgmt_no: p.mgmt_no, year: paYearOfNo(p.mgmt_no), band: paBandOfNo(p.mgmt_no), contract_date: p.contract_date, date_precision: 'day',
+      name: p.name, client: p.client, pm_name: userName[p.pm_id] || '', end_date: p.end_date, category_note: p.category, status: p.status,
+      amount: amounts[p.id] != null && Number(amounts[p.id]) !== 0 ? amounts[p.id] : null,
+    }));
+    return a.concat(s).sort((x, y) => (y.year - x.year) || String(x.mgmt_no).localeCompare(String(y.mgmt_no)));
+  }, [arch, sysProjects, userName, amounts]);
+  const bands = Object.keys(PNO.RANGES || {});
+  const years = useMemo(() => Array.from(new Set(rows.map(r => r.year))).sort((a, b) => b - a), [rows]);
+  const byYear = useMemo(() => {
+    const m = {}; rows.forEach(r => { const k = r.year; m[k] = m[k] || { n: 0, sum: 0 }; m[k].n++; m[k].sum += Number(r.amount || 0); });
+    return m;
+  }, [rows]);
+  const qq = q.trim().toLowerCase();
+  const shown = rows.filter(r => (year === 'all' || r.year === Number(year)) && (band === 'all' || r.band === band) &&
+    (!qq || [r.mgmt_no, r.name, r.client, r.pm_name].some(v => String(v || '').toLowerCase().indexOf(qq) >= 0)));
+  const shownSum = shown.reduce((s, r) => s + Number(r.amount || 0), 0);
+
+  const openRow = (r) => {
+    if (r.src === 'system') { gp(r.id); return; }
+    setSel(r); setLogs(null);
+    if (canEdit) sb.from('project_archive_logs').select('*').eq('archive_id', r.id).order('created_at', { ascending: false }).then(x => setLogs(x.data || []));
+  };
+  const startEdit = (r) => {
+    setForm(r ? Object.assign({}, PA_EMPTY, r, { amount: r.amount == null ? '' : String(r.amount), contract_date: r.contract_date || '', end_date: r.end_date || '',
+      date_precision: r.date_precision === 'none' ? 'day' : r.date_precision })
+      : Object.assign({}, PA_EMPTY, { band: bands[0] || '' }));
+    setAskDel(false);
+  };
+  const setF = (k, v) => setForm(f => Object.assign({}, f, { [k]: v }));
+  const save = async () => {
+    const f = form, no = String(f.mgmt_no || '').trim();
+    if (!PNO_RE.test(no)) { showMsg('관리번호는 YY-NNN 모양으로 넣어 주세요(예: 19-105)'); return; }
+    if (!String(f.name || '').trim()) { showMsg('용역명을 넣어 주세요'); return; }
+    const amt = String(f.amount || '').replace(/[^0-9]/g, '');
+    const payload = { mgmt_no: no, year: paYearOfNo(no), band: f.band, contract_date: f.contract_date || null, date_precision: f.contract_date ? f.date_precision : 'none',
+      name: f.name.trim(), client: (f.client || '').trim(), amount: amt === '' ? null : Number(amt), pm_name: (f.pm_name || '').trim(), end_date: f.end_date || null,
+      category_note: (f.category_note || '').trim(), source: (f.source || '').trim(), memo: (f.memo || '').trim() };
+    setBusy(true);
+    const r = f.id ? await sb.from('project_archive').update(payload).eq('id', f.id).select('id')
+                   : await sb.from('project_archive').insert(payload).select('id');
+    setBusy(false);
+    if (r.error) { showMsg('저장하지 못했습니다: ' + paErr(r.error)); return; }
+    if (!r.data || !r.data.length) { showMsg('저장하지 못했습니다: 권한이 없습니다'); return; }
+    setForm(null); setSel(null); showMsg(f.id ? '수정했습니다.' : '추가했습니다.'); load();
+  };
+  const del = async () => {
+    setBusy(true);
+    const r = await sb.from('project_archive').delete().eq('id', form.id).select('id');
+    setBusy(false);
+    if (r.error || !r.data || !r.data.length) { showMsg('삭제하지 못했습니다: ' + paErr(r.error || { code: '42501' })); return; }
+    setForm(null); setSel(null); setAskDel(false); showMsg('삭제했습니다.'); load();
+  };
+  const exportExcel = async () => {
+    try {
+      const X = await paLoadXlsx();
+      const head = ['관리번호', '연도', '구분', '계약일', '용역명', '발주처', '담당자', '준공일', '원래 구분', '등록', '출처'].concat(canEdit ? ['계약금액(원)', '확인 메모'] : []);
+      const body = shown.map(r => [r.mgmt_no, r.year, r.band, paDate(r.contract_date, r.date_precision), r.name, r.client || '', r.pm_name || '', r.end_date || '', r.category_note || '',
+        r.src === 'system' ? (PA.SYSTEM_BADGE || '시스템 등록') + (r.status ? '(' + r.status + ')' : '') : (PA.ARCHIVE_BADGE || '대장'), r.source || '']
+        .concat(canEdit ? [r.amount == null ? '' : Number(r.amount), r.memo || ''] : []));
+      const wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([head].concat(body)), (PA.TAB_LABEL || '과거 용역').slice(0, 30));
+      X.writeFile(wb, (PA.EXCEL_PREFIX || '과거용역') + '_' + (year === 'all' ? '전체' : year) + (band === 'all' ? '' : '_' + band) + '_' + Sysbar.dtDate(new Date().toISOString()) + '.xlsx');
+    } catch (e) { showMsg(paErr(e)); }
+  };
+
+  const chip = (on) => ({ background: on ? 'var(--theme,#0f172a)' : '#fff', color: on ? '#fff' : '#64748b', border: '1px solid #e2e8f0' });
+  if (loading || !(appData && appData.loaded)) return <Spinner />;
+
+  return (
+    <div className="pa">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+        <h2 className="section-title" style={{ margin: 0 }}>🗄️ {PA.TITLE || '과거 용역 대장'}</h2>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn btn-sm btn-secondary" onClick={exportExcel}>⬇ 엑셀</button>
+          {canEdit && <button className="btn btn-sm btn-primary" onClick={() => startEdit(null)}>＋ 추가</button>}
+        </div>
+      </div>
+      <div style={{ fontSize: 11, color: '#64748b', marginBottom: 10 }}>{PA.NOTE || ''}</div>
+      {err && <div className="pa-err">{err}</div>}
+      {msg && <div className="pa-msg">{msg}</div>}
+
+      {/* 연도별 건수(누르면 그 연도) */}
+      <div className="pa-years">
+        <button className={'pa-yr' + (year === 'all' ? ' on' : '')} onClick={() => setYear('all')}>
+          <b>전체</b><span className="num">{rows.length}건</span>{canEdit && <em className="num">{paWon(rows.reduce((s, r) => s + Number(r.amount || 0), 0))}</em>}
+        </button>
+        {years.map(y => (
+          <button key={y} className={'pa-yr' + (String(year) === String(y) ? ' on' : '')} onClick={() => setYear(String(year) === String(y) ? 'all' : String(y))}>
+            <b>{y}</b><span className="num">{byYear[y].n}건</span>{canEdit && <em className="num">{paWon(byYear[y].sum)}</em>}
+          </button>
+        ))}
+      </div>
+
+      <div className="pa-bar">
+        <select className="form-input" value={year} onChange={e => setYear(e.target.value)} style={{ width: 110, padding: '4px 8px', fontSize: 12 }}>
+          <option value="all">전체 연도</option>
+          {years.map(y => <option key={y} value={y}>{y}년</option>)}
+        </select>
+        <div style={{ display: 'flex', gap: 2 }}>
+          {['all'].concat(bands).map(b => <button key={b} className="btn btn-sm" style={chip(band === b)} onClick={() => setBand(b)}>{b === 'all' ? '전체' : b}</button>)}
+        </div>
+        <input className="form-input" value={q} onChange={e => setQ(e.target.value)} placeholder="관리번호 · 용역명 · 발주처 · 담당자" style={{ flex: '1 1 200px', minWidth: 0, maxWidth: 320, padding: '4px 8px', fontSize: 12 }} />
+        <span className="num" style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap' }}>{shown.length}건{canEdit ? ' · ' + paWon(shownSum) + '원' : ''}</span>
+      </div>
+
+      <div className="card" style={{ overflow: 'hidden' }}>
+        <table className="tbl m-cards pa-tbl">
+          <thead><tr>
+            <th>관리번호</th><th>계약일</th><th>구분</th><th>용역명</th><th>발주처</th><th>담당자</th>{canEdit && <th style={{ textAlign: 'right' }}>계약금액</th>}
+          </tr></thead>
+          <tbody>
+            {shown.map(r => (
+              <tr key={r.src + r.id} onClick={() => openRow(r)} className={r.src === 'system' ? 'pa-sys' : ''}>
+                <td className="num"><span className="pno-tag">{r.mgmt_no}</span></td>
+                <td className="num">{paDate(r.contract_date, r.date_precision)}</td>
+                <td>{r.band && <Bd bg={CAT_COLOR[r.band] || '#7c3aed'} sm>{r.band}</Bd>}</td>
+                <td className="pa-name">{r.name}{r.src === 'system' && <span className="pa-badge" title="공정관리에 등록된 용역 — 누르면 공정관리 상세">{PA.SYSTEM_BADGE || '시스템 등록'}</span>}</td>
+                <td>{r.client}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{r.pm_name}</td>
+                {canEdit && <td className="num r">{paWon(r.amount)}</td>}
+              </tr>
+            ))}
+            {!shown.length && <tr><td colSpan={canEdit ? 7 : 6} style={{ textAlign: 'center', color: '#94a3b8', padding: 24 }}>맞는 용역이 없습니다</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {sel && !form && (
+        <Modal title={<span><span className="pno-tag pno-tag-lg">{sel.mgmt_no}</span>{sel.name}</span>} onClose={() => setSel(null)} wide>
+          <div className="pa-dl">
+            <div><dt>연도 · 구분</dt><dd>{sel.year} · {sel.band}{sel.category_note ? ' (원래 구분 ' + sel.category_note + ')' : ''}</dd></div>
+            <div><dt>계약일</dt><dd>{paDate(sel.contract_date, sel.date_precision) || '—'}{sel.date_precision === 'month' ? ' (일자 미상)' : ''}</dd></div>
+            <div><dt>발주처</dt><dd>{sel.client || '—'}</dd></div>
+            <div><dt>담당자</dt><dd>{sel.pm_name || '—'}</dd></div>
+            <div><dt>준공일</dt><dd>{sel.end_date || '—'}</dd></div>
+            {canEdit && <div><dt>계약금액</dt><dd className="num">{sel.amount == null ? '—' : paWon(sel.amount) + '원'}</dd></div>}
+            <div><dt>출처</dt><dd>{sel.source || '—'}</dd></div>
+            {canEdit && <div><dt>확인 메모</dt><dd>{sel.memo || '—'}</dd></div>}
+          </div>
+          {canEdit && (
+            <div style={{ marginTop: 14 }}>
+              <div className="form-label">기록</div>
+              {!logs ? <div style={{ fontSize: 11, color: '#94a3b8' }}>불러오는 중...</div> : !logs.length ? <div style={{ fontSize: 11, color: '#94a3b8' }}>기록 없음</div> :
+                <div className="pa-logs">{logs.map(l => {
+                  const ch = l.action === '수정' && l.old_row && l.new_row ? Object.keys(PA_LOG_FIELDS).filter(k => JSON.stringify(l.old_row[k]) !== JSON.stringify(l.new_row[k]))
+                    .map(k => PA_LOG_FIELDS[k] + ': ' + (l.old_row[k] == null ? '' : l.old_row[k]) + ' → ' + (l.new_row[k] == null ? '' : l.new_row[k])) : [];
+                  return <div key={l.id}><span className="num">{Sysbar.dtText(l.created_at)}</span> · <b>{l.action}</b>{l.changed_by_name ? ' · ' + l.changed_by_name : ''}{l.note ? ' · ' + l.note : ''}{ch.length ? <div className="pa-ch">{ch.join(' / ')}</div> : null}</div>;
+                })}</div>}
+            </div>
+          )}
+          <div className="modal-footer">
+            {canEdit && <button className="btn btn-sm btn-primary" onClick={() => startEdit(sel)}>수정</button>}
+            <button className="btn btn-sm btn-secondary" onClick={() => setSel(null)}>닫기</button>
+          </div>
+        </Modal>
+      )}
+
+      {form && (
+        <Modal title={form.id ? '과거 용역 수정 — ' + form.mgmt_no : '과거 용역 추가'} onClose={() => setForm(null)} wide>
+          <div className="pa-form">
+            <label><span className="form-label">관리번호 (YY-NNN)</span><input className="form-input" value={form.mgmt_no} onChange={e => setF('mgmt_no', e.target.value)} placeholder="예: 19-105" /></label>
+            <label><span className="form-label">구분</span><select className="form-input" value={form.band} onChange={e => setF('band', e.target.value)}>{bands.map(b => <option key={b} value={b}>{b}</option>)}</select></label>
+            <label><span className="form-label">계약일</span><input type="date" className="form-input" value={form.contract_date || ''} onChange={e => setF('contract_date', e.target.value)} /></label>
+            <label><span className="form-label">계약일 정밀도</span><select className="form-input" value={form.date_precision} onChange={e => setF('date_precision', e.target.value)}><option value="day">날짜까지</option><option value="month">달까지(일자 미상)</option></select></label>
+            <label className="wide"><span className="form-label">용역명</span><input className="form-input" value={form.name} onChange={e => setF('name', e.target.value)} /></label>
+            <label><span className="form-label">발주처</span><input className="form-input" value={form.client} onChange={e => setF('client', e.target.value)} /></label>
+            <label><span className="form-label">담당자</span><input className="form-input" value={form.pm_name} onChange={e => setF('pm_name', e.target.value)} /></label>
+            <label><span className="form-label">계약금액(원)</span><input className="form-input num" inputMode="numeric" value={form.amount} onChange={e => setF('amount', e.target.value)} placeholder="비우면 미상" /></label>
+            <label><span className="form-label">준공일</span><input type="date" className="form-input" value={form.end_date || ''} onChange={e => setF('end_date', e.target.value)} /></label>
+            <label><span className="form-label">원래 구분</span><input className="form-input" value={form.category_note} onChange={e => setF('category_note', e.target.value)} placeholder="예: 기술지원" /></label>
+            <label><span className="form-label">출처</span><input className="form-input" value={form.source} onChange={e => setF('source', e.target.value)} /></label>
+            <label className="wide"><span className="form-label">확인 메모</span><input className="form-input" value={form.memo} onChange={e => setF('memo', e.target.value)} /></label>
+          </div>
+          {askDel && <div className="pa-err" style={{ marginTop: 10 }}>{form.mgmt_no} 를 대장에서 지울까요? 지운 내용은 기록에 남습니다. <button className="btn btn-sm btn-danger" disabled={busy} onClick={del}>지우기</button> <button className="btn btn-sm btn-secondary" onClick={() => setAskDel(false)}>그만두기</button></div>}
+          <div className="modal-footer">
+            {form.id && !askDel && <button className="btn btn-sm btn-danger" style={{ marginRight: 'auto' }} onClick={() => setAskDel(true)}>삭제</button>}
+            <button className="btn btn-sm btn-secondary" onClick={() => setForm(null)}>취소</button>
+            <button className="btn btn-sm btn-primary" disabled={busy} onClick={save}>{busy ? '저장 중...' : '저장'}</button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

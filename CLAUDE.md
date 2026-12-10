@@ -20,6 +20,7 @@
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
+  - 9차(2026-12-10): `project_archive`(공정관리 「과거 용역」 대장 — 계약금액·확인 메모 보기, 추가·수정·삭제, 기록 보기. 기본 admin + 관리팀. DB 표 정책과 화면 `PROJECT_ARCHIVE.EDIT_PERM` 이 같은 키. 목록·검색은 내부 직원 누구나 — 함수 `project_archive_list()`)
   - 8차(2026-12-09): `contrib_admin`(업무관리 「내 용역」 기여도 관리부 — 모든 값 보기·최종 입력·확정(수금관리 기여율 반영)·이익·기록·기간 설정. 기본 admin + 관리팀. 확정 해제는 관리자 고정 규칙)
   - 7차(2026-12-04): `project_no`(용역 관리번호·계약일 고치기 — 기본 admin + 관리팀. DB 트리거 `projects_mgmt_guard_trg` 와 화면 `MgmtNoFields` 가 같은 키. 번호 받기 자체는 내부 직원 누구나 — 함수가 줌)
   - 6차(2026-12-03): `letter_confirm`(공문 확정 — 이 키가 없는 사람이 만든 공문·번호만 받기는 「임시」(확정 대기)로 저장되고, 이 키가 있는 사람이 확정·반려. 기본 admin + 관리팀 = 「관리부」. DB `issue_letter_numbers`·`letter_draft_confirm`·`letter_draft_reject` 와 화면이 같은 키)
@@ -104,6 +105,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.30.0 · 2026-12-10 · 공정관리 「과거 용역」 탭(project.html#archive) — 2014~2025 조회 전용 대장 project_archive 351건(2014~2024 326 + 2025 완료 25 — 어제 공정관리에 등록했던 것을 옮김, 진행중 3건은 그대로) + 시스템 등록 과거 건 · 관리번호 두 표 합쳐 유일 · 권한 키 project_archive(금액·수정) · 직원은 금액 없는 함수 · 엑셀
   - 2.29.0 · 2026-12-09 · 내 용역 「기여 내용」 글 칸(% 옆, 선택 · 100자, config CONTRIB.NOTE_*) — 팀원 입력 · PM 은 팀원 내용 보기 + PM 내용(팀원 원문 보존) · 관리부 펼침에 세 단계 내용 · 직원별 합산·기록 엑셀 열 · DB contribution_entries.note · 기록 old_note/new_note
   - 2.28.2 · 2026-12-09 · 수금관리 「PM 100% 자동」 = 그해 기여율 줄이 하나도 없을 때만(200% 겹침 해소 — 26-203 · 철마면) · 기여도에 그해 재직한 퇴사자 포함(PM·관리부 직원 추가 「(퇴사)」, DB contrib_can_receive)
   - 2.28.1 · 2026-12-09 · 내 용역 후속 — 대상 제외 규칙 설정(분류 · 업무 구분(감리) · PM 없는 용역, 2026 = 50건) · 안내 상자 제목 DB 설정(기본 「용역 실적 입력 안내」, 관리팀 수정 가능) · 퇴사자 PM 윤종수 → 장용기 3건
@@ -230,6 +232,20 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 공정관리 「과거 용역」 — 2014~2025 조회 전용 대장 (2026-12-10, v2.30.0, sysbar.js `?v=2026121001`)
+- **원칙: 2025년까지 계약한 과거 용역은 projects 에 넣지 않는다** — 새 표 **`project_archive`**(관리번호 · 연도 · 구분 band · 계약일 + `date_precision` day/month/none(「YYYY-MM」 = 그달 1일 + month) · 용역명 · 발주처 · 금액 · 담당자 이름(글자, users 연결 없음) · 준공일 · 원래 구분 `category_note` · 출처 · 확인 메모).
+  공정관리 목록·주간보고·수금관리·내 용역·업무일지는 projects 만 읽으므로 대장은 어디에도 섞이지 않는다. 이미 projects 에 있던 과거 건은 옮기지 않고 관리번호만(「시스템 등록」으로 함께 보임).
+- **관리번호 유일 = projects ∪ project_archive**: 공통 검사 `mgmt_no_check_free(번호, 'projects'|'archive')` + 트리거 `projects_mgmt_cross_trg` · `project_archive_guard_trg`(같은 연도 잠금 `hashtext('projects_mgmt_no')`).
+  `project_mgmt_no_assign` 의 「그해 번호대 최대 + 1」은 두 표를 합쳐 계산. 구분 = `app_settings.project_no.bands` 의 이름(리터럴 없음). 계약일이 비면 정밀도 none 으로 맞춤.
+- **권한**: 표 직접 조회·추가·수정·삭제 = `has_perm('project_archive')`(금액·메모 포함). 직원(내부 직원)은 **`project_archive_list()`**(SECURITY DEFINER — 금액·확인 메모 없음)만. 협력업체·anon = 함수도 거부(42501).
+  기록 `project_archive_logs`(트리거 — 추가·수정·삭제 행 전체 JSON, 메모 = GUC `kbsys.archive_note`, 고치기·지우기 불가, 보기 = 같은 키).
+- **화면 project.html `ArchiveView`**(탭 `archive`, `SECTION_TABS.project`, 협력업체 제외, 이름·문구 = config **`PROJECT_ARCHIVE`**): 연도별 건수(권한자는 금액 합계) · 연도·구분·찾기(관리번호·용역명·발주처·담당자) · 기본 정렬 연도 내림 → 번호 ·
+  대장 행 = 읽기 전용 상세(권한자 [수정]·삭제·기록) · 시스템 등록 행(계약일 ≤ `UNTIL` + 관리번호) = 공정관리 상세로 · 엑셀(xlsx 0.18.5 를 누를 때 SRI 로 불러옴, 직원은 금액·메모 열 없음).
+- 데이터(1회 완료): `관리번호_2014-2024.xlsx` 신규 326 + `관리번호_2025.xlsx` 신규 중 **완료 25건**(2026-12-09 공정관리에 등록했던 것 — 승우 결정으로 projects 에서 지우고 대장으로, 진행중 25-201·221·227 은 projects 에 그대로) = 351.
+  projects 번호 23-106 · 24-103 · 24-107(계약일 2024-11-01 채움). **22-106 은 시스템 이름이 엑셀과 크게 달라 반영 안 함**. 연도별 건수·금액 = 엑셀 「집계」 시트와 같음.
+- DB 저장소 밖 `security-fix/263~270_archive_*`(시험 38/38 적용 전·후, 구조 롤백 265 · 데이터 롤백 269 = backup.project_archive_*_20261210 로 되돌림, 둘 다 트랜잭션 안 시험 통과, psql 적용이라 MCP 이주 목록에 없음).
+  헤드리스(가짜 DB) 44/44 — `security-fix/archive_test/`, 캡처 `security-fix/archive_caps/`. 백업 `backup/*_20261210.*`.
 
 ### 업무관리 「내 용역」 — 용역별 기여도 3단계 (2026-12-09, v2.28.0 ~ v2.29.0, sysbar.js `?v=2026120904`)
 - **화면 = `contrib.html`**(업무관리 하위 — `SECTION_TABS.worklog` 의 `contrib`, url 항목, 협력업체 제외). 탭 주소 `#mine`(전원) · `#pm`(대상 용역 중 내가 PM 인 것이 있을 때) · `#admin`(`contrib_admin`). 권한·목록을 읽은 뒤에 주소 검사.
