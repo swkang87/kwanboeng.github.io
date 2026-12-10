@@ -103,16 +103,21 @@ function normalize(cfg: Cfg, byOrder: Map<number, any>) {
   }
 }
 
+// 계약번호 앞 13자리의 차수 00 부터 차례로(이미 받은 차수는 건너뜀). 00 이 없어도 01 부터는 봄
+async function fetchOrders(cfg: Cfg, base: string, byOrder = new Map<number, any>()) {
+  for (let o = 0; o <= cfg.max_orders; o++) {
+    if (byOrder.has(o)) continue
+    const r = await g2b(cfg, { inqryDiv: '2', dcsnCntrctNo: base + String(o).padStart(2, '0'), numOfRows: '10', pageNo: '1' })
+    if (!r.items.length) { if (o === 0) continue; if (![...byOrder.keys()].some(k => k > o)) break; continue }
+    byOrder.set(o, pickLatest(r.items))
+  }
+  return byOrder
+}
 async function lookup(cfg: Cfg, input: string) {
   const s = String(input || '').toUpperCase().replace(/\s/g, '')
   const m = s.match(/^([A-Z0-9]{13})(?:-?(\d{2}))?$/)
   if (!m) throw Object.assign(new Error('계약번호 모양이 아닙니다(예: R26TA02453980 또는 R26TA02453980-01)'), { status: 400 })
-  const base = m[1], byOrder = new Map<number, any>()
-  for (let o = 0; o <= cfg.max_orders; o++) {
-    const r = await g2b(cfg, { inqryDiv: '2', dcsnCntrctNo: base + String(o).padStart(2, '0'), numOfRows: '10', pageNo: '1' })
-    if (!r.items.length) { if (o === 0 && m[2] && m[2] !== '00') continue; break }
-    byOrder.set(o, pickLatest(r.items))
-  }
+  const byOrder = await fetchOrders(cfg, m[1])
   if (!byOrder.size) return null
   return normalize(cfg, byOrder)
 }
@@ -238,6 +243,8 @@ Deno.serve(async (req) => {
         for (const [b, mo] of found) {
           const old = omap.get(b)
           if (old && old.raw) for (const [k, v] of Object.entries(old.raw)) if (!mo.has(Number(k))) mo.set(Number(k), v)
+          // 기간 안에 변경 차수만 보였으면(최초 계약이 기간 밖) 빠진 차수를 계약번호로 채움 — 계약일·착수일 = 최초 계약 기준
+          if (!mo.has(0) || [...mo.keys()].length < Math.max(...mo.keys()) + 1) { await fetchOrders(cfg, b, mo); calls++ }
           const { ours: _o, ...row } = normalize(cfg, mo)
           up.push({ ...row, project_id: pmap.get(b) ?? null, seen_in_scan_at: now })
         }
