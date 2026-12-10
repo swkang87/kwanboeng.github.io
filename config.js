@@ -158,6 +158,12 @@ var APP_CONFIG = {
     ARCHIVE_BADGE: '대장',
     EDIT_PERM: 'project_archive',
     EXCEL_PREFIX: '과거용역',
+    YEAR_ALL: '전체 연도',                     // 연도 고르기 첫 항목
+    // 관리팀·관리자 연도 요약(연도를 고를 때만, 그 연도 전체 기준). {y} = 연도, {n} = 건수
+    SUM_TITLE: '{y}년 전체 수주',
+    SUM_TOTAL: '총 수주액',
+    SUM_OTHER: '기타',
+    SUM_MISSING: '금액 미입력 {n}건(합계에서 빠짐)',
   },
 
   // ── 계약방식 · 나라장터 계약번호(2026-12-10, v2.31.0) ── projects · project_archive 의 contract_method · g2b_contract_no

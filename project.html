@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121002"></script>
+<script src="sysbar.js?v=2026121003"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -113,10 +113,15 @@ button{cursor:pointer}
 .pno-tag-lg{font-size:13px;padding:1px 7px}
 .pcm-tag{display:inline-block;font-size:10px;font-weight:700;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:0 5px;white-space:nowrap;vertical-align:1px}
 /* 과거 용역(2026-12-10) */
-.pa-years{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:thin}
-.pa-yr{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;min-width:64px}
-.pa-yr b{font-size:12px;color:#0f172a}.pa-yr span{font-size:11px;color:#475569}.pa-yr em{font-style:normal;font-size:10px;color:#94a3b8}
-.pa-yr.on{border-color:#2563eb;background:#eff6ff}.pa-yr.on b{color:#1d4ed8}
+.pa-sum{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:10px 12px;margin-bottom:8px}
+.pa-sum-h{font-size:12px;font-weight:700;color:#0f172a;margin-bottom:8px}
+.pa-sum-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pa-sum-c{border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;min-width:0}
+.pa-sum-c.tot{background:#f8fafc}
+.pa-sum-c b{display:block;font-size:11px;color:#475569;margin-bottom:2px}
+.pa-sum-c .amt{font-size:15px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa-sum-c .sub{font-size:11px;color:#64748b;white-space:nowrap}
+.pa-sum-miss{margin-top:6px;font-size:11px;color:#b45309}
 .pa-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;padding:7px 10px;background:#fff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
 .pa-tbl tbody tr{cursor:pointer}.pa-tbl tbody tr:hover td{background:#f8fafc}
 .pa-tbl td.pa-name{min-width:220px}
@@ -131,6 +136,7 @@ button{cursor:pointer}
 .pa-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .pa-form label{display:block;min-width:0}.pa-form .wide{grid-column:1/-1}
 html.sys-m .pa-dl,html.sys-m .pa-form{grid-template-columns:1fr}
+html.sys-m .pa-sum-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 html.sys-m .pa-tbl td.pa-name{min-width:0}
 
 /* ── TABLE ── */
@@ -2149,10 +2155,19 @@ function ArchiveView({ gp, user, appData }) {
   }, [arch, sysProjects, userName, amounts]);
   const bands = Object.keys(PNO.RANGES || {});
   const years = useMemo(() => Array.from(new Set(rows.map(r => r.year))).sort((a, b) => b - a), [rows]);
-  const byYear = useMemo(() => {
-    const m = {}; rows.forEach(r => { const k = r.year; m[k] = m[k] || { n: 0, sum: 0 }; m[k].n++; m[k].sum += Number(r.amount || 0); });
-    return m;
-  }, [rows]);
+  // 관리팀·관리자 요약 = 고른 연도 전체(구분·계약방식·검색 거르기와 무관). 금액 없는 건 = 합계에서 빼고 따로 셈
+  const yearSum = useMemo(() => {
+    if (!canEdit || year === 'all') return null;
+    const z = () => ({ n: 0, sum: 0, miss: 0 });
+    const tot = z(), by = {};
+    bands.forEach(b => { by[b] = z(); });
+    rows.filter(r => r.year === Number(year)).forEach(r => {
+      const k = by[r.band] ? r.band : '_';
+      by[k] = by[k] || z();
+      [tot, by[k]].forEach(o => { o.n++; if (r.amount == null || r.amount === '') o.miss++; else o.sum += Number(r.amount); });
+    });
+    return { tot, by };
+  }, [canEdit, year, rows]);
   const qq = q.trim().toLowerCase();
   const shown = rows.filter(r => (year === 'all' || r.year === Number(year)) && (band === 'all' || r.band === band) &&
     (meth === 'all' || (meth === 'none' ? !r.contract_method : r.contract_method === meth)) &&
@@ -2224,21 +2239,9 @@ function ArchiveView({ gp, user, appData }) {
       {err && <div className="pa-err">{err}</div>}
       {msg && <div className="pa-msg">{msg}</div>}
 
-      {/* 연도별 건수(누르면 그 연도) */}
-      <div className="pa-years">
-        <button className={'pa-yr' + (year === 'all' ? ' on' : '')} onClick={() => setYear('all')}>
-          <b>전체</b><span className="num">{rows.length}건</span>{canEdit && <em className="num">{paWon(rows.reduce((s, r) => s + Number(r.amount || 0), 0))}</em>}
-        </button>
-        {years.map(y => (
-          <button key={y} className={'pa-yr' + (String(year) === String(y) ? ' on' : '')} onClick={() => setYear(String(year) === String(y) ? 'all' : String(y))}>
-            <b>{y}</b><span className="num">{byYear[y].n}건</span>{canEdit && <em className="num">{paWon(byYear[y].sum)}</em>}
-          </button>
-        ))}
-      </div>
-
       <div className="pa-bar">
         <select className="form-input" value={year} onChange={e => setYear(e.target.value)} style={{ width: 110, padding: '4px 8px', fontSize: 12 }}>
-          <option value="all">전체 연도</option>
+          <option value="all">{PA.YEAR_ALL || '전체 연도'}</option>
           {years.map(y => <option key={y} value={y}>{y}년</option>)}
         </select>
         <div style={{ display: 'flex', gap: 2 }}>
@@ -2251,6 +2254,20 @@ function ArchiveView({ gp, user, appData }) {
         <input className="form-input" value={q} onChange={e => setQ(e.target.value)} placeholder="관리번호 · 용역명 · 발주처 · 담당자" style={{ flex: '1 1 200px', minWidth: 0, maxWidth: 320, padding: '4px 8px', fontSize: 12 }} />
         <span className="num" style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap' }}>{shown.length}건{canEdit ? ' · ' + paWon(shownSum) + '원' : ''}</span>
       </div>
+
+      {yearSum && (
+        <div className="pa-sum">
+          <div className="pa-sum-h">{(PA.SUM_TITLE || '{y}년 전체 수주').replace('{y}', year)}</div>
+          <div className="pa-sum-g">
+            <div className="pa-sum-c tot"><b>{PA.SUM_TOTAL || '총 수주액'}</b><div className="amt num" title={paWon(yearSum.tot.sum) + '원'}>{paWon(yearSum.tot.sum)}원</div><div className="sub num">{yearSum.tot.n}건</div></div>
+            {Object.keys(yearSum.by).filter(b => b !== '_' || yearSum.by._.n).map(b => {
+              const o = yearSum.by[b], pct = yearSum.tot.sum ? Math.round(o.sum / yearSum.tot.sum * 1000) / 10 : 0;
+              return <div key={b} className="pa-sum-c"><b>{b === '_' ? (PA.SUM_OTHER || '기타') : b}</b><div className="amt num" title={paWon(o.sum) + '원'}>{paWon(o.sum)}원</div><div className="sub num">{o.n}건 · {pct}%</div></div>;
+            })}
+          </div>
+          {yearSum.tot.miss > 0 && <div className="pa-sum-miss">{(PA.SUM_MISSING || '금액 미입력 {n}건(합계에서 빠짐)').replace('{n}', yearSum.tot.miss)}</div>}
+        </div>
+      )}
 
       <div className="card" style={{ overflow: 'hidden' }}>
         <table className="tbl m-cards pa-tbl">
