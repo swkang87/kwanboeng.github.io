@@ -3,7 +3,7 @@
 //   action 'lookup' {no}        : 계약번호(R26TA02453980 / -01) 한 건 — 최초(00)부터 마지막 변경 차수까지 모아 한 줄로
 //   action 'scan'   {days,force}: 최근 N일(기본 설정값) 우리 회사 계약 — 7일씩 나눠, 설정의 기관 낱말(insttNm)로 거른 뒤 업체 목록의 사업자번호로 고름
 //   action 'ping'               : 나라장터 접속 확인(1건)
-// 권한: 로그인 + has_perm('project_admin')(공정관리 관리 탭 = 프로젝트 등록 권한자). 그 밖 401/403.
+// 권한: 로그인 + has_perm('project_admin')(공정관리 관리 탭 = 프로젝트 등록 권한자). 그 밖 401/403. 서버 키(service_role)로 부르면 시스템 호출.
 // 화이트라벨: API 주소·사업자번호·기관 낱말·기간·횟수 = DB app_settings.g2b(config.js G2B 사본, 관리자가 화면을 열면 Sysbar 가 복사).
 // 서비스키 = Secret DATA_GO_KR_KEY. 응답·오류·로그에 키를 넣지 않는다(오류 문구에서 가림).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -138,13 +138,18 @@ Deno.serve(async (req) => {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
     const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: auth } } })
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } })
-    const { data: who, error: whoErr } = await caller.auth.getUser()
-    if (whoErr || !who?.user) return json(401, { error: '로그인이 필요합니다.' })
-    const { data: can, error: permErr } = await caller.rpc('has_perm', { p_key: 'project_admin' })
-    if (permErr) return json(500, { error: '권한을 확인하지 못했습니다.' })
-    if (can !== true) return json(403, { error: '공정관리 관리 권한이 있는 사람만 쓸 수 있습니다.' })
-    const { data: me } = await admin.from('users').select('id').eq('auth_id', who.user.id).maybeSingle()
-    const uid = me?.id ?? null
+    // 시스템 호출 = 서버 키(service_role)로 부름(사무실 PC 예약 작업·점검용 — 이 키를 가진 쪽은 이미 DB 전체 권한)
+    const svc = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    let uid: string | null = null
+    if (!(svc && auth === 'Bearer ' + svc)) {
+      const { data: who, error: whoErr } = await caller.auth.getUser()
+      if (whoErr || !who?.user) return json(401, { error: '로그인이 필요합니다.' })
+      const { data: can, error: permErr } = await caller.rpc('has_perm', { p_key: 'project_admin' })
+      if (permErr) return json(500, { error: '권한을 확인하지 못했습니다.' })
+      if (can !== true) return json(403, { error: '공정관리 관리 권한이 있는 사람만 쓸 수 있습니다.' })
+      const { data: me } = await admin.from('users').select('id').eq('auth_id', who.user.id).maybeSingle()
+      uid = me?.id ?? null
+    }
     if (!KEY) return json(500, { error: '나라장터 서비스키가 등록되지 않았습니다(관리자에게 문의).' })
 
     const { data: st } = await admin.from('app_settings').select('g2b').eq('id', 1).maybeSingle()
