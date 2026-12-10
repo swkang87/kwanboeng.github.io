@@ -282,7 +282,10 @@
   국방 목록엔 업종이 없어 `상세대기` 표시 → after() 가 상세 오퍼레이션(시설 `getFcltyCmpetBidPblancDetail` · 국내 `getDmstcCmpetBidPblancDetail`)으로 `lcnsLmttList`(`[코드] 이름` — 나라장터 업종코드와 같은 체계, `^`·`|` 뜻 미상이라 한 묶음 OR + 둘이 섞이면 자격확인) · 지역 · 하한율 · 예가범위 · 추정가격 · 공동 여부를 채움(판정 = 확인 「상세 정보를 아직 못 받음」) ·
   LH 응답에는 면허 칸이 있으나 실제로 비어 있음 → `업종정보없음` · 금액 0 = 모름(null, 화면 「— 금액 모름」) · 날짜만 주는 일시(00:00) = 화면 「시각 미상」(`Due`·`dueLong`) ·
   회차 시간 = 남은 시간 ÷ 남은 출처 수, 몫 안에 못 끝낸 출처는 남은 시간으로 한 번 더(`again` — 같은 실행 안 잠금 통과) · 판정: 지역제한 정보가 없는데 공고명·공고기관·수요기관에 법인 지역·`bid_settings.near_regions`(시드 경남·울산) 밖 시도만 있으면 「지역 확인」 배지(불가 아님), 목록은 같은 날 묶음 안에서 그런 「확인 필요」를 뒤로.
-  DB 저장소 밖 `security-fix/293~296_bid_fix1_*`(시험 9/9 적용 전·후, 롤백 295 왕복 확인). 단위 시험 14/14 `security-fix/bid_fn_test/unit_fix1.mjs`. ⚠ 통합 시험 `run.mjs` 는 g2b 커서가 비어 있다고 보고 실제 g2b 수집 기록(bid_collect_logs)을 지우므로 실수집 뒤에는 돌리지 말 것. 보고서 `security-fix/report_bid_fix1.md`.
+  **나라장터 면허 = 행 단위**(원문 확인): 면허제한 행 하나 = 요구 하나(`lcnsLmtNm` 또는 `permsnIndstrytyList`(대괄호 단위 — 이름 안에 쉼표 있음) 중 하나), **같은 `lmtGrpNo` 행 = 모두 필요, 다른 `lmtGrpNo` = 다른 조합(또는)**.
+  `license_groups` = 행 목록(행 안 = 또는), 항목마다 `alt` = 제한그룹 번호 — DB 판정은 alt 별로 묶어 가장 좋은 조합(전부 맞음 = 가능, 일부 = 협정). alt 없는 출처는 모든 행 = 한 조합(예전 규칙). 처음 판(묶음 안 또는 · 묶음끼리 그리고)은 틀렸음.
+  지역 추정 배지는 `지역정보없음` 표시가 있는 출처(수자원·가스)만 — 나라장터·LH·국방은 지역제한 정보를 주므로 비어 있으면 전국.
+  DB 저장소 밖 `security-fix/293~296_bid_fix1_*`(시험 9/9 적용 전·후, 롤백 295 왕복 확인) · `299~301_bid_fix1b_*`(면허 조합 시험 10/10, 롤백 300). 단위 시험 14/14 `security-fix/bid_fn_test/unit_fix1.mjs`. ⚠ 통합 시험 `run.mjs` 는 g2b 커서가 비어 있다고 보고 실제 g2b 수집 기록(bid_collect_logs)을 지우므로 실수집 뒤에는 돌리지 말 것. 보고서 `security-fix/report_bid_fix1.md`.
 - **화면 admin-bid.html**(PORTAL_PAGES `bd`, 탭 `#notices`(`#notices/new` = 새 공고만) · `#manual` · `#sources` · `#settings` · `#golae`): 공고 목록은 같은 번호가 두 출처에 있으면 `BID.SOURCE_PRIORITY` 앞 출처 하나 · 날짜 묶음 · 기초금액 없으면 추정가격 × 1.1 회색 ⚠ · 하한율·예가 미제공은 설정 가정값 ⚠ ·
   상세 = 오른쪽 패널(휴대폰 전체 폭) · 검토 저장 = 있으면 update, 없으면 insert(upsert 안 씀 — 출처·번호 칸은 고치기 권한 없음). 고래 대조 = 엑셀 머리줄에서 「공고번호」 열을 찾아 열 이름으로 읽고 `bid_norm_no` 와 같은 정규화로 대조, 원인 = 출처 미수집 / 면허 대응 없음 / 키워드 탈락 / 지역 판정 / 기간 밖.
 - DB 저장소 밖 `security-fix/286~292_bid_*`(시험 66/66 적용 전·후, 롤백 288 · 예약 롤백 292, psql 적용이라 MCP 이주 목록에 없음). 함수 통합 시험(진짜 DB + 가짜 API) 30/30 `security-fix/bid_fn_test/`, 헤드리스(가짜 DB) 64/64 `security-fix/bid_ui_test/`, 캡처 `security-fix/bid_ui_caps/`. 백업 `backup/*_20261210_1.*`.

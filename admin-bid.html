@@ -454,12 +454,19 @@ function licText(n, matched, names) {
     if ((n.flags || []).indexOf('업종대기') >= 0) return <span className="muted">업종 확인 중</span>;
     return <span className="muted">면허 제한 없음</span>;
   }
-  return groups.map(function(g, gi) {
+  // 행 = 요구 하나(안은 또는), 같은 alt(나라장터 제한그룹)의 행 = 모두 필요(+), 다른 alt = 다른 조합(〔…〕 또는 〔…〕)
+  var alts = [], byAlt = {};
+  groups.forEach(function(g) { var k = (g[0] && g[0].alt) || '1'; if (!byAlt[k]) { byAlt[k] = []; alts.push(k); } byAlt[k].push(g); });
+  function rowEl(g, gi) {
     return <span key={gi}>{gi > 0 && <span className="muted"> + </span>}{g.map(function(l, li) {
       var hit = l.code && matched.indexOf(l.code) >= 0;
       var label = (l.name || names[l.code] || '') + (l.code ? '(' + l.code + ')' : '');
       return <span key={li}>{li > 0 && <span className="muted"> 또는 </span>}{hit ? <b>{label}</b> : label}</span>;
     })}</span>;
+  }
+  if (alts.length < 2) return groups.map(rowEl);
+  return alts.map(function(k, ai) {
+    return <span key={'a' + k}>{ai > 0 && <span className="muted"> ‖ 또는 조합 </span>}〔{byAlt[k].map(rowEl)}〕</span>;
   });
 }
 function NoticeRow({ n, data, ent, sel, onOpen }) {

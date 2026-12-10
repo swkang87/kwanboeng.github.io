@@ -197,21 +197,33 @@ function g2bNotice(it: any, ctx: Ctx): Notice {
   n.raw = it
   return n
 }
+// 나라장터 면허제한 행(2026-12-10 원문 확인): 행 하나 = 요구 하나(주 면허 lcnsLmtNm 또는 허용 업종 permsnIndstrytyList 중 하나),
+// 같은 제한그룹(lmtGrpNo)의 행 = 모두 필요, 다른 제한그룹 = 다른 조합(또는). → license_groups = 행 목록, 항목마다 alt = 제한그룹 번호(판정은 DB)
+// 허용 업종 = '[건설엔지니어링업(종합)/4966],[건설엔지니어링업(설계,사업관리-일반)/4967]' — 이름 안 쉼표 때문에 대괄호 단위로 나눔
+function licItem(t: string, alt: string): Lic & { alt: string } | null {
+  const s = String(t || '').trim().replace(/^\[|\]$/g, '').trim(); if (!s) return null
+  const c = s.match(/\/\s*(\d{4})\s*$/)
+  return { name: c ? s.slice(0, c.index).trim() : s, code: c ? c[1] : null, alt }
+}
+function permList(v: string): string[] {
+  const s = String(v || '').trim(); if (!s) return []
+  if (s.includes('[')) return s.split(/\]\s*,\s*\[/)
+  return [...s.matchAll(/\s*(.+?\/\s*\d{4})\s*(?:,|$)/g)].map((m) => m[1])
+}
 function g2bLicGroups(rows: any[]): { groups: Lic[][]; raw: string } {
-  const byGrp = new Map<string, Lic[]>()
-  const raws: string[] = []
-  for (const r of rows) {
-    const g = String(r.lmtGrpNo || '1')
-    if (!byGrp.has(g)) byGrp.set(g, [])
-    const add = (s: string) => {
-      const t = String(s || '').trim(); if (!t) return
-      const c = t.match(/(\d{4})\s*$/)
-      byGrp.get(g)!.push({ name: t.replace(/\/?\s*\d{4}\s*$/, '').trim() || t, code: c ? c[1] : null }); raws.push(t)
-    }
-    add(r.lcnsLmtNm)
-    String(r.permsnIndstrytyList || '').split(/[,]/).forEach((x: string) => add(x.replace(/^\[|\]$/g, '')))
+  const sorted = [...rows].sort((a, b) => Number(a.lmtGrpNo || 1) - Number(b.lmtGrpNo || 1) || Number(a.lmtSno || 0) - Number(b.lmtSno || 0))
+  const groups: Lic[][] = []
+  const byAlt = new Map<string, string[]>()
+  for (const r of sorted) {
+    const alt = String(r.lmtGrpNo || '1')
+    const row = [licItem(r.lcnsLmtNm, alt), ...permList(r.permsnIndstrytyList).map((x) => licItem(x, alt))].filter(Boolean) as Lic[]
+    if (!row.length) continue
+    groups.push(row)
+    if (!byAlt.has(alt)) byAlt.set(alt, [])
+    byAlt.get(alt)!.push(row.map((x) => x.name + (x.code ? '/' + x.code : '')).join(' 또는 '))
   }
-  return { groups: [...byGrp.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([, v]) => v), raw: raws.join(', ') }
+  const alts = [...byAlt.values()].map((v) => v.join(' + '))
+  return { groups, raw: alts.length > 1 ? alts.map((x) => '(' + x + ')').join(' 또는 ') : (alts[0] || '') }
 }
 async function g2bDetails(ns: Notice[], from: number, to: number, ctx: Ctx) {
   const key = (no: string, ord: string) => no + '|' + ord
@@ -462,7 +474,7 @@ function kogasNotice(it: any, ctx: Ctx): Notice | null {
   n.work_div = w || null; n.contract_method = str(it.CONT_METHOD_NAME); n.award_method = str(it.BID_TYPE_NAME)
   n.bid_begin_at = kstIso(it.NOTICE_DT); n.bid_close_at = kstIso(it.END_DT); n.open_at = kstIso(it.OPEN_DT)
   n.canceled = String(it.CANCEL_YN) === 'Y'; n.notice_kind = n.canceled ? '취소' : null
-  n.flags.push('업종정보없음'); n.raw = it
+  n.flags.push('업종정보없음', '지역정보없음'); n.raw = it
   return finish(n, ctx)
 }
 const kogasAdapter: Adapter = {
@@ -486,7 +498,7 @@ function kwaterNotice(it: any, ctx: Ctx): Notice {
   n.work_div = str(it.cntrctDivNm) || '용역'; n.contract_method = str(it.ctrmthdCdNm)
   n.est_price = int(it.tndrPlnprc) || null           // 0 = 아직 공개 안 됨(원문 확인 — 금액 모름)
   n.bid_begin_at = kstIso(it.tndrPblancDe); n.bid_close_at = kstIso(it.tndrPblancEnddt)
-  n.notice_kind = str(it.tndrStat); n.flags.push('업종정보없음'); n.raw = it
+  n.notice_kind = str(it.tndrStat); n.flags.push('업종정보없음', '지역정보없음'); n.raw = it
   return finish(n, ctx)
 }
 const kwaterAdapter: Adapter = {
