@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121003"></script>
+<script src="sysbar.js?v=2026121004"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -111,6 +111,9 @@ button{cursor:pointer}
 /* 용역 관리번호 표시(2026-12-04) */
 .pno-tag{display:inline-block;font:700 11px/1.5 ui-monospace,Consolas,monospace;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px;white-space:nowrap;letter-spacing:0}
 .pno-tag-lg{font-size:13px;padding:1px 7px}
+.pcm-help{font-size:10px;font-weight:400;color:#64748b;margin-left:4px}
+.pcm-check{background:#fef9c3!important;border-color:#eab308!important}
+.pcm-check-note{font-size:11px;color:#a16207;margin-top:3px;line-height:1.35}
 .pcm-tag{display:inline-block;font-size:10px;font-weight:700;background:#fff;border:1px solid #cbd5e1;border-radius:4px;padding:0 5px;white-space:nowrap;vertical-align:1px}
 /* 과거 용역(2026-12-10) */
 .pa-sum{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:10px 12px;margin-bottom:8px}
@@ -474,11 +477,12 @@ function MgmtNoFields({ form, set, project, isNew }) {
       {pcmShow(form) && (
         <div className="form-row pcm-row">
           <div className="form-group">
-            <label className="form-label">{PCM_LABEL}</label>
-            <select className="form-input" value={form.contract_method || ''} onChange={e => set('contract_method', e.target.value)}>
+            <label className="form-label">{PCM_LABEL} <PcmHelp /></label>
+            <select className={'form-input' + (form._pcm_check ? ' pcm-check' : '')} value={form.contract_method || ''} onChange={e => { set('contract_method', e.target.value); set('_pcm_check', ''); }}>
               <option value="">({PCM_NONE})</option>
               {PCM_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
             </select>
+            {form._pcm_check && <div className="pcm-check-note">⚠ {form._pcm_check}</div>}
           </div>
           <div className="form-group" style={{ flex: 2 }}>
             <label className="form-label">{PCM_G2B}</label>
@@ -521,6 +525,22 @@ const PCM_LABEL = PCM.LABEL || '계약방식', PCM_G2B = PCM.G2B_LABEL || '나�
 function pcmShow(form) { return (PCM.SHOW_CATEGORIES || ['관급', '기술지원']).indexOf(form.category) >= 0 || !!form.contract_method || !!String(form.g2b_contract_no || '').trim(); }
 // 계약서 「계약방법」 글자 → 값('' = 모름). 기본값 = config 와 같음(브라우저에 옛 config 사본이 남아 있을 때)
 function pcmFromText(t) { t = String(t || ''); var rules = PCM.PARSE || [['수의', '수의'], ['입찰', '(경쟁|입찰)']]; for (var i = 0; i < rules.length; i++) { if (new RegExp(rules[i][1]).test(t)) return rules[i][0]; } return ''; }
+// 계약서 PDF → 계약방식 기본값. 경쟁·입찰 = 입찰(확정). 「수의계약」 = 견적입찰도 이렇게 적히므로 추정만 하고 check(확인 필요 문구)를 돌려줌
+//   소액 조항(SMALL_CLAUSE) + 계약금액 > BID_OVER → 입찰(견적입찰 추정), 이하 → 수의(1인 견적 추정), 그 밖 조항 → 비움
+function pcmFromPdf(r) {
+  var P = PCM.PDF || {}, t = String((r && r.contractMethod) || '');
+  if (!t) return { m: '', check: '' };
+  if (new RegExp(P.BID || '(일반|제한|지명)\\s*경쟁|입찰').test(t)) return { m: '입찰', check: '' };
+  if (!new RegExp(P.PRIVATE || '수의').test(t)) return { m: '', check: '' };
+  var clause = [r.contractLaw, r.contractClause].filter(Boolean).join(' ');
+  var amt = Number(r.amount || 0);
+  if (amt > 0 && new RegExp(P.SMALL_CLAUSE || '25\\s*조\\s*(①|제?\\s*1\\s*항)\\s*(제\\s*)?5\\s*호').test(clause)) {
+    var bid = amt > Number(P.BID_OVER || 22000000), w = amt.toLocaleString('ko-KR');
+    return { m: bid ? '입찰' : '수의', check: String((bid ? P.NOTE_BID : P.NOTE_PRIVATE) || '확인 필요').replace('{amt}', w) };
+  }
+  return { m: '', check: P.NOTE_OTHER || '확인 필요 — 공고가 있었으면 입찰, 없었으면 수의' };
+}
+function PcmHelp() { return PCM.HELP ? <span className="pcm-help">{PCM.HELP}</span> : null; }
 function PcmTag({ m }) { if (!m) return null; var c = (PCM.COLORS || {})[m] || '#64748b'; return <span className="pcm-tag" style={{ color: c, borderColor: c }}>{m}</span>; }
 function pnoBandForSave(form) { var f = pnoBandOf(form); if (f) return null; return form._band != null ? form._band : (pnoGuess(form.client) || null); }
 
@@ -2330,7 +2350,7 @@ function ArchiveView({ gp, user, appData }) {
             <label><span className="form-label">관리번호 (YY-NNN)</span><input className="form-input" value={form.mgmt_no} onChange={e => setF('mgmt_no', e.target.value)} placeholder="예: 19-105" /></label>
             <label><span className="form-label">구분</span><select className="form-input" value={form.band} onChange={e => setF('band', e.target.value)}>{bands.map(b => <option key={b} value={b}>{b}</option>)}</select></label>
             <label><span className="form-label">계약일</span><input type="date" className="form-input" value={form.contract_date || ''} onChange={e => setF('contract_date', e.target.value)} /></label>
-            <label><span className="form-label">{PCM_LABEL}</span><select className="form-input" value={form.contract_method || ''} onChange={e => setF('contract_method', e.target.value)}><option value="">({PCM_NONE})</option>{PCM_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+            <label><span className="form-label">{PCM_LABEL} <PcmHelp /></span><select className="form-input" value={form.contract_method || ''} onChange={e => setF('contract_method', e.target.value)}><option value="">({PCM_NONE})</option>{PCM_METHODS.map(m => <option key={m} value={m}>{m}</option>)}</select></label>
             <label><span className="form-label">{PCM_G2B}</span><input className="form-input num" value={form.g2b_contract_no || ''} placeholder={PCM.G2B_PLACEHOLDER || ''} onChange={e => setF('g2b_contract_no', e.target.value)} /></label>
             <label><span className="form-label">계약일 정밀도</span><select className="form-input" value={form.date_precision} onChange={e => setF('date_precision', e.target.value)}><option value="day">날짜까지</option><option value="month">달까지(일자 미상)</option></select></label>
             <label className="wide"><span className="form-label">용역명</span><input className="form-input" value={form.name} onChange={e => setF('name', e.target.value)} /></label>
@@ -3482,7 +3502,7 @@ function ContractChangePanel({ r, file, projects, userId, onDone, onCancel }) {
       updated_at: new Date().toISOString(),
     };
     if (r.contractNo) updates.g2b_contract_no = r.contractNo;            // 나라장터 계약번호 = 마지막 변경 번호(-01…)
-    if (pcmFromText(r.contractMethod) && !project.contract_method) updates.contract_method = pcmFromText(r.contractMethod);
+    { const g = pcmFromPdf(r); if (g.m && !g.check && !project.contract_method) updates.contract_method = g.m; }   // 「수의계약」(추정)은 변경 반영에서 정하지 않음
     sb.from('projects').update(updates).eq('id', project.id).select().then(res => {
       if (Sysbar.writeFailed(res, '프로젝트 변경 반영', { expectRows: true })) { setBusy(false); return null; }
       const amt = rows[2].changed ? newAmount : null;
@@ -3573,7 +3593,8 @@ function CreateProjectForm({ userId, users, projects, onSaved }) {
       client_dept: '', client_contact: '',
       start_date: r.startDate || '', end_date: r.endDate || '',
       contract_date: r.contractDate || '',
-      contract_method: pcmFromText(r.contractMethod) || f.contract_method || '',
+      contract_method: pcmFromPdf(r).check ? pcmFromPdf(r).m : (pcmFromPdf(r).m || f.contract_method || ''),   // 확인 필요면 추정값(빈칸 포함) 그대로
+      _pcm_check: pcmFromPdf(r).check,
       g2b_contract_no: r.contractNo || f.g2b_contract_no || '',
       status: CI_CFG.DEFAULT_STATUS || f.status,
       memo: ciMemoLine(r),
@@ -3589,7 +3610,7 @@ function CreateProjectForm({ userId, users, projects, onSaved }) {
     if (pn.err) { setErr(pn.err); return; }
     setLoading(true); setErr(''); setNote(null);
     const insertPayload = { ...form, start_date: form.start_date || null, end_date: form.end_date || null };
-    delete insertPayload._band; delete insertPayload.mgmt_no; delete insertPayload.contract_date; delete insertPayload.work_type;
+    delete insertPayload._band; delete insertPayload._pcm_check; delete insertPayload.mgmt_no; delete insertPayload.contract_date; delete insertPayload.work_type;
     Object.assign(insertPayload, pn.patch);
     const { data, error } = await sb.from('projects').insert(insertPayload).select().single();
     if (error) { setErr(pnoSaveErr(error) || ('등록 중 오류: ' + error.message)); setLoading(false); return; }
