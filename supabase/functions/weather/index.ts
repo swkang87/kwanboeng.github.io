@@ -58,8 +58,9 @@ async function kma(op: string, base: { date: string; time: string }, nx: number,
     throw new KmaError('기상청에 연결하지 못했습니다.' + (e ? ' (' + hide(String((e as Error).message || e)).slice(0, 80) + ')' : ''))
   }
   let body: any = null
-  try { body = JSON.parse(text) } catch { /* 키 오류는 XML 로 온다 */ }
-  if (!body) {
+  try { body = JSON.parse(text) } catch { /* 키 오류는 XML 로 오기도 한다 */ }
+  // 공공데이터포털 게이트웨이 오류(키 미등록 등)는 JSON 이어도 OpenAPI_ServiceResponse 봉투로 온다(2026-12-10 실측, HTTP 403)
+  if (!body || !body.response) {
     if (/SERVICE_KEY_IS_NOT_REGISTERED|SERVICE KEY IS NOT REGISTERED/i.test(text))
       throw new KmaError('날씨 서비스키가 기상청 단기예보에 등록(활용신청)되지 않았습니다. 관리자에게 문의해 주세요.')
     if (/LIMITED_NUMBER_OF_SERVICE_REQUESTS/i.test(text)) throw new KmaError('오늘 날씨 조회 한도를 넘었습니다.')
