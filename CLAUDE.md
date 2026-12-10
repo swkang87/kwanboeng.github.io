@@ -21,6 +21,7 @@
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
   - 10차(2026-12-10): `bid`(관리포털 「입찰관리」 — 공고 목록·검토·직접 등록·수집 현황·설정·고래 대조, 입찰 알림 받기. 기본 admin + 관리팀. DB bid_* 표 정책·함수와 화면 PORTAL_PAGES `bd` 가 같은 키. 「지금 수집」·출처별 수동 수집은 관리자만 — 함수가 role admin 확인)
+  - 10차(2026-12-10): `home_manage`(홈 대시보드 — 다른 직원 출장 등록·해제, 남이 만든 투표 마감·삭제·후보 삭제. 기본 admin + 관리팀. 본인 출장·본인 투표는 직원 누구나. HomeData `isAdminTeam`·`canEdit`·`canManage` 가 이 키)
   - 9차(2026-12-10): `project_archive`(공정관리 「과거 용역」 대장 — 계약금액·확인 메모 보기, 추가·수정·삭제, 기록 보기. 기본 admin + 관리팀. DB 표 정책과 화면 `PROJECT_ARCHIVE.EDIT_PERM` 이 같은 키. 목록·검색은 내부 직원 누구나 — 함수 `project_archive_list()`)
   - 8차(2026-12-09): `contrib_admin`(업무관리 「내 용역」 기여도 관리부 — 모든 값 보기·최종 입력·확정(수금관리 기여율 반영)·이익·기록·기간 설정. 기본 admin + 관리팀. 확정 해제는 관리자 고정 규칙)
   - 7차(2026-12-04): `project_no`(용역 관리번호·계약일 고치기 — 기본 admin + 관리팀. DB 트리거 `projects_mgmt_guard_trg` 와 화면 `MgmtNoFields` 가 같은 키. 번호 받기 자체는 내부 직원 누구나 — 함수가 줌)
@@ -106,6 +107,7 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.35.0 · 2026-12-10 · 홈 대시보드 1차(데이터만 — 화면 교체는 다음 작업) — home-data.js(HomeData 규격 docs/home-data-contract.md) · DB home_prefs · staff_status(+기록) · polls·poll_options·poll_votes · 조회 함수 home_me·home_today·home_polls·home_poll_create · Edge Function weather(기상청 단기예보, 캐시 weather_cache 30분) · config WEATHER · 권한 키 home_manage
   - 2.34.0 · 2026-12-10 · 관리포털 「입찰관리」 1단계(admin-bid.html) — 입찰공고 수집 Edge Function bid-collect(나라장터·표준·LH·국방·가스·수자원 어댑터, 30분 예약 pg_cron, 14일 백필, 빈틈 없는 이어 받기) · 법인별 면허·지역 자동 판정(참여 가능/협정/확인/불가) · 공고 목록(마감·개찰 기준 날짜 묶음, PQ·민간 토글, 금액·하한율 ⚠ 계산값) · 검토(참여·불참·공고문 확인 ✓·변경 기록) · 직접 등록 · 수집 현황 · 설정(법인·키워드·업종 대응표·알림) · 고래 대조 · 웹 푸시 요약·마감 알림(기본 꺼짐) · 권한 키 bid
   - 2.33.0 · 2026-12-10 · 나라장터 계약정보 API 연동 — Edge Function g2b-contract(계약번호 조회 · 최근 30일 우리 계약 조회, 서비스키 = Secret DATA_GO_KR_KEY) · 캐시 표 g2b_contracts · 공정관리 새 프로젝트 등록 「🏛 나라장터에서 불러오기」(계약번호 또는 최근 우리 계약 → 폼 채움, 같은 계약번호면 값 반영 흐름) · 관리 탭 위 「시스템에 없는 계약 N건」 알림 띠(24시간마다 자동 조회 1번) · config G2B
   - 2.32.1 · 2026-12-10 · 계약방식 기준 정정 — 입찰 = 공고가 있는 계약(견적입찰 포함), 수의 = 1인 견적 수의(칸 옆 도움말 config PROJECT_CONTRACT.HELP) · 계약서 PDF 「수의계약」은 소액 조항(제25조①5호) + 2,200만 원 초과 = 입찰 추정 / 이하 = 수의 추정, 그 밖 = 비움 — 노란 「확인 필요」(PDF 규칙) · 26-242·26-244 수의 → 입찰, 한전 3건(26-212·215·226) → 입찰 · 낙찰 감리 2건 등록(26-306 에스컬레이터 · 26-307 SWM)
@@ -238,6 +240,20 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 홈 대시보드 1차 — DB·날씨·HomeData (2026-12-10, v2.35.0, sysbar.js `?v=2026121007`)
+- **역할 분담**: 화면(`home-dashboard/`)은 직원이 가짜 데이터로 만들어 납품, 데이터·권한·서버는 Claude Code. 둘은 **`docs/home-data-contract.md`(규격 원본)** 로만 맞물린다.
+  규격을 바꾸려면 그 문서부터. 납품물 반영 절차·검토 항목도 그 문서 끝. home.html 화면 교체는 아직(다음 작업지시서).
+- **`home-data.js`** = 전역 `HomeData`(규격 18개 함수, 모든 함수 Promise · 한국어 Error reject, getWeather 만 error 칸) + `HomeDataHost`(useClient · buildHomeConfig — home.html 만).
+  불러오면 `window.HOME_CONFIG`(companyName·logoUrl·primaryColor·weatherLabel·mobileMaxWidth)를 config 로 채움. 로그인 = `Sysbar.Auth.getSession()`, 클라이언트는 처음 쓸 때 만듦.
+- **DB**(저장소 밖 `security-fix/300~303_home_dash_*`, psql 적용): `home_prefs`(본인만) · `staff_status`(직원 전원 읽기, 쓰기 = 본인 또는 `home_manage`, 삭제 없음, office 면 출장지·시각 비움) +
+  `staff_status_log`(트리거가 추가만) · `polls`·`poll_options`·`poll_votes`((poll_id,user_id) 기본 키 = 한 표, 남의 표 줄은 못 봄, 마감 뒤 투표·후보 추가·삭제 거부 + 다시 열기 불가 = 트리거 `poll_child_guard`·`polls_before`,
+  후보 최소 2·최대 20, 후보를 지우면 그 표만 함께) · `weather_cache`(서버만). 만든 사람·바꾼 사람은 트리거가 채운다(남 이름 불가).
+  조회 = `home_me()` · `home_today(p_user)`(대상 = 연차관리와 같은 사람, 연차 > 출장, 돌아오는 시각이 지나면 사무실) · `home_polls(p_id)`(진행 중 + 마감 30일) · `home_poll_create`(invoker — RLS 그대로).
+  Realtime 발행 = staff_status · polls · poll_options · poll_votes(남의 표는 `poll_bump` 가 polls.updated_at 을 올려 알림). 공지·회사 일정·연차 표는 Realtime 에 넣지 않음.
+  시험 84/84(적용 전·후, 롤백), home-data.js 가짜 서버 41/41 — `security-fix/home_dash_test/`.
+- **Edge Function `weather`**(verify_jwt true, 직원만 — `is_internal_staff`): 초단기실황·초단기예보·단기예보 → HomeData.getWeather 모양, 30분 캐시, 실패 뒤 5분은 다시 안 부름, 6시간 안 캐시는 오류 문구와 함께.
+  서비스키 = Secret `WEATHER_API_KEY` 없으면 `DATA_GO_KR_KEY`. 키·계정 위치 = `docs/home-dashboard-keys.md`. 위치 = config `WEATHER { label, nx, ny }`(기상청 격자).
 
 ### 관리포털 「입찰관리」 1단계 — 공고 수집·면허 판정·검토·알림·고래 대조 (2026-12-10, v2.34.0, sysbar.js `?v=2026121006`)
 - **목표 = 참여할 수 있는 공고를 하나도 놓치지 않기**(입찰 분석 대행을 자체 시스템으로 대체). 범위 밖(다음 지시서): AI 공고문 읽기 · 개찰결과 수집 · 사정률 추천 · 낙찰 → 공정관리 자동 등록.

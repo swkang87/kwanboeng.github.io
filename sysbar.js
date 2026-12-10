@@ -1,7 +1,9 @@
 /**
- * SYSBAR MODULE v3.30
+ * SYSBAR MODULE v3.31
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.31 (2026-12-10): APP_VERSION 2.35.0 — 홈 대시보드 1차(데이터만, 화면은 다음 작업): 권한 키 home_manage(홈 출장·투표 관리 — 기본 admin + 관리팀).
+ *   데이터 = home-data.js(HomeData, 규격 docs/home-data-contract.md), DB home_prefs·staff_status·polls, Edge Function weather.
  * v3.30 (2026-12-10): APP_VERSION 2.34.0 — 관리포털 「입찰관리」(admin-bid.html — 입찰공고 수집·면허 매칭·검토·알림·고래입찰 대조).
  *   권한 키 bid(입찰관리 — 기본 admin + 관리팀). PORTAL_PAGES 에 bd.
  * v3.29 (2026-12-10): APP_VERSION 2.30.0 — 공정관리 하위 「과거 용역」(project.html#archive — 2025년까지 용역 조회 전용 대장, DB project_archive).
@@ -105,7 +107,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.34.0';
+  var APP_VERSION = '2.35.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -290,6 +292,7 @@
     { key:'docs_contract',   group:'서류작성', label:'계약서류',           desc:'서류작성 → 계약서류 (화면 준비 중 — 권한만 미리 둠)',                                    pages:[] },
     { key:'notice',          group:'메인메뉴', label:'공지 작성',          desc:'메인메뉴 공지 작성, 다른 사람 공지 수정·삭제 (본인 공지는 작성자도 가능)',               pages:['home.html'] },
     { key:'company_events',  group:'메인메뉴', label:'회사 일정',          desc:'메인메뉴 회사 일정 등록·수정·삭제',                                                    pages:['home.html'] },
+    { key:'home_manage',     group:'메인메뉴', label:'홈 출장·투표 관리',   desc:'홈 대시보드: 다른 직원 출장 등록·해제, 남이 만든 투표 마감·삭제·후보 삭제 (본인 출장·본인이 만든 투표는 누구나)', pages:['home.html'] },
   ];
   // 표에서 바꿀 수 없는 규칙(권한 탭 🔒 안내)
   var PERM_FIXED_RULES = [

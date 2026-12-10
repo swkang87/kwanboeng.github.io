@@ -263,6 +263,11 @@ var APP_CONFIG = {
   },
   MOBILE_MAX_WIDTH: 768,              // 모바일 판별 기준 폭(px) — 이하일 때 모바일 처리
 
+  // ── 홈 대시보드 날씨 (Edge Function weather — 기상청 단기예보) ────────
+  //   nx·ny = 기상청 격자 좌표(위경도 → 격자 변환). 사무실 = 부산 연제구 거제동 → 98, 76.
+  //   다른 회사에 납품하면 사무실 위치의 격자로 바꾼다. 서비스키는 Supabase Secret(docs/home-dashboard-keys.md).
+  WEATHER: { label: '부산 연제구', nx: 98, ny: 76 },
+
   // ── 오류 안내 문구 ────────────────────────────────────────────
   // Sysbar.showError / Sysbar.writeFailed 가 쓰는 공통 문구.
   // 쓰기 실패(주로 RLS 차단) 시 사용자에게 보이는 텍스트라 여기서 관리한다.
