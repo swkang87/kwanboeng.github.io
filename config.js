@@ -446,6 +446,32 @@ var APP_CONFIG = {
     BACKUP_ALERT_DAYS: 3,     // 마지막 성공 백업이 이 일수보다 오래되면 경고. 사무실 PC 백업 config.ps1 의 AlertDays 와 같게
   },
 
+  // ── 입찰관리 (admin-bid.html, v2.34.0) — 화면 표시 값만 ───────────────
+  //   회사 값(보유 면허 · 지역 · 금액 범위 · 키워드 · 하한율 가정값 · 알림 시각)은 DB bid_settings · bid_entities(화면 「설정」 탭)에만 둔다.
+  BID: {
+    FUNCTION: 'bid-collect',                                   // 수집·알림 Edge Function
+    SOURCE_PRIORITY: ['g2b', 'lh', 'dapa', 'kogas', 'kwater', 'std', 'manual'], // 같은 공고번호가 두 출처에 있으면 앞 출처로 보임
+    SOURCE_COLORS: { g2b: '#2563eb', lh: '#059669', dapa: '#4d7c0f', kogas: '#ea580c', kwater: '#0891b2', std: '#7c3aed', manual: '#64748b' },
+    LOOKUP_SOURCES: ['g2b', 'lh', 'kogas'],                     // 「직접 등록」에서 공고번호로 찾을 수 있는 출처
+    SKIP_REASONS: ['면허·자격 없음', '지역 제한', '금액 범위 밖', '업무 무관', '일정 안 맞음', '인력 부족', '수익성 낮음', '기타'],
+    LOAD_PAST_DAYS: 30,                                        // 목록에 읽어 두는 지난 공고(투찰마감 기준 일수)
+    NEW_HOURS: 24,                                             // 「새 공고」 = 처음 받은 지 이 시간 안 + 검토 전
+    GOLAE_DAYS: 14,                                            // 고래 대조 기본 기간(개찰일 기준 최근 N일)
+    // 공고번호 모양 → 출처 추정(고래 대조 원인 추정용, 위에서부터 첫 일치). source 'manual' = API 없는 기관(label 로 표시)
+    NUMBER_PATTERNS: [
+      { re: '^R\\d{2}BK', source: 'g2b' }, { re: '^\\d{11}$', source: 'g2b' },
+      { re: '^B5\\d{8,}', source: 'kwater' },
+      { re: '^2\\d{6}-\\d{2}$', source: 'lh' },
+      { re: '^9\\d{6}-\\d{2}$', source: 'manual', label: '한국철도공사(API 없음)' },
+      { re: '^E0\\d{8}', source: 'manual', label: '한전·발전사(API 없음)' },
+      { re: '^(E2|K2)\\d', source: 'manual', label: '한국수력원자력(API 없음)' },
+      { re: '^\\d{9}$', source: 'manual', label: '한국도로공사(API 없음)' },
+      { re: '^\\d{10}$', source: 'kogas' },
+      { re: '^\\d{4}-\\d{2}-\\d{6}', source: 'manual', label: '국가철도공단(API 없음)' },
+      { re: '^(SDF|D2B|[A-Z]{2,3}\\d{4})', source: 'dapa' },
+    ],
+  },
+
 };
 
 // ── 팀 목록(TEAMS) → 호환 값 자동 생성 (손대지 말 것. 팀을 바꾸려면 위 TEAMS 만 고친다) ──

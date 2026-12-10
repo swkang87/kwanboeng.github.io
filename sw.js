@@ -24,7 +24,7 @@ var VERSION = new URL(self.location.href).searchParams.get('v') || '';
 var SHELL_PAGES = [
   'home.html', 'project.html', 'leave.html', 'worklog.html', 'me.html', 'docs.html', 'contrib.html', 'guest.html', 'import_weekly.html',
   'admin-portal.html', 'admin-worklog.html', 'admin-perf.html', 'admin-account.html', 'admin-staff.html',
-  'admin-system.html', 'admin-docs.html'
+  'admin-system.html', 'admin-docs.html', 'admin-bid.html'
 ];
 var SHELL_FILES = ['sysbar.js', 'config.js'];
 var NO_STORE_PAGES = ['payslip.html', 'admin-payroll.html'];   // 급여 — 사본을 만들지 않는다(끊기면 안내 화면만)

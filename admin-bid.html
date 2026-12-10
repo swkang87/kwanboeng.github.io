@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>관리포털 입찰관리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
+</style>
+<script src="config.js"></script>
+<script src="sysbar.js?v=2026121006"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans KR',sans-serif;background:#f8fafc;color:#0f172a;font-size:14px;overflow-x:hidden;}
+@media(max-width:640px){
+  .top-nav{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  .top-nav::-webkit-scrollbar{display:none;}
+}
+.top-nav{position:sticky;top:calc(var(--sysbar-h,38px) + var(--sys-head-h,45px));z-index:200;background:#1e293b;height:36px;display:flex;align-items:center;padding:0 14px;gap:1px;border-bottom:1px solid var(--theme,#0f172a);}
+.nav-btn{display:flex;align-items:center;gap:4px;padding:5px 11px;height:26px;border:none;background:transparent;border-radius:4px;font-family:'Noto Sans KR',sans-serif;font-size:11px;font-weight:400;color:#94a3b8;cursor:pointer;white-space:nowrap;}
+.nav-btn.active{background:#7c3aed;color:#fff;font-weight:700;}
+.page{padding:20px 24px;max-width:1400px;margin:0 auto;}
+.card{background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:16px 18px;margin-bottom:14px;}
+.fl{display:block;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;}
+.fi{width:100%;padding:8px 11px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13px;color:#0f172a;outline:none;background:#fff;}
+.fi:focus{border-color:#7c3aed;}
+textarea.fi{resize:vertical;min-height:60px;line-height:1.5;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;text-decoration:none;white-space:nowrap;}
+.btn-p{background:#7c3aed;color:#fff;}
+.btn-s{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;}
+.btn-g{background:#16a34a;color:#fff;}
+.btn-r{background:#fff;color:#b91c1c;border:1px solid #fecaca;}
+.btn-sm{padding:4px 10px;font-size:12px;border-radius:6px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.al{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;line-height:1.5;}
+.al-e{background:#fee2e2;color:#991b1b;}
+.al-i{background:#dbeafe;color:#1e40af;}
+.al-s{background:#dcfce7;color:#166534;}
+.al-w{background:#fef3c7;color:#92400e;}
+.loading{text-align:center;padding:32px;color:#94a3b8;font-size:13px;}
+.muted{color:#94a3b8;}
+.itabs{display:flex;gap:4px;margin-bottom:14px;background:#f1f5f9;padding:4px;border-radius:10px;width:fit-content;max-width:100%;overflow-x:auto;}
+.itab{padding:6px 14px;border:none;background:transparent;border-radius:7px;font-size:12.5px;font-weight:600;color:#64748b;cursor:pointer;white-space:nowrap;}
+.itab.active{background:#fff;color:#7c3aed;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.seg{display:inline-flex;border:1px solid #e2e8f0;border-radius:7px;overflow:hidden;background:#fff;}
+.seg-b{padding:5px 10px;border:none;background:#fff;color:#64748b;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}
+.seg-b+.seg-b{border-left:1px solid #e2e8f0;}
+.seg-b.on{background:#7c3aed;color:#fff;}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.sumline{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:#334155;}
+.sumline b{font-variant-numeric:tabular-nums;}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;line-height:1.6;}
+.bdg{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:700;white-space:nowrap;line-height:1.6;}
+.v-가능{background:#dcfce7;color:#166534;}
+.v-협정{background:#fef3c7;color:#92400e;}
+.v-확인{background:#dbeafe;color:#1e40af;}
+.v-불가{background:#f1f5f9;color:#64748b;}
+.b-warn{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;}
+.b-pq{background:#ede9fe;color:#5b21b6;}
+.b-pv{background:#fce7f3;color:#9d174d;}
+.b-ok{background:#dcfce7;color:#166534;}
+.b-cx{background:#fee2e2;color:#991b1b;}
+.b-gray{background:#f1f5f9;color:#475569;}
+.ent{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;font-size:12px;font-weight:600;color:#334155;cursor:pointer;}
+.ent.on{border-color:#7c3aed;background:#f5f3ff;color:#5b21b6;}
+.ent .n{background:#f1f5f9;border-radius:999px;padding:0 6px;font-size:11px;color:#475569;}
+.filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
+.ghead{position:sticky;top:calc(var(--sysbar-h,38px) + var(--sys-head-h,45px) + 36px);z-index:5;background:#eef2ff;color:#3730a3;font-size:12.5px;font-weight:800;padding:7px 12px;border-radius:8px;margin:14px 0 6px;}
+.tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;}
+.tbl th{background:#f8fafc;font-size:11px;font-weight:700;color:#475569;padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap;}
+.tbl td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:top;font-size:12.5px;}
+.tbl tr.nt{cursor:pointer;}
+.tbl tr.nt:hover td{background:#faf5ff;}
+.tbl tr.nt.sel td{background:#f5f3ff;}
+.tbl tr.nt.cx td{opacity:.55;}
+.dl{font-size:11.5px;line-height:1.6;white-space:nowrap;color:#334155;}
+.dl .k{color:#94a3b8;display:inline-block;width:28px;}
+.dl .soon{color:#dc2626;font-weight:700;}
+.t1{font-weight:700;color:#0f172a;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;}
+.t2{font-size:11.5px;color:#64748b;margin-top:2px;line-height:1.5;overflow-wrap:anywhere;}
+.lic b{color:#166534;}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.amt-est{color:#94a3b8;}
+.memo{font-size:11.5px;color:#475569;margin-top:3px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 상세 패널 */
+.dp-back{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:400;}
+.dp{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;z-index:401;box-shadow:-8px 0 30px rgba(0,0,0,.15);display:flex;flex-direction:column;}
+.dp-h{padding:14px 16px;border-bottom:1px solid #e2e8f0;display:flex;gap:10px;align-items:flex-start;}
+.dp-b{padding:14px 16px;overflow-y:auto;flex:1;}
+.dp-sec{margin-bottom:16px;}
+.dp-st{font-size:12px;font-weight:800;color:#475569;margin-bottom:6px;}
+.kv{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 10px;font-size:12.5px;}
+.kv .k{color:#64748b;}
+.kv .v{color:#0f172a;overflow-wrap:anywhere;}
+.reason{font-size:12px;color:#334155;line-height:1.6;}
+.small{font-size:11.5px;color:#64748b;}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.lst{width:100%;border-collapse:collapse;font-size:12px;}
+.lst th{background:#f8fafc;text-align:left;padding:6px 8px;font-size:11px;color:#475569;border-bottom:1px solid #e2e8f0;white-space:nowrap;}
+.lst td{padding:6px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
+.lic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 12px;max-height:260px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:8px;}
+.lic-grid label{font-size:12px;display:flex;gap:6px;align-items:flex-start;line-height:1.4;}
+.drop{border:2px dashed #cbd5e1;border-radius:10px;padding:18px;text-align:center;color:#64748b;font-size:13px;}
+.lwrap{min-height:100vh;background:linear-gradient(135deg,var(--theme,#0f172a) 0%,#1e1b4b 50%,#4c1d95 100%);display:flex;align-items:center;justify-content:center;padding:20px;}
+.lbox{background:#fff;border-radius:20px;padding:36px 32px;width:100%;max-width:360px;box-shadow:0 32px 80px rgba(0,0,0,.5);}
+.ltit{font-size:18px;font-weight:800;color:#0f172a;text-align:center;margin-bottom:4px;}
+.lsub{font-size:12px;color:#94a3b8;text-align:center;margin-bottom:24px;}
+@media(max-width:1100px){ .filters{grid-template-columns:repeat(3,minmax(0,1fr));} }
+/* 휴대폰: 표 → 카드 */
+html.sys-m .page{padding:10px;}
+html.sys-m .filters{grid-template-columns:repeat(2,minmax(0,1fr));}
+html.sys-m .grid2, html.sys-m .grid3{grid-template-columns:1fr;}
+html.sys-m .tbl.bidl thead{display:none;}
+html.sys-m .tbl.bidl, html.sys-m .tbl.bidl tbody{display:block;border:none;background:transparent;}
+html.sys-m .tbl.bidl tr.nt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px;}
+html.sys-m .tbl.bidl td{display:block;border:none;padding:0;}
+html.sys-m .tbl.bidl td.c-t{grid-column:1 / -1;order:-2;}
+html.sys-m .tbl.bidl td.c-d{order:-1;}
+html.sys-m .tbl.bidl td.c-e{text-align:right;}
+html.sys-m .tbl.bidl td.c-r{grid-column:1 / -1;}
+html.sys-m .dp{width:100vw;}
+html.sys-m .ghead{top:var(--sysbar-h,48px);}
+html.sys-m .btn{min-height:40px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useRef } = React;
+const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KEY);
+
+// ── 설정(화면 표시 값만 — 회사 값은 DB bid_settings · bid_entities) ──────
+const BID = APP_CONFIG.BID || {};
+const FN = BID.FUNCTION || 'bid-collect';
+const PRIORITY = BID.SOURCE_PRIORITY || ['g2b', 'lh', 'dapa', 'kogas', 'kwater', 'std', 'manual'];
+const SRC_COLORS = BID.SOURCE_COLORS || {};
+const LOOKUP_SOURCES = BID.LOOKUP_SOURCES || ['g2b'];
+const SKIP_REASONS = BID.SKIP_REASONS || ['기타'];
+const PAST_DAYS = BID.LOAD_PAST_DAYS || 30;
+const NEW_HOURS = BID.NEW_HOURS || 24;
+const GOLAE_DAYS = BID.GOLAE_DAYS || 14;
+const NUM_PATTERNS = (BID.NUMBER_PATTERNS || []).map(function(p) { return { re: new RegExp(p.re), source: p.source, label: p.label || '' }; });
+const VERDICTS = ['가능', '협정', '확인', '불가'];
+const V_LABEL = { '가능': '참여 가능', '협정': '협정 필요', '확인': '확인 필요', '불가': '불가' };
+const V_RANK = { '가능': 3, '협정': 2, '확인': 1, '불가': 0 };
+const ST_LABEL = { 'new': '새 공고', 'reviewing': '검토 중', 'join': '참여', 'skip': '불참' };
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+
+// ── 공통 헬퍼(날짜 = 한국시간, toISOString 자르기 금지) ─────────────────
+const localDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => localDateStr(new Date());
+function addDays(ds, n) { var p = ds.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); d.setDate(d.getDate() + n); return localDateStr(d); }
+function kDate(v) { return v ? Sysbar.dtDate(v) : ''; }
+function kText(v) { return v ? Sysbar.dtText(v) : ''; }
+function mdw(ds) { if (!ds) return '날짜 없음'; var p = ds.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2]); return (+p[1]) + '/' + (+p[2]) + ' (' + WD[d.getDay()] + ')'; }
+function hm(v) { var t = kText(v); return t ? t.slice(11, 16) : ''; }
+function shortDt(v) { if (!v) return '—'; var t = kText(v); return (+t.slice(5, 7)) + '/' + (+t.slice(8, 10)) + ' ' + t.slice(11, 16); }
+function won(n) { return n == null ? '' : Math.round(n).toLocaleString('ko-KR'); }
+function normNo(s) { return String(s || '').toUpperCase().replace(/\s+/g, '').replace(/-\d{1,3}$/, '').replace(/-/g, ''); }
+function normText(s) { return String(s || '').toLowerCase().replace(/[\s()（）\[\]{}·•,./\-_:;'"`]+/g, ''); }
+function srcLabel(sources, k) { var s = sources.filter(function(x) { return x.key === k; })[0]; return s ? s.label : k; }
+function kstInput(v) { var t = kText(v); return t ? t.slice(0, 10) + 'T' + t.slice(11, 16) : ''; }
+function fromInput(v) { return v ? v.slice(0, 16) + ':00+09:00' : null; }
+function errText(e) { return (e && (e.message || e.error_description)) || String(e || ''); }
+function fetchAll(build) {
+  var out = [], size = 1000;
+  function page(i) {
+    return build().range(i * size, i * size + size - 1).then(function(r) {
+      if (r.error) throw r.error;
+      out = out.concat(r.data || []);
+      return (r.data || []).length < size ? out : page(i + 1);
+    });
+  }
+  return page(0);
+}
+function callFn(body) {
+  return Sysbar.invokeAuthed(sb, FN, body).then(function(r) {
+    if (!r.error) return r.data;
+    var ctx = r.error && r.error.context;
+    if (ctx && typeof ctx.json === 'function') return ctx.json().then(function(j) { throw new Error((j && j.error) || errText(r.error)); }, function() { throw new Error(errText(r.error)); });
+    throw new Error(errText(r.error));
+  });
+}
+function SrcBadge({ sources, k }) {
+  var c = SRC_COLORS[k] || '#64748b';
+  return <span className="bdg" style={{background:c + '18',color:c,border:'1px solid ' + c + '40'}}>{srcLabel(sources, k)}</span>;
+}
+function VBadge({ v }) { return v ? <span className={'bdg v-' + v}>{V_LABEL[v] || v}</span> : <span className="bdg b-gray">판정 전</span>; }
+
+// 판정 묶음 → 보이는 판정(법인 필터가 전체면 가장 좋은 판정)
+function verdictOf(js, entityId) {
+  if (!js || !js.length) return null;
+  if (entityId !== 'all') { var j = js.filter(function(x) { return x.entity_id === entityId; })[0]; return j || null; }
+  return js.slice().sort(function(a, b) { return V_RANK[b.verdict] - V_RANK[a.verdict]; })[0];
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 공고 탭
+// ════════════════════════════════════════════════════════════════════════
+function NoticesView({ user, data, reload, isNew }) {
+  const st = data.settings || {};
+  const [ent, setEnt] = useState('all');
+  const [basis, setBasis] = useState(st.date_basis || 'close');
+  const [range, setRange] = useState(isNew ? 'all' : 'all');
+  const [day, setDay] = useState('');
+  const [pq, setPq] = useState(st.pq_mode || 'exclude');
+  const [pv, setPv] = useState(st.private_mode || 'include');
+  const [hideAmend, setHideAmend] = useState(false);
+  const [fV, setFV] = useState('active');
+  const [fSrc, setFSrc] = useState('');
+  const [fSt, setFSt] = useState('');
+  const [fOrg, setFOrg] = useState('');
+  const [q, setQ] = useState('');
+  const [onlyNew, setOnlyNew] = useState(!!isNew);
+  const [sel, setSel] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  useEffect(function() { setOnlyNew(!!isNew); }, [isNew]);
+
+  const now = Date.now();
+  const todayS = today();
+  // 같은 공고번호가 두 출처에 있으면 앞 출처 하나만
+  const notices = useMemo(function() {
+    var best = {};
+    data.notices.forEach(function(n) {
+      var k = n.no_norm || (n.source + n.notice_no);
+      var cur = best[k];
+      if (!cur || PRIORITY.indexOf(n.source) < PRIORITY.indexOf(cur.source)) best[k] = n;
+    });
+    return Object.keys(best).map(function(k) { return best[k]; });
+  }, [data.notices]);
+
+  function dateOf(n) { return kDate(basis === 'open' ? n.open_at : n.bid_close_at); }
+  function inRange(n) {
+    var d = dateOf(n);
+    if (range === 'all') return !n.bid_close_at || new Date(n.bid_close_at).getTime() >= now;
+    if (!d) return false;
+    if (range === 'yesterday') return d === addDays(todayS, -1);
+    if (range === 'today') return d === todayS;
+    if (range === 'tomorrow') return d === addDays(todayS, 1);
+    if (range === 'week') return d >= todayS && d <= addDays(todayS, 6);
+    if (range === 'day') return d === day;
+    return true;
+  }
+  function reviewOf(n) { return data.reviews[n.source + '|' + n.notice_no] || null; }
+  function isNewNotice(n) {
+    var rv = reviewOf(n);
+    return (!rv || rv.status === 'new') && now - new Date(n.first_seen_at).getTime() < NEW_HOURS * 3600e3;
+  }
+  // 법인 외 조건으로 거른 목록(법인 배지 숫자용)
+  const base = useMemo(function() {
+    var qq = normText(q), org = normText(fOrg);
+    return notices.filter(function(n) {
+      if (!inRange(n)) return false;
+      var isPq = (n.flags || []).indexOf('PQ') >= 0;
+      if (pq === 'exclude' && isPq) return false;
+      if (pq === 'only' && !isPq) return false;
+      if (pv === 'exclude' && n.is_private) return false;
+      if (pv === 'only' && !n.is_private) return false;
+      if (hideAmend && (n.canceled || n.notice_ord !== '000' && n.notice_ord !== '00' && n.notice_ord !== '0')) return false;
+      if (fSrc && n.source !== fSrc) return false;
+      var rv = reviewOf(n), stt = rv ? rv.status : 'new';
+      if (fSt && stt !== fSt) return false;
+      if (onlyNew && !isNewNotice(n)) return false;
+      if (org && normText((n.org_name || '') + (n.demand_name || '')).indexOf(org) < 0) return false;
+      if (qq && normText((n.title || '') + n.notice_no + (n.org_name || '') + (n.demand_name || '') + (rv && rv.memo || '')).indexOf(qq) < 0) return false;
+      return true;
+    });
+  }, [notices, data.reviews, basis, range, day, pq, pv, hideAmend, fSrc, fSt, fOrg, q, onlyNew]);
+  function passV(j) {
+    var v = j ? j.verdict : null;
+    if (fV === 'active') return v === '가능' || v === '협정' || v === '확인' || !v;
+    if (fV === 'all') return true;
+    return v === fV;
+  }
+  const list = useMemo(function() {
+    return base.filter(function(n) { return passV(verdictOf(data.judg[n.id], ent)); });
+  }, [base, data.judg, ent, fV]);
+  const entCounts = useMemo(function() {
+    var c = { all: 0 };
+    base.forEach(function(n) {
+      var js = data.judg[n.id] || [];
+      if (passV(verdictOf(js, 'all'))) c.all++;
+      data.entities.forEach(function(e) { if (passV(verdictOf(js, e.id))) c[e.id] = (c[e.id] || 0) + 1; });
+    });
+    return c;
+  }, [base, data.judg, data.entities, fV]);
+  // 날짜 묶음
+  const groups = useMemo(function() {
+    var g = {};
+    list.forEach(function(n) { var d = dateOf(n) || ''; (g[d] = g[d] || []).push(n); });
+    var keys = Object.keys(g).sort(function(a, b) { if (!a) return 1; if (!b) return -1; return range === 'yesterday' ? b.localeCompare(a) : a.localeCompare(b); });
+    return keys.map(function(k) {
+      var arr = g[k].sort(function(a, b) {
+        var x = (basis === 'open' ? a.open_at : a.bid_close_at) || '9', y = (basis === 'open' ? b.open_at : b.bid_close_at) || '9';
+        return String(x).localeCompare(String(y));
+      });
+      return { day: k, items: arr };
+    });
+  }, [list, basis, range]);
+
+  // 요약 한 줄
+  const summary = useMemo(function() {
+    var t = todayS, total = 0, ok = 0;
+    notices.forEach(function(n) {
+      if (kDate(n.first_seen_at) !== t) return;
+      total++;
+      var j = verdictOf(data.judg[n.id], 'all');
+      if (j && (j.verdict === '가능' || j.verdict === '협정' || j.verdict === '확인')) ok++;
+    });
+    var last = data.sources.reduce(function(m, s) { return s.last_success_at && (!m || s.last_success_at > m) ? s.last_success_at : m; }, null);
+    return { total: total, ok: ok, last: last };
+  }, [notices, data.judg, data.sources]);
+
+  function collectNow() {
+    setBusy(true); setMsg('');
+    callFn({ action: 'collect' }).then(function(r) {
+      var parts = (r.results || []).map(function(x) { return srcLabel(data.sources, x.source) + ' ' + (x.ok ? x.count + '건' : (x.skipped ? '건너뜀' : '실패')); });
+      setMsg('✅ 수집 끝 — ' + (parts.join(' · ') || '켜진 출처 없음'));
+      setBusy(false); reload();
+    }, function(e) { setMsg('❌ ' + errText(e)); setBusy(false); });
+  }
+
+  const ents = data.entities.filter(function(e) { return e.active; });
+  return (
+    <div>
+      <div className="card" style={{padding:'12px 16px'}}>
+        <div className="sumline">
+          <span>오늘 받은 공고: {data.sources.filter(function(s){ return s.kind === 'api'; }).map(function(s) {
+            return <span key={s.key} style={{marginRight:8}}><SrcBadge sources={data.sources} k={s.key}/> <b>{s.today_date === todayS ? (s.today_count || 0) : 0}</b>{!s.enabled && <span className="muted"> (꺼짐)</span>}</span>;
+          })}</span>
+          <span>용역 공고 <b>{summary.total}</b>건 중 참가 가능 <b style={{color:'#166534'}}>{summary.ok}</b>건</span>
+          <span className="muted">마지막 수집 {summary.last ? shortDt(summary.last) : '없음'}</span>
+          {user.role === 'admin' && <button className="btn btn-s btn-sm" disabled={busy} onClick={collectNow}>{busy ? '받는 중…' : '↻ 새로 받기'}</button>}
+        </div>
+        {msg && <div className="al al-i" style={{margin:'8px 0 0'}}>{msg}</div>}
+      </div>
+
+      <div className="card" style={{padding:'12px 16px'}}>
+        <div className="row" style={{marginBottom:10}}>
+          <button className={'ent' + (ent === 'all' ? ' on' : '')} onClick={function(){ setEnt('all'); }}>전체 <span className="n">{entCounts.all || 0}</span></button>
+          {ents.map(function(e) {
+            return <button key={e.id} className={'ent' + (ent === e.id ? ' on' : '')} onClick={function(){ setEnt(e.id); }}>
+              <span style={{width:8,height:8,borderRadius:4,background:e.color || '#64748b',display:'inline-block'}}></span>{e.name} <span className="n">{entCounts[e.id] || 0}</span></button>;
+          })}
+          <span style={{flex:1}}></span>
+          <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={onlyNew} onChange={function(e){ setOnlyNew(e.target.checked); }}/> 새 공고만</label>
+        </div>
+        <div className="row" style={{marginBottom:10}}>
+          <div className="seg">
+            <button className={'seg-b' + (basis === 'close' ? ' on' : '')} onClick={function(){ setBasis('close'); }}>마감일 기준</button>
+            <button className={'seg-b' + (basis === 'open' ? ' on' : '')} onClick={function(){ setBasis('open'); }}>개찰일 기준</button>
+          </div>
+          <div className="seg">
+            {[['yesterday','어제'],['today','오늘'],['tomorrow','내일'],['week','1주일'],['all','전체']].map(function(x) {
+              return <button key={x[0]} className={'seg-b' + (range === x[0] ? ' on' : '')} onClick={function(){ setRange(x[0]); }}>{x[1]}</button>;
+            })}
+          </div>
+          <input type="date" className="fi" style={{width:150}} value={range === 'day' ? day : ''} onChange={function(e){ setDay(e.target.value); setRange(e.target.value ? 'day' : 'all'); }} />
+          <div className="seg">
+            {[['include','PQ 포함'],['exclude','PQ 빼기'],['only','PQ만']].map(function(x) {
+              return <button key={x[0]} className={'seg-b' + (pq === x[0] ? ' on' : '')} onClick={function(){ setPq(x[0]); }}>{x[1]}</button>;
+            })}
+          </div>
+          <div className="seg">
+            {[['include','민간 포함'],['exclude','민간 빼기'],['only','민간만']].map(function(x) {
+              return <button key={x[0]} className={'seg-b' + (pv === x[0] ? ' on' : '')} onClick={function(){ setPv(x[0]); }}>{x[1]}</button>;
+            })}
+          </div>
+          <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={hideAmend} onChange={function(e){ setHideAmend(e.target.checked); }}/> 정정·취소 공고 숨기기</label>
+        </div>
+        <div className="filters">
+          <select className="fi" value={fV} onChange={function(e){ setFV(e.target.value); }}>
+            <option value="active">판정: 가능·협정·확인</option>
+            {VERDICTS.map(function(v) { return <option key={v} value={v}>판정: {V_LABEL[v]}</option>; })}
+            <option value="all">판정: 전체</option>
+          </select>
+          <select className="fi" value={fSrc} onChange={function(e){ setFSrc(e.target.value); }}>
+            <option value="">출처: 전체</option>
+            {data.sources.map(function(s) { return <option key={s.key} value={s.key}>출처: {s.label}</option>; })}
+          </select>
+          <select className="fi" value={fSt} onChange={function(e){ setFSt(e.target.value); }}>
+            <option value="">검토: 전체</option>
+            {Object.keys(ST_LABEL).map(function(k) { return <option key={k} value={k}>검토: {ST_LABEL[k]}</option>; })}
+          </select>
+          <input className="fi" placeholder="발주처" value={fOrg} onChange={function(e){ setFOrg(e.target.value); }} />
+          <input className="fi" placeholder="찾기(공고명·번호·메모)" value={q} onChange={function(e){ setQ(e.target.value); }} style={{gridColumn:'span 2'}} />
+        </div>
+      </div>
+
+      {!list.length && <div className="card loading">조건에 맞는 공고가 없습니다.{!data.sources.some(function(s){ return s.enabled && s.kind === 'api'; }) && <div style={{marginTop:6}}>켜진 수집 출처가 없습니다 — 「수집 현황」 탭에서 확인하세요.</div>}</div>}
+      {groups.map(function(g) {
+        return (
+          <div key={g.day || 'none'}>
+            <div className="ghead">{mdw(g.day)} · {basis === 'open' ? '개찰' : '마감'} {g.items.length}건</div>
+            <table className="tbl bidl">
+              <thead><tr><th style={{width:120}}>마감</th><th>공고</th><th style={{width:110}}>가능 법인</th><th style={{width:130}}>기초금액 · 추정가격</th><th style={{width:110}}>하한율 · 예가</th><th style={{width:150}}>검토</th></tr></thead>
+              <tbody>
+                {g.items.map(function(n) {
+                  return <NoticeRow key={n.id} n={n} data={data} ent={ent} sel={sel && sel.id === n.id} onOpen={function(){ setSel(n); }} />;
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+      {sel && <Detail n={sel} data={data} user={user} onClose={function(){ setSel(null); }} reload={reload} />}
+    </div>
+  );
+}
+
+function Amount({ n, st }) {
+  if (n.base_amount != null) return <div className="num"><b>{won(n.base_amount)}</b><div className="small">기초금액{n.est_price != null ? ' · 추정 ' + won(n.est_price) : ''}</div></div>;
+  if (n.est_price != null) return <div className="num"><span className="amt-est" title="기초금액 공개 전 — 추정가격 × 1.1(계산값)">{won(n.est_price * 1.1)} ⚠</span><div className="small">추정가격 {won(n.est_price)}</div></div>;
+  return <span className="muted">—</span>;
+}
+function Rates({ n, st }) {
+  var lw = n.lwlt_rate != null ? <span>{Number(n.lwlt_rate)}%</span> : (st.default_lwlt_rate != null ? <span className="amt-est" title="출처가 하한율을 주지 않아 설정 가정값">{Number(st.default_lwlt_rate)}% ⚠</span> : <span className="muted">—</span>);
+  var rg = (n.range_begin != null && n.range_end != null) ? <span>{Number(n.range_begin)}~+{Number(n.range_end)}%</span>
+    : (st.default_range_pct != null ? <span className="amt-est" title="예가범위 미제공 — 설정 가정값">±{Number(st.default_range_pct)}% ⚠</span> : <span className="muted">—</span>);
+  return <div className="num" style={{fontSize:12}}>{lw}<div>{rg}</div></div>;
+}
+function licText(n, matched, names) {
+  var groups = n.license_groups || [];
+  if (!groups.length) {
+    if ((n.flags || []).indexOf('업종정보없음') >= 0) return <span className="muted">업종 정보 없음(출처)</span>;
+    if ((n.flags || []).indexOf('업종대기') >= 0) return <span className="muted">업종 확인 중</span>;
+    return <span className="muted">면허 제한 없음</span>;
+  }
+  return groups.map(function(g, gi) {
+    return <span key={gi}>{gi > 0 && <span className="muted"> + </span>}{g.map(function(l, li) {
+      var hit = l.code && matched.indexOf(l.code) >= 0;
+      var label = (l.name || names[l.code] || '') + (l.code ? '(' + l.code + ')' : '');
+      return <span key={li}>{li > 0 && <span className="muted"> 또는 </span>}{hit ? <b>{label}</b> : label}</span>;
+    })}</span>;
+  });
+}
+function NoticeRow({ n, data, ent, sel, onOpen }) {
+  var js = data.judg[n.id] || [];
+  var j = verdictOf(js, ent);
+  var rv = data.reviews[n.source + '|' + n.notice_no];
+  var okEnts = js.filter(function(x) { return x.verdict !== '불가'; }).map(function(x) { return data.entities.filter(function(e) { return e.id === x.entity_id; })[0]; }).filter(Boolean);
+  var matched = []; js.forEach(function(x) { (x.matched || []).forEach(function(c) { if (matched.indexOf(c) < 0) matched.push(c); }); });
+  var badges = []; js.forEach(function(x) { (x.badges || []).forEach(function(b) { if (badges.indexOf(b) < 0) badges.push(b); }); });
+  var soon = n.bid_close_at && new Date(n.bid_close_at).getTime() - Date.now() < 86400e3 && new Date(n.bid_close_at).getTime() > Date.now();
+  var names = (data.settings && data.settings.license_names) || {};
+  return (
+    <tr className={'nt' + (sel ? ' sel' : '') + (n.canceled ? ' cx' : '')} onClick={onOpen}>
+      <td className="c-d"><div className="dl">
+        {n.reg_close_at && <div><span className="k">신청</span>{shortDt(n.reg_close_at)}</div>}
+        <div className={soon ? 'soon' : ''}><span className="k">투찰</span>{shortDt(n.bid_close_at)}</div>
+        <div><span className="k">개찰</span>{shortDt(n.open_at)}</div>
+      </div></td>
+      <td className="c-t">
+        <div className="t1">{n.title || '(공고명 없음)'}</div>
+        <div className="t2"><SrcBadge sources={data.sources} k={n.source}/> {n.demand_name || n.org_name || ''}{n.org_name && n.demand_name && n.org_name !== n.demand_name ? ' (' + n.org_name + ')' : ''} · {n.notice_no}{n.notice_ord && n.notice_ord !== '000' ? '-' + n.notice_ord : ''}</div>
+        <div className="t2 lic">{licText(n, matched, names)}{n.region_raw ? ' · 지역 ' + n.region_raw : (n.regions && n.regions.length ? ' · 지역 ' + n.regions.join('·') : '')}</div>
+        <div className="row" style={{gap:4,marginTop:4}}>
+          <VBadge v={j && j.verdict} />
+          {badges.map(function(b) { return <span key={b} className="bdg b-warn">{b}</span>; })}
+          {(n.flags || []).indexOf('PQ') >= 0 && <span className="bdg b-pq">PQ</span>}
+          {(n.flags || []).indexOf('협상') >= 0 && <span className="bdg b-pq">협상</span>}
+          {(n.flags || []).indexOf('제안서') >= 0 && <span className="bdg b-pq">제안서</span>}
+          {n.is_private && <span className="bdg b-pv">민간</span>}
+          {n.canceled && <span className="bdg b-cx">취소</span>}
+          {!n.canceled && n.notice_kind && /정정|변경/.test(n.notice_kind) && <span className="bdg b-gray">정정</span>}
+          {rv && rv.doc_checked && <span className="bdg b-ok">공고문 확인 ✓</span>}
+        </div>
+      </td>
+      <td className="c-e">{okEnts.length ? okEnts.map(function(e) { return <span key={e.id} className="chip" style={{background:(e.color || '#64748b') + '1a',color:e.color || '#334155',marginRight:3}}>{e.name}</span>; }) : <span className="muted">—</span>}</td>
+      <td className="c-a"><Amount n={n} st={data.settings || {}} /></td>
+      <td className="c-x"><Rates n={n} st={data.settings || {}} /></td>
+      <td className="c-r">
+        <span className={'bdg ' + (rv && rv.status === 'join' ? 'b-ok' : rv && rv.status === 'skip' ? 'b-gray' : rv && rv.status === 'reviewing' ? 'v-확인' : 'b-warn')}>{ST_LABEL[rv ? rv.status : 'new']}</span>
+        {rv && rv.memo && <div className="memo" title={rv.memo}>{rv.memo}</div>}
+      </td>
+    </tr>
+  );
+}
+
+// ── 상세 ─────────────────────────────────────────────────────────────────
+function Detail({ n, data, user, onClose, reload }) {
+  var key = n.source + '|' + n.notice_no;
+  var rv0 = data.reviews[key] || null;
+  const [status, setStatus] = useState(rv0 ? rv0.status : 'new');
+  const [ents, setEnts] = useState(rv0 ? rv0.entity_ids || [] : []);
+  const [skip, setSkip] = useState(rv0 ? rv0.skip_reason || '' : '');
+  const [assignee, setAssignee] = useState(rv0 ? rv0.assignee || '' : '');
+  const [memo, setMemo] = useState(rv0 ? rv0.memo || '' : '');
+  const [doc, setDoc] = useState(rv0 ? !!rv0.doc_checked : false);
+  const [hist, setHist] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [msg, setMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+  var js = data.judg[n.id] || [];
+  var names = (data.settings && data.settings.license_names) || {};
+
+  useEffect(function() {
+    function onKey(e) { if (e.key === 'Escape') onClose(); }
+    window.addEventListener('keydown', onKey);
+    sb.from('bid_notices').select('id,notice_ord,title,notice_kind,canceled,bid_close_at,collected_at').eq('source', n.source).eq('notice_no', n.notice_no).order('notice_ord', { ascending: false })
+      .then(function(r) { setHist(r.data || []); });
+    if (rv0) sb.from('bid_review_logs').select('*').eq('review_id', rv0.id).order('at', { ascending: false }).limit(30).then(function(r) { setLogs(r.data || []); });
+    return function() { window.removeEventListener('keydown', onKey); };
+  }, [n.id]);
+
+  function save(patch) {
+    var row = Object.assign({ source: n.source, notice_no: n.notice_no, status: status, entity_ids: ents, skip_reason: skip || null,
+      assignee: assignee || null, memo: memo || null, doc_checked: doc }, patch || {});
+    if (row.status === 'join' && !row.entity_ids.length) { setMsg('참여할 법인을 골라 주세요.'); return; }
+    if (row.status === 'skip' && !row.skip_reason) { setMsg('불참 사유를 골라 주세요.'); return; }
+    if (row.status !== 'skip') row.skip_reason = null;
+    setSaving(true); setMsg('');
+    var cur = data.reviews[key];
+    var p = cur
+      ? sb.from('bid_reviews').update({ status: row.status, entity_ids: row.entity_ids, skip_reason: row.skip_reason, assignee: row.assignee, memo: row.memo, doc_checked: row.doc_checked }).eq('id', cur.id).select('id')
+      : sb.from('bid_reviews').insert(row).select('id');
+    p.then(function(r) {
+      setSaving(false);
+      if (r.error || !r.data || !r.data.length) { setMsg('❌ 저장 실패: ' + (r.error ? r.error.message : '권한 없음')); return; }
+      if (patch && patch.status) setStatus(patch.status);
+      setMsg('✅ 저장했습니다.'); reload();
+    });
+  }
+
+  return (
+    <div>
+      <div className="dp-back" onClick={onClose}></div>
+      <div className="dp" role="dialog" aria-label="공고 상세">
+        <div className="dp-h">
+          <div style={{flex:1,minWidth:0}}>
+            <div className="t1" style={{fontSize:15}}>{n.title}</div>
+            <div className="t2"><SrcBadge sources={data.sources} k={n.source}/> {n.notice_no}{n.notice_ord && n.notice_ord !== '000' ? '-' + n.notice_ord : ''} {n.canceled && <span className="bdg b-cx">취소</span>}</div>
+          </div>
+          <button className="btn btn-s btn-sm" onClick={onClose} aria-label="닫기">✕</button>
+        </div>
+        <div className="dp-b">
+          <div className="dp-sec">
+            <div className="dp-st">법인별 판정</div>
+            {data.entities.map(function(e) {
+              var j = js.filter(function(x) { return x.entity_id === e.id; })[0];
+              return <div key={e.id} style={{marginBottom:6}}>
+                <div className="row" style={{gap:6}}><b style={{color:e.color || '#334155'}}>{e.name}</b><VBadge v={j && j.verdict} />{j && (j.badges || []).map(function(b) { return <span key={b} className="bdg b-warn">{b}</span>; })}</div>
+                {j && <ul className="reason" style={{marginLeft:18}}>{(j.reasons || []).map(function(r, i) { return <li key={i}>{r}</li>; })}</ul>}
+              </div>;
+            })}
+          </div>
+          <div className="dp-sec">
+            <div className="dp-st">공고 정보</div>
+            <div className="kv">
+              <span className="k">공고기관</span><span className="v">{n.org_name || '—'}</span>
+              <span className="k">수요기관</span><span className="v">{n.demand_name || '—'} {n.is_private && <span className="bdg b-pv">민간</span>}</span>
+              <span className="k">업무구분</span><span className="v">{n.work_div || '—'}</span>
+              <span className="k">계약방법</span><span className="v">{n.contract_method || '—'}</span>
+              <span className="k">낙찰방법</span><span className="v">{n.award_method || '—'} {(n.flags || []).filter(function(f){ return ['PQ','협상','제안서'].indexOf(f) >= 0; }).map(function(f) { return <span key={f} className="bdg b-pq" style={{marginLeft:4}}>{f}</span>; })}</span>
+              <span className="k">업종제한</span><span className="v lic">{licText(n, (js[0] && js[0].matched) || [], names)}{n.license_raw ? <div className="small">원문: {n.license_raw}</div> : null}</span>
+              <span className="k">지역제한</span><span className="v">{n.region_raw || (n.regions && n.regions.length ? n.regions.join('·') : '없음(전국)')}</span>
+              <span className="k">공동도급</span><span className="v">{n.joint_allowed === true ? '허용' : n.joint_allowed === false ? '불가' : '모름'}</span>
+              <span className="k">추정가격</span><span className="v num">{n.est_price != null ? won(n.est_price) + '원' : '—'}</span>
+              <span className="k">기초금액</span><span className="v num">{n.base_amount != null ? won(n.base_amount) + '원' + (n.base_open_at ? ' (' + shortDt(n.base_open_at) + ' 공개)' : '') : <span className="amt-est">공개 전{n.est_price != null ? ' — 추정 × 1.1 = ' + won(n.est_price * 1.1) + ' ⚠' : ''}</span>}</span>
+              <span className="k">하한율·예가</span><span className="v"><Rates n={n} st={data.settings || {}} /></span>
+              <span className="k">참가신청 마감</span><span className="v">{kText(n.reg_close_at) || '—'}</span>
+              <span className="k">입찰 개시</span><span className="v">{kText(n.bid_begin_at) || '—'}</span>
+              <span className="k">투찰 마감</span><span className="v"><b>{kText(n.bid_close_at) || '—'}</b></span>
+              <span className="k">개찰</span><span className="v">{kText(n.open_at) || '—'}</span>
+              <span className="k">처음 받음</span><span className="v">{kText(n.first_seen_at)}</span>
+            </div>
+            <div className="row" style={{marginTop:8}}>
+              {n.url && <a className="btn btn-s btn-sm" href={n.url} target="_blank" rel="noopener noreferrer">원문 공고 ↗</a>}
+              {(n.attachments || []).map(function(a, i) { return <a key={i} className="btn btn-s btn-sm" href={a.url} target="_blank" rel="noopener noreferrer">📎 {a.name}</a>; })}
+            </div>
+          </div>
+          {hist.length > 1 && <div className="dp-sec">
+            <div className="dp-st">정정 이력</div>
+            <table className="lst"><tbody>{hist.map(function(h) {
+              return <tr key={h.id}><td className="num">{h.notice_ord}</td><td>{h.notice_kind || ''}{h.canceled ? ' (취소)' : ''}</td><td>{h.title}</td><td className="num">{shortDt(h.bid_close_at)}</td></tr>;
+            })}</tbody></table>
+          </div>}
+          <div className="dp-sec">
+            <div className="dp-st">검토</div>
+            <label className="small" style={{display:'flex',gap:6,alignItems:'center',marginBottom:8}}><input type="checkbox" checked={doc} onChange={function(e){ setDoc(e.target.checked); }}/> 공고문 확인 ✓ (사람이 공고문을 읽고 조건을 확인함)</label>
+            <div className="grid2" style={{marginBottom:8}}>
+              <div><label className="fl">상태</label>
+                <select className="fi" value={status} onChange={function(e){ setStatus(e.target.value); }}>{Object.keys(ST_LABEL).map(function(k) { return <option key={k} value={k}>{ST_LABEL[k]}</option>; })}</select></div>
+              <div><label className="fl">담당자</label>
+                <select className="fi" value={assignee} onChange={function(e){ setAssignee(e.target.value); }}><option value="">없음</option>{data.users.map(function(u) { return <option key={u.id} value={u.id}>{u.name}</option>; })}</select></div>
+            </div>
+            <label className="fl">참여 법인</label>
+            <div className="row" style={{marginBottom:8}}>{data.entities.filter(function(e){ return e.active; }).map(function(e) {
+              var on = ents.indexOf(e.id) >= 0;
+              return <label key={e.id} className="small" style={{display:'flex',gap:4,alignItems:'center'}}><input type="checkbox" checked={on} onChange={function(){ setEnts(on ? ents.filter(function(x){ return x !== e.id; }) : ents.concat([e.id])); }}/> {e.name}</label>;
+            })}</div>
+            <label className="fl">불참 사유</label>
+            <select className="fi" style={{marginBottom:8}} value={skip} onChange={function(e){ setSkip(e.target.value); }}><option value="">—</option>{SKIP_REASONS.map(function(r) { return <option key={r} value={r}>{r}</option>; })}</select>
+            <label className="fl">메모</label>
+            <textarea className="fi" value={memo} onChange={function(e){ setMemo(e.target.value); }} maxLength={1000} />
+            {msg && <div className={'al ' + (msg.indexOf('✅') === 0 ? 'al-s' : 'al-e')} style={{marginTop:8}}>{msg}</div>}
+            <div className="row" style={{marginTop:10}}>
+              <button className="btn btn-g" disabled={saving} onClick={function(){ if (!ents.length && data.entities.filter(function(e){ return e.active; }).length === 1) { var only = data.entities.filter(function(e){ return e.active; })[0].id; setEnts([only]); save({ status: 'join', entity_ids: [only] }); } else save({ status: 'join' }); }}>참여</button>
+              <button className="btn btn-r" disabled={saving} onClick={function(){ save({ status: 'skip' }); }}>불참</button>
+              <button className="btn btn-p" disabled={saving} onClick={function(){ save(); }}>저장</button>
+            </div>
+          </div>
+          {logs.length > 0 && <div className="dp-sec">
+            <div className="dp-st">변경 기록</div>
+            <table className="lst"><tbody>{logs.map(function(l) {
+              return <tr key={l.id}><td className="num">{shortDt(l.at)}</td><td>{l.by_name || ''}</td><td>{l.field}</td><td style={{overflowWrap:'anywhere'}}>{(l.old_value || '—') + ' → ' + (l.new_value || '—')}</td></tr>;
+            })}</tbody></table>
+          </div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 직접 등록
+// ════════════════════════════════════════════════════════════════════════
+function ManualView({ data, reload }) {
+  const lookSrcs = data.sources.filter(function(s) { return LOOKUP_SOURCES.indexOf(s.key) >= 0; });
+  const [src, setSrc] = useState(lookSrcs[0] ? lookSrcs[0].key : '');
+  const [no, setNo] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const empty = { notice_no: '', title: '', org_name: '', demand_name: '', work_div: '용역', contract_method: '', award_method: '', license_raw: '', region_raw: '',
+    joint_allowed: '', est_price: '', base_amount: '', lwlt_rate: '', reg_close_at: '', bid_close_at: '', open_at: '', url: '' };
+  const [f, setF] = useState(empty);
+  function set(k, v) { var o = Object.assign({}, f); o[k] = v; setF(o); }
+
+  function lookup() {
+    if (!no.trim()) { setMsg('공고번호를 넣어 주세요.'); return; }
+    setBusy(true); setMsg('');
+    callFn({ action: 'lookup', source: src, no: no.trim() }).then(function(r) {
+      setBusy(false); setMsg('✅ ' + srcLabel(data.sources, src) + '에서 찾아 넣었습니다(' + r.count + '건). 「공고」 탭에서 볼 수 있습니다.'); reload();
+    }, function(e) { setBusy(false); setMsg('❌ ' + errText(e) + ' — 아래 직접 입력으로 넣을 수 있습니다.'); set('notice_no', no.trim()); });
+  }
+  function saveManual() {
+    if (!f.notice_no.trim() || !f.title.trim()) { setMsg('공고번호와 공고명은 꼭 넣어 주세요.'); return; }
+    if (!f.bid_close_at) { setMsg('투찰 마감 일시를 넣어 주세요.'); return; }
+    var names = f.license_raw.split(/[,\n]/).map(function(x) { return x.trim(); }).filter(Boolean);
+    var row = {
+      notice_no: f.notice_no.trim(), notice_ord: '000', title: f.title.trim(), org_name: f.org_name || null, demand_name: f.demand_name || f.org_name || null,
+      work_div: f.work_div || null, contract_method: f.contract_method || null, award_method: f.award_method || null,
+      license_raw: f.license_raw || null,
+      license_groups: names.length ? [names.map(function(x) { var m = x.match(/(\d{4})\s*\)?\s*$/); return { name: x.replace(/\(?\s*\d{4}\s*\)?\s*$/, '').trim() || x, code: m ? m[1] : null }; })] : [],
+      region_raw: f.region_raw || null, regions: Sysbar && f.region_raw ? regionShort(f.region_raw) : [],
+      joint_allowed: f.joint_allowed === '' ? null : f.joint_allowed === 'y',
+      est_price: f.est_price ? Number(String(f.est_price).replace(/[^0-9]/g, '')) : null,
+      base_amount: f.base_amount ? Number(String(f.base_amount).replace(/[^0-9]/g, '')) : null,
+      lwlt_rate: f.lwlt_rate ? Number(f.lwlt_rate) : null,
+      reg_close_at: fromInput(f.reg_close_at), bid_close_at: fromInput(f.bid_close_at), open_at: fromInput(f.open_at), url: f.url || null,
+      flags: names.length ? [] : ['업종정보없음'],
+    };
+    setBusy(true); setMsg('');
+    sb.from('bid_notices').insert(row).select('id').then(function(r) {
+      setBusy(false);
+      if (r.error) { setMsg('❌ 저장 실패: ' + (r.error.code === '23505' ? '같은 공고번호가 이미 직접 등록되어 있습니다.' : r.error.message)); return; }
+      setMsg('✅ 직접 등록했습니다 — 판정까지 끝났습니다. 「공고」 탭에서 볼 수 있습니다.'); setF(empty); reload();
+    });
+  }
+  return (
+    <div>
+      <div className="card">
+        <div className="dp-st">공고번호로 찾기</div>
+        <div className="small" style={{marginBottom:8}}>API 로 받는 출처의 공고는 번호만 넣으면 채워집니다. 한전·코레일처럼 API 가 없는 기관은 아래에 직접 입력하세요.</div>
+        <div className="row">
+          <select className="fi" style={{width:160}} value={src} onChange={function(e){ setSrc(e.target.value); }}>{lookSrcs.map(function(s) { return <option key={s.key} value={s.key}>{s.label}</option>; })}</select>
+          <input className="fi" style={{width:260}} placeholder="공고번호 (예: R26BK01880743)" value={no} onChange={function(e){ setNo(e.target.value); }} onKeyDown={function(e){ if (e.key === 'Enter') lookup(); }} />
+          <button className="btn btn-p" disabled={busy} onClick={lookup}>{busy ? '찾는 중…' : '찾기'}</button>
+        </div>
+      </div>
+      {msg && <div className={'al ' + (msg.indexOf('✅') === 0 ? 'al-s' : 'al-e')}>{msg}</div>}
+      <div className="card">
+        <div className="dp-st">직접 입력 (출처 = 직접 등록)</div>
+        <div className="grid3">
+          <div><label className="fl">공고번호 *</label><input className="fi" value={f.notice_no} onChange={function(e){ set('notice_no', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 2'}}><label className="fl">공고명 *</label><input className="fi" value={f.title} onChange={function(e){ set('title', e.target.value); }} /></div>
+          <div><label className="fl">공고기관</label><input className="fi" value={f.org_name} onChange={function(e){ set('org_name', e.target.value); }} /></div>
+          <div><label className="fl">수요기관</label><input className="fi" value={f.demand_name} onChange={function(e){ set('demand_name', e.target.value); }} /></div>
+          <div><label className="fl">계약·낙찰방법</label><input className="fi" value={f.award_method} placeholder="적격심사 · 협상 · PQ …" onChange={function(e){ set('award_method', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 2'}}><label className="fl">업종제한(쉼표로 · 코드 4자리를 뒤에 붙이면 정확)</label><input className="fi" value={f.license_raw} placeholder="측량업(기타-공공측량업) 5023, 엔지니어링사업(토질, 지질) 3588" onChange={function(e){ set('license_raw', e.target.value); }} /></div>
+          <div><label className="fl">지역제한</label><input className="fi" value={f.region_raw} placeholder="부산광역시 (없으면 비움)" onChange={function(e){ set('region_raw', e.target.value); }} /></div>
+          <div><label className="fl">공동도급</label><select className="fi" value={f.joint_allowed} onChange={function(e){ set('joint_allowed', e.target.value); }}><option value="">모름</option><option value="y">허용</option><option value="n">불가</option></select></div>
+          <div><label className="fl">추정가격(원)</label><input className="fi" inputMode="numeric" value={f.est_price} onChange={function(e){ set('est_price', e.target.value); }} /></div>
+          <div><label className="fl">기초금액(원)</label><input className="fi" inputMode="numeric" value={f.base_amount} onChange={function(e){ set('base_amount', e.target.value); }} /></div>
+          <div><label className="fl">하한율(%)</label><input className="fi" inputMode="decimal" value={f.lwlt_rate} onChange={function(e){ set('lwlt_rate', e.target.value); }} /></div>
+          <div><label className="fl">참가신청 마감</label><input className="fi" type="datetime-local" value={f.reg_close_at} onChange={function(e){ set('reg_close_at', e.target.value); }} /></div>
+          <div><label className="fl">투찰 마감 *</label><input className="fi" type="datetime-local" value={f.bid_close_at} onChange={function(e){ set('bid_close_at', e.target.value); }} /></div>
+          <div><label className="fl">개찰</label><input className="fi" type="datetime-local" value={f.open_at} onChange={function(e){ set('open_at', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">원문 링크</label><input className="fi" value={f.url} placeholder="https://…" onChange={function(e){ set('url', e.target.value); }} /></div>
+        </div>
+        <div className="row" style={{marginTop:12}}><button className="btn btn-p" disabled={busy} onClick={saveManual}>등록하기</button></div>
+      </div>
+    </div>
+  );
+}
+// 시도 이름(DB bid_region_short 와 같은 규칙)
+function regionShort(s) {
+  var t = s || '';
+  [['서울특별시','서울'],['부산광역시','부산'],['대구광역시','대구'],['인천광역시','인천'],['광주광역시','광주'],['대전광역시','대전'],['울산광역시','울산'],['세종특별자치시','세종'],
+   ['경기도','경기'],['강원특별자치도','강원'],['강원도','강원'],['충청북도','충북'],['충청남도','충남'],['전북특별자치도','전북'],['전라북도','전북'],['전라남도','전남'],
+   ['경상북도','경북'],['경상남도','경남'],['제주특별자치도','제주'],['제주도','제주']].forEach(function(p) { t = t.split(p[0]).join(p[1]); });
+  return ['서울','부산','대구','인천','광주','대전','울산','세종','경기','강원','충북','충남','전북','전남','경북','경남','제주'].filter(function(x) { return t.indexOf(x) >= 0; });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 수집 현황
+// ════════════════════════════════════════════════════════════════════════
+function SourcesView({ user, data, reload }) {
+  const [logs, setLogs] = useState([]);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(function() {
+    sb.from('bid_collect_logs').select('*').order('started_at', { ascending: false }).limit(30).then(function(r) { setLogs(r.data || []); });
+  }, [data.loadedAt]);
+  function toggle(s) {
+    sb.from('bid_sources').update({ enabled: !s.enabled }).eq('key', s.key).select('key').then(function(r) {
+      if (r.error || !r.data || !r.data.length) { setMsg('❌ 바꾸지 못했습니다: ' + (r.error ? r.error.message : '권한 없음')); return; }
+      setMsg('✅ ' + s.label + ' 수집을 ' + (s.enabled ? '껐습니다' : '켰습니다(다음 예약 회차 또는 「지금 수집」부터)')); reload();
+    });
+  }
+  function collect(k) {
+    setBusy(k || 'all'); setMsg('');
+    callFn({ action: 'collect', source: k || undefined }).then(function(r) {
+      var parts = (r.results || []).map(function(x) { return srcLabel(data.sources, x.source) + ' ' + (x.ok ? x.count + '건' + (x.done ? '' : '(이어서 받는 중)') : (x.skipped ? '건너뜀(' + x.skipped + ')' : '실패: ' + (x.error || ''))); });
+      setMsg((parts.some(function(p){ return p.indexOf('실패') >= 0; }) ? '⚠ ' : '✅ ') + (parts.join(' · ') || '켜진 출처 없음')); setBusy(''); reload();
+    }, function(e) { setMsg('❌ ' + errText(e)); setBusy(''); });
+  }
+  var admin = user.role === 'admin';
+  return (
+    <div>
+      <div className="card">
+        <div className="row" style={{marginBottom:10}}>
+          <div className="dp-st" style={{margin:0}}>출처</div><span style={{flex:1}}></span>
+          {admin && <button className="btn btn-p btn-sm" disabled={!!busy} onClick={function(){ collect(null); }}>{busy === 'all' ? '받는 중…' : '켜진 출처 지금 수집'}</button>}
+        </div>
+        {msg && <div className={'al ' + (msg.indexOf('✅') === 0 ? 'al-s' : msg.indexOf('⚠') === 0 ? 'al-w' : 'al-e')}>{msg}</div>}
+        <div style={{overflowX:'auto'}}>
+        <table className="lst">
+          <thead><tr><th>출처</th><th>사용</th><th>마지막 성공</th><th>받은 곳까지</th><th>오늘 새 공고</th><th>오류</th><th></th></tr></thead>
+          <tbody>{data.sources.map(function(s) {
+            return <tr key={s.key}>
+              <td><SrcBadge sources={data.sources} k={s.key}/><div className="small">{s.note}</div></td>
+              <td>{s.kind === 'manual' ? <span className="small">늘 켬</span> : <label style={{display:'flex',gap:4,alignItems:'center'}}><input type="checkbox" checked={!!s.enabled} onChange={function(){ toggle(s); }}/> {s.enabled ? '켬' : '꺼짐'}</label>}</td>
+              <td className="num">{s.last_success_at ? shortDt(s.last_success_at) : '—'}</td>
+              <td className="num">{s.cursor_at ? shortDt(s.cursor_at) : '—'}</td>
+              <td className="num">{s.today_date === today() ? s.today_count : 0}</td>
+              <td style={{maxWidth:300,color:'#b91c1c',fontSize:11.5,overflowWrap:'anywhere'}}>{s.last_error ? s.last_error + ' (' + shortDt(s.last_error_at) + ')' : ''}</td>
+              <td>{admin && s.kind === 'api' && <button className="btn btn-s btn-sm" disabled={!!busy} onClick={function(){ collect(s.key); }}>{busy === s.key ? '…' : '지금 수집'}</button>}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+        </div>
+        <div className="small" style={{marginTop:8,lineHeight:1.7}}>30분마다 자동으로 받습니다. 실패하면 다음 회차에 마지막 성공 시각(1시간 겹침)부터 다시 받아 빈틈이 없습니다. 처음 켜면 최근 {data.settings ? data.settings.backfill_days : 14}일을 먼저 받습니다.
+          「API 오류 30」 = 공공데이터포털에서 그 API 활용신청이 아직 승인되지 않은 것입니다.</div>
+      </div>
+      <div className="card">
+        <div className="dp-st">최근 수집 기록</div>
+        <div style={{overflowX:'auto'}}>
+        <table className="lst">
+          <thead><tr><th>시작</th><th>출처</th><th>받은 기간</th><th>건수</th><th>호출</th><th>결과</th></tr></thead>
+          <tbody>{logs.map(function(l) {
+            return <tr key={l.id}><td className="num">{shortDt(l.started_at)}</td><td>{srcLabel(data.sources, l.source)}</td>
+              <td className="num">{shortDt(l.win_from)} ~ {shortDt(l.win_to)}</td><td className="num">{l.count == null ? '' : l.count}</td><td className="num">{l.calls == null ? '' : l.calls}</td>
+              <td style={{color:l.ok ? '#166534' : '#b91c1c',overflowWrap:'anywhere'}}>{l.ok == null ? '진행 중' : (l.ok ? '성공' : l.error)}{l.trigger === 'manual' ? ' · 수동' : ''}</td></tr>;
+          })}</tbody>
+        </table>
+        </div>
+        {!logs.length && <div className="loading">아직 기록이 없습니다.</div>}
+      </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 설정
+// ════════════════════════════════════════════════════════════════════════
+function listText(a) { return (a || []).join(', '); }
+function textList(s) { return String(s || '').split(/[,\n]/).map(function(x) { return x.trim(); }).filter(Boolean); }
+function SettingsView({ user, data, reload }) {
+  const st = data.settings || {};
+  const [f, setF] = useState({
+    price_min: st.price_min == null ? '' : String(st.price_min), price_max: st.price_max == null ? '' : String(st.price_max),
+    exclude_keywords: listText(st.exclude_keywords), work_keywords: listText(st.work_keywords), private_patterns: listText(st.private_patterns),
+    default_lwlt_rate: st.default_lwlt_rate == null ? '' : String(st.default_lwlt_rate), default_range_pct: st.default_range_pct == null ? '' : String(st.default_range_pct),
+    pq_mode: st.pq_mode || 'exclude', private_mode: st.private_mode || 'include', date_basis: st.date_basis || 'close',
+    notify_times: listText(st.notify_times), notify_enabled: !!st.notify_enabled, backfill_days: String(st.backfill_days || 14),
+  });
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [entEdit, setEntEdit] = useState(null);
+  const [alias, setAlias] = useState({ source: '*', alias: '', code: '' });
+  const [pv, setPv] = useState(null);
+  function set(k, v) { var o = Object.assign({}, f); o[k] = v; setF(o); }
+  var names = st.license_names || {};
+  var codes = Object.keys(names);
+
+  function afterChange(text) {
+    return sb.rpc('bid_judge_all').then(function(r) {
+      setBusy(false);
+      setMsg('✅ ' + text + (r.error ? ' (다시 판정 실패: ' + r.error.message + ')' : ' — 최근 공고 ' + r.data + '건을 다시 판정했습니다.')); reload();
+    });
+  }
+  function saveSettings() {
+    var times = textList(f.notify_times);
+    if (times.some(function(t) { return !/^\d{2}:\d{2}$/.test(t); })) { setMsg('알림 시각은 09:00 처럼 써 주세요.'); return; }
+    var patch = {
+      price_min: f.price_min === '' ? 0 : Number(f.price_min.replace(/[^0-9]/g, '')), price_max: f.price_max === '' ? null : Number(f.price_max.replace(/[^0-9]/g, '')),
+      exclude_keywords: textList(f.exclude_keywords), work_keywords: textList(f.work_keywords), private_patterns: textList(f.private_patterns),
+      default_lwlt_rate: f.default_lwlt_rate === '' ? null : Number(f.default_lwlt_rate), default_range_pct: f.default_range_pct === '' ? null : Number(f.default_range_pct),
+      pq_mode: f.pq_mode, private_mode: f.private_mode, date_basis: f.date_basis, notify_times: times, notify_enabled: !!f.notify_enabled,
+      backfill_days: Math.min(60, Math.max(1, Number(f.backfill_days) || 14)),
+    };
+    setBusy(true); setMsg('');
+    sb.from('bid_settings').update(patch).eq('id', 1).select('id').then(function(r) {
+      if (r.error || !r.data || !r.data.length) { setBusy(false); setMsg('❌ 저장 실패: ' + (r.error ? r.error.message : '권한 없음')); return; }
+      afterChange('설정을 저장했습니다');
+    });
+  }
+  function saveEnt() {
+    var e = entEdit;
+    if (!e.name.trim()) { setMsg('법인 이름을 넣어 주세요.'); return; }
+    var row = { name: e.name.trim(), color: e.color || null, licenses: e.licenses, regions: textList(e.regionsText).map(function(x) { var r = regionShort(x); return r[0] || x; }), active: !!e.active, sort_order: Number(e.sort_order) || 0 };
+    setBusy(true); setMsg('');
+    var p = e.id ? sb.from('bid_entities').update(row).eq('id', e.id).select('id') : sb.from('bid_entities').insert(row).select('id');
+    p.then(function(r) {
+      if (r.error || !r.data || !r.data.length) { setBusy(false); setMsg('❌ 법인 저장 실패: ' + (r.error ? r.error.message : '권한 없음')); return; }
+      setEntEdit(null); afterChange('법인을 저장했습니다');
+    });
+  }
+  function addAlias(nm) {
+    var a = nm ? { source: '*', alias: nm, code: alias.code } : alias;
+    if (!a.alias.trim() || !a.code) { setMsg('업종명과 연결할 면허를 골라 주세요(우리 면허가 아니면 「우리 면허 아님」).'); return; }
+    setBusy(true);
+    sb.from('bid_license_alias').insert({ source: a.source || '*', alias: a.alias.trim(), code: a.code, note: '화면 연결' }).select('id').then(function(r) {
+      if (r.error) { setBusy(false); setMsg('❌ 연결 실패: ' + (r.error.code === '23505' ? '이미 연결된 업종명입니다.' : r.error.message)); return; }
+      setAlias({ source: '*', alias: '', code: '' }); afterChange('업종 연결을 저장했습니다');
+    });
+  }
+  function updAlias(a, code) {
+    sb.from('bid_license_alias').update({ code: code }).eq('id', a.id).select('id').then(function(r) {
+      if (r.error) { setMsg('❌ ' + r.error.message); return; }
+      setBusy(true); afterChange('업종 연결을 바꿨습니다');
+    });
+  }
+  function notify(kind) {
+    setBusy(true); setMsg('');
+    callFn({ action: kind }).then(function(r) {
+      setBusy(false);
+      if (kind === 'notify_preview') { setPv(r); return; }
+      setMsg(r.targets ? '✅ 내 기기 ' + r.targets + '대에 시험 알림 2건을 보냈습니다(요약 ' + (r.summary && r.summary.sent) + ' · 마감 ' + (r.deadline && r.deadline.sent) + ').' : 'ℹ ' + (r.note || '보낼 기기가 없습니다.'));
+    }, function(e) { setBusy(false); setMsg('❌ ' + errText(e)); });
+  }
+  // 미분류 업종(판정 사유에서 모음)
+  var unmapped = useMemo(function() {
+    var c = {};
+    Object.keys(data.judg).forEach(function(id) {
+      (data.judg[id] || []).forEach(function(j) {
+        (j.reasons || []).forEach(function(r) {
+          if (r.indexOf('업종 미분류: ') === 0) r.slice(7).split(', ').forEach(function(x) { if (x) c[x] = (c[x] || 0) + 1; });
+        });
+      });
+    });
+    return Object.keys(c).sort(function(a, b) { return c[b] - c[a]; }).map(function(k) { return { name: k, n: c[k] }; });
+  }, [data.judg]);
+  function codeSelect(value, onChange) {
+    return <select className="fi" value={value} onChange={function(e){ onChange(e.target.value); }}>
+      <option value="">면허 고르기</option>
+      <option value="-">우리 면허 아님(불가로 판정)</option>
+      {codes.map(function(c) { return <option key={c} value={c}>{c} {names[c]}</option>; })}
+    </select>;
+  }
+  return (
+    <div>
+      {msg && <div className={'al ' + (msg.indexOf('✅') === 0 ? 'al-s' : msg.indexOf('ℹ') === 0 ? 'al-i' : 'al-e')}>{msg}</div>}
+      <div className="card">
+        <div className="row" style={{marginBottom:10}}><div className="dp-st" style={{margin:0}}>입찰 법인</div><span style={{flex:1}}></span>
+          <button className="btn btn-s btn-sm" onClick={function(){ setEntEdit({ name: '', color: '#2563eb', licenses: [], regionsText: '', active: true, sort_order: data.entities.length + 1 }); }}>+ 법인 추가</button></div>
+        <table className="lst"><thead><tr><th>법인</th><th>보유 면허</th><th>지역</th><th>사용</th><th></th></tr></thead>
+          <tbody>{data.entities.map(function(e) {
+            return <tr key={e.id}><td><b style={{color:e.color || '#334155'}}>{e.name}</b></td><td>{(e.licenses || []).length}개</td><td>{(e.regions || []).join(', ') || '—'}</td><td>{e.active ? '사용' : '사용 안 함'}</td>
+              <td><button className="btn btn-s btn-sm" onClick={function(){ setEntEdit({ id: e.id, name: e.name, color: e.color || '', licenses: e.licenses || [], regionsText: (e.regions || []).join(', '), active: e.active, sort_order: e.sort_order }); }}>고치기</button></td></tr>;
+          })}</tbody></table>
+        {entEdit && <div style={{marginTop:12,borderTop:'1px solid #e2e8f0',paddingTop:12}}>
+          <div className="grid3" style={{marginBottom:8}}>
+            <div><label className="fl">법인 이름</label><input className="fi" value={entEdit.name} onChange={function(e){ setEntEdit(Object.assign({}, entEdit, { name: e.target.value })); }} /></div>
+            <div><label className="fl">표시 색</label><input className="fi" type="color" value={entEdit.color || '#2563eb'} onChange={function(e){ setEntEdit(Object.assign({}, entEdit, { color: e.target.value })); }} /></div>
+            <div><label className="fl">지역(시도, 쉼표)</label><input className="fi" value={entEdit.regionsText} placeholder="부산" onChange={function(e){ setEntEdit(Object.assign({}, entEdit, { regionsText: e.target.value })); }} /></div>
+          </div>
+          <label className="fl">보유 면허</label>
+          <div className="lic-grid">{codes.map(function(c) {
+            var on = entEdit.licenses.indexOf(c) >= 0;
+            return <label key={c}><input type="checkbox" checked={on} onChange={function(){ setEntEdit(Object.assign({}, entEdit, { licenses: on ? entEdit.licenses.filter(function(x){ return x !== c; }) : entEdit.licenses.concat([c]) })); }}/> <span><b>{c}</b> {names[c]}</span></label>;
+          })}</div>
+          <div className="small" style={{margin:'6px 0'}}>목록에 없는 면허는 아래 「면허 이름표」에 코드와 이름을 먼저 넣으세요.</div>
+          <label className="small" style={{display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={entEdit.active} onChange={function(e){ setEntEdit(Object.assign({}, entEdit, { active: e.target.checked })); }}/> 판정에 사용</label>
+          <div className="row" style={{marginTop:10}}><button className="btn btn-p" disabled={busy} onClick={saveEnt}>법인 저장</button><button className="btn btn-s" onClick={function(){ setEntEdit(null); }}>취소</button></div>
+        </div>}
+      </div>
+
+      <div className="card">
+        <div className="dp-st">판정·표시 기준</div>
+        <div className="grid3">
+          <div><label className="fl">추정가격 최소(원)</label><input className="fi" inputMode="numeric" value={f.price_min} onChange={function(e){ set('price_min', e.target.value); }} /></div>
+          <div><label className="fl">추정가격 최대(원, 비우면 없음)</label><input className="fi" inputMode="numeric" value={f.price_max} onChange={function(e){ set('price_max', e.target.value); }} /></div>
+          <div><label className="fl">처음 받을 기간(일)</label><input className="fi" inputMode="numeric" value={f.backfill_days} onChange={function(e){ set('backfill_days', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">우리 업무 키워드(면허 제한 없는 공고를 살림)</label><textarea className="fi" value={f.work_keywords} onChange={function(e){ set('work_keywords', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">제외 키워드(목록에서 지우지 않고 표시만)</label><textarea className="fi" value={f.exclude_keywords} onChange={function(e){ set('exclude_keywords', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">민간 판정 글자(수요기관 이름에 있으면 「민간」)</label><input className="fi" value={f.private_patterns} onChange={function(e){ set('private_patterns', e.target.value); }} /></div>
+          <div><label className="fl">하한율 가정값(%)</label><input className="fi" inputMode="decimal" value={f.default_lwlt_rate} onChange={function(e){ set('default_lwlt_rate', e.target.value); }} /></div>
+          <div><label className="fl">예가범위 가정값(±%)</label><input className="fi" inputMode="decimal" value={f.default_range_pct} onChange={function(e){ set('default_range_pct', e.target.value); }} /></div>
+          <div><label className="fl">기준 날짜(기본)</label><select className="fi" value={f.date_basis} onChange={function(e){ set('date_basis', e.target.value); }}><option value="close">마감일</option><option value="open">개찰일</option></select></div>
+          <div><label className="fl">PQ(기본)</label><select className="fi" value={f.pq_mode} onChange={function(e){ set('pq_mode', e.target.value); }}><option value="include">PQ 포함</option><option value="exclude">PQ 빼기</option><option value="only">PQ만</option></select></div>
+          <div><label className="fl">민간(기본)</label><select className="fi" value={f.private_mode} onChange={function(e){ set('private_mode', e.target.value); }}><option value="include">민간 포함</option><option value="exclude">민간 빼기</option><option value="only">민간만</option></select></div>
+        </div>
+        <div className="dp-st" style={{marginTop:14}}>알림</div>
+        <div className="grid3">
+          <div><label className="fl">알림 시각(쉼표, 한국시간)</label><input className="fi" value={f.notify_times} placeholder="09:00, 14:00" onChange={function(e){ set('notify_times', e.target.value); }} /></div>
+          <div style={{display:'flex',alignItems:'flex-end'}}><label className="small" style={{display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={f.notify_enabled} onChange={function(e){ set('notify_enabled', e.target.checked); }}/> 입찰관리 권한자에게 알림 보내기</label></div>
+          <div style={{display:'flex',alignItems:'flex-end',gap:6}}>
+            <button className="btn btn-s btn-sm" disabled={busy} onClick={function(){ notify('notify_preview'); }}>알림 내용 보기</button>
+            <button className="btn btn-s btn-sm" disabled={busy} onClick={function(){ notify('notify_test'); }}>내 기기로 시험</button>
+          </div>
+        </div>
+        <div className="small" style={{marginTop:6,lineHeight:1.7}}>요약 = 알림 시각마다 「새 참여 가능 · 협정 필요 · 확인 필요」 건수. 마감 = 하루 첫 알림 시각에 내일 참가신청 마감 · 오늘 투찰 마감(검토 상태 새 공고·검토 중·참여). 같은 알림은 한 번만.</div>
+        {pv && <div className="al al-i" style={{marginTop:8}}>요약: {pv.summary}<br/>마감: {pv.reg_d1} / {pv.close_d0}</div>}
+        <div className="row" style={{marginTop:12}}><button className="btn btn-p" disabled={busy} onClick={saveSettings}>{busy ? '저장 중…' : '설정 저장(다시 판정)'}</button></div>
+      </div>
+
+      <div className="card">
+        <div className="dp-st">미분류 업종 {unmapped.length ? '(' + unmapped.length + ')' : ''}</div>
+        <div className="small" style={{marginBottom:8}}>나라장터 밖 출처가 이름으로만 준 업종입니다. 우리 면허에 연결하면 판정이 「확인 필요」에서 바뀝니다.</div>
+        {!unmapped.length && <div className="muted small">미분류 업종이 없습니다.</div>}
+        {unmapped.length > 0 && <div className="row" style={{marginBottom:8}}><div style={{width:320}}>{codeSelect(alias.code, function(v){ setAlias(Object.assign({}, alias, { code: v })); })}</div><span className="small">← 고른 면허로 아래 업종을 연결</span></div>}
+        <table className="lst"><tbody>{unmapped.map(function(u) {
+          return <tr key={u.name}><td>{u.name}</td><td className="num">{u.n}건</td><td><button className="btn btn-s btn-sm" disabled={busy || !alias.code} onClick={function(){ addAlias(u.name); }}>연결</button></td></tr>;
+        })}</tbody></table>
+      </div>
+
+      <div className="card">
+        <div className="dp-st">업종 대응표</div>
+        <div className="row" style={{marginBottom:8}}>
+          <select className="fi" style={{width:150}} value={alias.source} onChange={function(e){ setAlias(Object.assign({}, alias, { source: e.target.value })); }}>
+            <option value="*">모든 출처</option>{data.sources.map(function(s) { return <option key={s.key} value={s.key}>{s.label}</option>; })}
+          </select>
+          <input className="fi" style={{width:260}} placeholder="출처의 업종명" value={alias.alias} onChange={function(e){ setAlias(Object.assign({}, alias, { alias: e.target.value })); }} />
+          <div style={{width:300}}>{codeSelect(alias.code, function(v){ setAlias(Object.assign({}, alias, { code: v })); })}</div>
+          <button className="btn btn-s btn-sm" disabled={busy} onClick={function(){ addAlias(null); }}>추가</button>
+        </div>
+        <div style={{maxHeight:320,overflow:'auto'}}>
+        <table className="lst"><thead><tr><th>출처</th><th>업종명</th><th>면허</th></tr></thead><tbody>{data.alias.map(function(a) {
+          return <tr key={a.id}><td>{a.source === '*' ? '모든 출처' : srcLabel(data.sources, a.source)}</td><td>{a.alias}</td><td style={{width:320}}>{codeSelect(a.code, function(v){ updAlias(a, v); })}</td></tr>;
+        })}</tbody></table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 고래 대조
+// ════════════════════════════════════════════════════════════════════════
+function guessSource(no) {
+  var n = String(no || '').toUpperCase().replace(/\s/g, '');
+  for (var i = 0; i < NUM_PATTERNS.length; i++) if (NUM_PATTERNS[i].re.test(n)) return NUM_PATTERNS[i];
+  return null;
+}
+function readGolae(buf) {
+  var wb = XLSX.read(buf, { type: 'array' });
+  var ws = wb.Sheets[wb.SheetNames[0]];
+  var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+  var hi = -1;
+  for (var i = 0; i < Math.min(rows.length, 15); i++) if (rows[i].some(function(c) { return String(c).replace(/\s/g, '') === '공고번호'; })) { hi = i; break; }
+  if (hi < 0) throw new Error('「공고번호」 열을 찾지 못했습니다.');
+  var head = rows[hi].map(function(c) { return String(c).replace(/\s/g, ''); });
+  function col(names) { for (var k = 0; k < names.length; k++) { var x = head.indexOf(names[k]); if (x >= 0) return x; } for (var j = 0; j < head.length; j++) if (names.some(function(nm){ return head[j].indexOf(nm) >= 0; })) return j; return -1; }
+  var C = { no: col(['공고번호']), title: col(['공고명']), org: col(['발주처', '수요기관', '공고기관']), lic: col(['업종']), rgn: col(['지역']), date: col(['개찰(입찰)일', '개찰일', '입찰일', '개찰일시']),
+    type: col(['타입', '구분']), est: col(['추정가격']), base: col(['기초금액']) };
+  var out = [];
+  rows.slice(hi + 1).forEach(function(r) {
+    var no = String(r[C.no] || '').trim(); if (!no) return;
+    var g = function(i) { return i >= 0 ? String(r[i] || '').trim() : ''; };
+    out.push({ no: no, norm: normNo(no), title: g(C.title), org: g(C.org), lic: g(C.lic), rgn: g(C.rgn), date: g(C.date).slice(0, 10).replace(/\./g, '-'), type: g(C.type), est: g(C.est), base: g(C.base) });
+  });
+  return { rows: out, cols: Object.keys(C).filter(function(k) { return C[k] >= 0; }), header: head };
+}
+function GolaeView({ data, reload }) {
+  const [from, setFrom] = useState(addDays(today(), -GOLAE_DAYS));
+  const [to, setTo] = useState(today());
+  const [res, setRes] = useState(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [runs, setRuns] = useState([]);
+  const fileRef = useRef(null);
+  useEffect(function() { sb.from('bid_golae_runs').select('id,created_at,file_name,period_from,period_to,total,matched,missing,summary,rows').order('created_at', { ascending: false }).limit(30).then(function(r) { setRuns(r.data || []); }); }, [data.loadedAt]);
+
+  function onFile(e) {
+    var files = Sysbar.pickedFiles ? Sysbar.pickedFiles(e) : Array.prototype.slice.call(e.target.files || []);
+    var file = files[0]; if (!file) { setMsg('고른 파일을 받지 못했어요. 다시 골라 주세요.'); return; }
+    if (!/\.(xls|xlsx)$/i.test(file.name)) { setMsg('.xls / .xlsx 파일만 올릴 수 있어요.'); return; }
+    setBusy(true); setMsg('');
+    file.arrayBuffer().then(function(buf) {
+      var g = readGolae(buf);
+      var inP = g.rows.filter(function(r) { return !r.date || (r.date >= from && r.date <= to); });
+      var norms = Array.from(new Set(inP.map(function(r) { return r.norm; })));
+      var chunks = []; for (var i = 0; i < norms.length; i += 150) chunks.push(norms.slice(i, i + 150));
+      return Promise.all(chunks.map(function(c) { return sb.from('bid_notices').select('id,source,notice_no,no_norm,first_seen_at,is_latest').in('no_norm', c); })).then(function(rs) {
+        var found = {}; rs.forEach(function(r) { (r.data || []).forEach(function(n) { if (n.is_latest) found[n.no_norm] = n; }); });
+        var ids = Object.keys(found).map(function(k) { return found[k].id; });
+        var jc = []; for (var j = 0; j < ids.length; j += 150) jc.push(ids.slice(j, j + 150));
+        return Promise.all(jc.map(function(c) { return sb.from('bid_notice_judgments').select('notice_id,verdict,reasons').in('notice_id', c); })).then(function(js) {
+          var jm = {}; js.forEach(function(r) { (r.data || []).forEach(function(x) { (jm[x.notice_id] = jm[x.notice_id] || []).push(x); }); });
+          var out = inP.map(function(r) {
+            var n = found[r.norm];
+            if (n) {
+              var best = (jm[n.id] || []).slice().sort(function(a, b) { return V_RANK[b.verdict] - V_RANK[a.verdict]; })[0];
+              if (best && best.verdict !== '불가') return Object.assign({}, r, { status: 'ok', verdict: best.verdict });
+              var rs2 = best ? best.reasons.join(' ') : '';
+              var cause = !best ? '판정 없음' : /지역/.test(rs2) ? '지역 판정' : /업무 무관|키워드 없음/.test(rs2) ? '키워드 탈락' : /면허|업종/.test(rs2) ? '면허 대응 없음' : '판정 불가';
+              return Object.assign({}, r, { status: 'missing', cause: cause, detail: rs2, source: n.source });
+            }
+            var gp = guessSource(r.no), gs = gp ? gp.source : null;
+            var s = gs && data.sources.filter(function(x) { return x.key === gs; })[0];
+            var cause2, detail = '';
+            if (!gs) { cause2 = '출처 미수집'; detail = '번호 모양으로 출처를 모름(API 없는 기관일 수 있음 — 직접 등록)'; }
+            else if (gs === 'manual') { cause2 = '출처 미수집'; detail = (gp.label || 'API 없는 기관') + ' — 직접 등록 대상'; }
+            else if (!s || !s.enabled) { cause2 = '출처 미수집'; detail = srcLabel(data.sources, gs) + ' 수집 꺼짐'; }
+            else if (!s.cursor_at || (r.date && r.date > kDate(s.cursor_at))) { cause2 = '기간 밖'; detail = '받은 곳까지 ' + (s.cursor_at ? shortDt(s.cursor_at) : '없음'); }
+            else { cause2 = '출처 미수집'; detail = srcLabel(data.sources, gs) + ' 수집 범위에 없음(용역 아님·다른 출처일 수 있음)'; }
+            return Object.assign({}, r, { status: 'missing', cause: cause2, detail: detail, source: gs });
+          });
+          var miss = out.filter(function(x) { return x.status === 'missing'; });
+          var sum = {}; miss.forEach(function(m) { sum[m.cause] = (sum[m.cause] || 0) + 1; });
+          var result = { file: file.name, total: out.length, matched: out.length - miss.length, missing: miss, all: out, sum: sum, cols: g.cols, skipped: g.rows.length - inP.length };
+          setRes(result); setBusy(false);
+          return sb.from('bid_golae_runs').insert({ file_name: file.name, period_from: from, period_to: to, total: result.total, matched: result.matched, missing: miss.length,
+            rows: miss.map(function(m) { return { no: m.no, title: m.title, org: m.org, date: m.date, lic: m.lic, rgn: m.rgn, cause: m.cause, detail: m.detail }; }), summary: { by_cause: sum, cols: g.cols } }).then(function(ir) {
+            if (ir.error) setMsg('⚠ 대조 결과 저장 실패: ' + ir.error.message); else reload();
+          });
+        });
+      });
+    }).catch(function(e2) { setBusy(false); setMsg('❌ ' + errText(e2)); });
+  }
+  return (
+    <div>
+      <div className="card">
+        <div className="dp-st">고래입찰 엑셀 올리기</div>
+        <div className="small" style={{marginBottom:8,lineHeight:1.7}}>고래입찰 「맞춤입찰정보」(또는 나의투찰결과) 엑셀을 올리면 공고번호로 우리 목록과 맞춰 「고래에만 있음」(놓친 공고)과 원인을 보여 줍니다. 열은 이름(공고번호 · 공고명 · 발주처 · 업종 · 지역 · 개찰(입찰)일 …)으로 찾습니다.</div>
+        <div className="row">
+          <label className="small">개찰(입찰)일</label>
+          <input type="date" className="fi" style={{width:150}} value={from} onChange={function(e){ setFrom(e.target.value); }} />
+          <span>~</span>
+          <input type="date" className="fi" style={{width:150}} value={to} onChange={function(e){ setTo(e.target.value); }} />
+          <input ref={fileRef} type="file" accept=".xls,.xlsx" style={{display:'none'}} onChange={onFile} />
+          <button className="btn btn-p" disabled={busy} onClick={function(){ fileRef.current && fileRef.current.click(); }}>{busy ? '대조 중…' : '엑셀 고르기'}</button>
+        </div>
+      </div>
+      {msg && <div className={'al ' + (msg.indexOf('⚠') === 0 ? 'al-w' : 'al-e')}>{msg}</div>}
+      {res && <div className="card">
+        <div className="sumline" style={{marginBottom:8}}>
+          <span>{res.file}</span><span>기간 안 <b>{res.total}</b>건</span><span>우리 목록에 있음 <b style={{color:'#166534'}}>{res.matched}</b></span><span>고래에만 있음 <b style={{color:'#b91c1c'}}>{res.missing.length}</b></span>
+          {Object.keys(res.sum).map(function(k) { return <span key={k} className="bdg b-warn">{k} {res.sum[k]}</span>; })}
+          <span className="small">인식한 열: {res.cols.join(', ')} · 기간 밖 {res.skipped}건 제외</span>
+        </div>
+        <div style={{overflowX:'auto'}}>
+        <table className="lst"><thead><tr><th>개찰일</th><th>공고번호</th><th>공고명</th><th>발주처</th><th>업종</th><th>지역</th><th>원인</th></tr></thead>
+          <tbody>{res.missing.map(function(m, i) {
+            return <tr key={i}><td className="num">{m.date}</td><td className="num">{m.no}</td><td>{m.title}</td><td>{m.org}</td><td>{m.lic}</td><td>{m.rgn}</td><td><span className="bdg b-warn">{m.cause}</span><div className="small">{m.detail}</div></td></tr>;
+          })}</tbody></table>
+        </div>
+      </div>}
+      <div className="card">
+        <div className="dp-st">지난 대조(주차별)</div>
+        <table className="lst"><thead><tr><th>올린 날</th><th>파일</th><th>기간</th><th>전체</th><th>있음</th><th>고래에만</th><th>원인</th></tr></thead>
+          <tbody>{runs.map(function(r) {
+            var bc = (r.summary && r.summary.by_cause) || {};
+            return <tr key={r.id} style={{cursor:'pointer'}} onClick={function(){ setRes({ file: r.file_name, total: r.total, matched: r.matched, missing: r.rows || [], sum: bc, cols: (r.summary && r.summary.cols) || [], skipped: 0 }); }}>
+              <td className="num">{shortDt(r.created_at)}</td><td>{r.file_name}</td><td className="num">{(r.period_from || '') + ' ~ ' + (r.period_to || '')}</td>
+              <td className="num">{r.total}</td><td className="num">{r.matched}</td><td className="num" style={{color:'#b91c1c'}}>{r.missing}</td>
+              <td>{Object.keys(bc).map(function(k) { return k + ' ' + bc[k]; }).join(' · ')}</td></tr>;
+          })}</tbody></table>
+        {!runs.length && <div className="loading">아직 대조 기록이 없습니다.</div>}
+      </div>
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 입찰관리 화면(탭 + 데이터 읽기)
+// ════════════════════════════════════════════════════════════════════════
+const TABS = [['notices', '공고'], ['manual', '직접 등록'], ['sources', '수집 현황'], ['settings', '설정'], ['golae', '고래 대조']];
+function readHash() { var h = Sysbar.hashTab() || ''; var p = h.split('/'); var t = TABS.some(function(x) { return x[0] === p[0]; }) ? p[0] : 'notices'; return { tab: t, sub: p[1] || '' }; }
+function BidView({ user }) {
+  const [hs, setHs] = useState(readHash());
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(function() {
+    function onPop() { setHs(readHash()); }
+    window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onPop);
+    return function() { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
+  }, []);
+  function go(t) { if (t === hs.tab && !hs.sub) return; history.pushState(null, '', '#' + t); setHs({ tab: t, sub: '' }); }
+
+  function load() {
+    var since = new Date(Date.now() - PAST_DAYS * 86400e3).toISOString();
+    var cols = 'id,source,notice_no,notice_ord,no_norm,title,org_name,demand_name,work_div,contract_method,award_method,license_raw,license_groups,region_raw,regions,joint_allowed,est_price,base_amount,base_open_at,lwlt_rate,range_begin,range_end,reg_close_at,bid_begin_at,bid_close_at,open_at,url,attachments,flags,is_private,notice_kind,canceled,manual,first_seen_at,collected_at';
+    return Promise.all([
+      sb.from('bid_settings').select('*').eq('id', 1).maybeSingle(),
+      sb.from('bid_entities').select('*').order('sort_order'),
+      sb.from('bid_sources').select('*').order('sort'),
+      sb.from('bid_license_alias').select('*').order('source').order('alias'),
+      fetchAll(function() { return sb.from('bid_notices').select(cols).eq('is_latest', true).or('bid_close_at.is.null,bid_close_at.gte.' + since).order('id'); }),
+      fetchAll(function() { return sb.from('bid_reviews').select('*').order('id'); }),
+      sb.from('users').select('id,name,role,leave_date').neq('role', 'contractor').order('name'),
+    ]).then(function(r) {
+      for (var i = 0; i < 4; i++) if (r[i].error) throw r[i].error;
+      var notices = r[4];
+      var ids = notices.map(function(n) { return n.id; });
+      var parts = []; for (var j = 0; j < ids.length; j += 200) parts.push(ids.slice(j, j + 200));
+      return Promise.all(parts.map(function(p) { return sb.from('bid_notice_judgments').select('notice_id,entity_id,verdict,reasons,badges,matched').in('notice_id', p); })).then(function(jr) {
+        var judg = {}; jr.forEach(function(x) { if (x.error) throw x.error; (x.data || []).forEach(function(k) { (judg[k.notice_id] = judg[k.notice_id] || []).push(k); }); });
+        var reviews = {}; r[5].forEach(function(v) { reviews[v.source + '|' + v.notice_no] = v; });
+        var td = today();
+        var users = (r[6].data || []).filter(function(u) { return !u.leave_date || u.leave_date >= td; });
+        setData({ settings: r[0].data, entities: r[1].data || [], sources: r[2].data || [], alias: r[3].data || [], notices: notices, judg: judg, reviews: reviews, users: users, loadedAt: Date.now() });
+        setErr('');
+      });
+    }).catch(function(e) { setErr('불러오지 못했습니다: ' + errText(e)); });
+  }
+  useEffect(function() { load(); }, []);
+
+  return (
+    <div className="page">
+      <div className="itabs" role="tablist">
+        {TABS.map(function(t) { return <button key={t[0]} className={'itab' + (hs.tab === t[0] ? ' active' : '')} onClick={function(){ go(t[0]); }}>{t[1]}</button>; })}
+      </div>
+      {err && <div className="al al-e">{err} <button className="btn btn-s btn-sm" onClick={load}>다시</button></div>}
+      {!data && !err && <div className="loading">불러오는 중…</div>}
+      {data && hs.tab === 'notices' && <NoticesView user={user} data={data} reload={load} isNew={hs.sub === 'new'} />}
+      {data && hs.tab === 'manual' && <ManualView data={data} reload={load} />}
+      {data && hs.tab === 'sources' && <SourcesView user={user} data={data} reload={load} />}
+      {data && hs.tab === 'settings' && <SettingsView user={user} data={data} reload={load} />}
+      {data && hs.tab === 'golae' && <GolaeView data={data} reload={load} />}
+    </div>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// 로그인 · 관리포털 틀(admin-system.html 과 같은 뼈대)
+// ════════════════════════════════════════════════════════════════════════
+function LoginScreen({ onLogin }) {
+  const [phone, setPhone] = useState('');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [remain, setRemain] = useState(0);
+  useEffect(function() {
+    const bf = Sysbar.Auth.checkBruteForce();
+    if (bf.locked) { setLocked(true); setRemain(bf.remainSec); }
+    const timer = setInterval(function() {
+      const bf2 = Sysbar.Auth.checkBruteForce();
+      if (bf2.locked) { setLocked(true); setRemain(bf2.remainSec); } else { setLocked(false); setRemain(0); }
+    }, 1000);
+    return function() { clearInterval(timer); };
+  }, []);
+  function doLogin() {
+    if (locked) return;
+    if (!phone.trim() || !pw) { setErr('아이디와 비밀번호를 입력하세요.'); return; }
+    setLoading(true); setErr('');
+    Sysbar.Auth.doLogin(sb, phone, pw, { allowedRoles: ['admin', 'manager', 'staff', 'employee'] }).then(function(result) {
+      setLoading(false);
+      if (result.ok) onLogin(result.user);
+      else { if (result.locked) { setLocked(true); setRemain(result.remainSec); } setErr(result.reason); }
+    }, function() { setLoading(false); setErr('로그인 중 오류가 발생했습니다.'); });
+  }
+  return (
+    <div className="lwrap">
+      <div className="lbox">
+        <div className="ltit">{APP_CONFIG.COMPANY_SHORT}</div>
+        <div className="lsub">관리포털 · 입찰관리</div>
+        {err && <div className="al al-e">{err}</div>}
+        <div style={{marginBottom:12}}>
+          <label className="fl">아이디 (전화번호)</label>
+          <input className="fi" value={phone} placeholder="전화번호 입력" disabled={locked}
+            onChange={function(e){setPhone(e.target.value);}} onKeyDown={function(e){if(e.key==='Enter')document.getElementById('ap-pw').focus();}} />
+        </div>
+        <div style={{marginBottom:20}}>
+          <label className="fl">비밀번호</label>
+          <input id="ap-pw" type="password" className="fi" value={pw} placeholder="비밀번호 입력" disabled={locked}
+            onChange={function(e){setPw(e.target.value);}} onKeyDown={function(e){if(e.key==='Enter')doLogin();}} />
+        </div>
+        <button className="btn btn-p" onClick={doLogin} disabled={loading || locked} style={{width:'100%',padding:'12px'}}>
+          {locked ? `잠금 ${remain}초` : (loading ? '로그인 중...' : '로그인')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const SysBar = Sysbar.createComponent(React);
+const CURRENT_PAGE = 'bd';
+const PORTAL_PAGES = Sysbar.PORTAL_PAGES;
+
+function App() {
+  var initialUser = (function() { var v = Sysbar.Auth.getSession(); return v && v.id && v.role ? v : null; })();
+  const [user, setUser] = useState(initialUser);
+  const [ssoChecked, setSsoChecked] = useState(!!initialUser);
+  const [teamName, setTeamName] = useState('');
+  const [accessChecked, setAccessChecked] = useState(false);
+
+  useEffect(function() {
+    if (initialUser) return;
+    var wasInvalidated = Sysbar.SessionManager.checkOnLoad(sb);
+    if (wasInvalidated) { setUser(null); return; }
+    setSsoChecked(true);
+  }, []);
+  useEffect(function() {
+    if (!initialUser) return;
+    var wasInvalidated = Sysbar.SessionManager.checkOnLoad(sb);
+    if (wasInvalidated) { logout(); return; }
+    if (ssoChecked) { Sysbar.SessionManager.onLogin(function() { logout(); }); }
+  }, []);
+  useEffect(function() {
+    if (!user) return;
+    var teamP = user.role === 'admin' ? Promise.resolve('관리자')
+      : (!user.team_id ? Promise.resolve('')
+        : sb.from('teams').select('name').eq('id', user.team_id).single().then(function(r) { return r.data ? r.data.name : ''; }));
+    Promise.all([teamP, Sysbar.loadPerms(sb)]).then(function(res) { setTeamName(res[0]); setAccessChecked(true); });
+  }, [user ? user.id : null]);
+
+  function handleLogin(u) { setUser(u); Sysbar.SessionManager.onLogin(function() { logout(); }); }
+  function logout() { Sysbar.Auth.logout(sb); setUser(null); setTeamName(''); }
+
+  if (!ssoChecked || (user && !accessChecked)) return (
+    <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',background:'var(--theme,#0f172a)',color:'#94a3b8',fontSize:14}}>로딩 중...</div>
+  );
+  if (!user) return <LoginScreen onLogin={handleLogin} />;
+  if (!Sysbar.canPortal()) return (
+    <div className="lwrap">
+      <div className="lbox" style={{textAlign:'center'}}>
+        <div className="ltit" style={{marginBottom:8}}>접근 권한 없음</div>
+        <p style={{fontSize:13,color:'#64748b',lineHeight:1.6,marginBottom:24}}>관리포털은 관리팀 및 관리자만<br/>이용할 수 있습니다.</p>
+        <a href="project.html" className="btn btn-s">공정관리로 돌아가기</a>
+      </div>
+    </div>
+  );
+  var MY_PAGE = PORTAL_PAGES.filter(function(pg) { return pg.key === CURRENT_PAGE; })[0];
+  if (MY_PAGE && !Sysbar.can(MY_PAGE.need)) {
+    var firstPage = PORTAL_PAGES.filter(function(pg) { return Sysbar.can(pg.need); })[0];
+    location.replace(firstPage ? firstPage.href : 'admin-worklog.html'); return null;
+  }
+  return (
+    <div>
+      <SysBar sb={sb} activeKey="admin" user={user} teamName={teamName} onLogout={logout} />
+      <div className="sys-page-head" style={{background:'var(--theme,#0f172a)',padding:'6px 18px 8px',flexShrink:0,borderBottom:'2px solid #7c3aed',position:'sticky',top:'var(--sysbar-h,38px)',zIndex:250}}>
+        <p style={{margin:0,fontSize:9,lineHeight:'1.2',color:'#475569',letterSpacing:1,textTransform:'uppercase',fontWeight:600}}>{APP_CONFIG.COMPANY_EN}</p>
+        <p style={{margin:0,fontSize:14,lineHeight:'1.3',fontWeight:800,color:'white',letterSpacing:-0.3}}>관리 포털</p>
+      </div>
+      <div className="top-nav sys-portal-tabs">
+        {PORTAL_PAGES.filter(function(pg){ return Sysbar.can(pg.need); }).map(function(pg) {
+          return <button key={pg.key} className={CURRENT_PAGE===pg.key?'nav-btn active':'nav-btn'} onClick={function(){ if (CURRENT_PAGE!==pg.key) location.href = pg.href; }}>{pg.tabLabel}</button>;
+        })}
+      </div>
+      <BidView user={user} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
