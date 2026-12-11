@@ -228,6 +228,17 @@ var APP_CONFIG = {
     CANCEL_DENIED:  '계약취소 변경은 수금관리 권한이 있는 사람만 할 수 있습니다.',
   },
 
+  // ── 공정관리 외부 PM — 시스템 계정이 없는 담당자(감리 등, 2026-12-11). DB projects.pm_external_name(pm_id 와 둘 중 하나).
+  //    계정 기능(참여인원·내 용역 기여도·결재·알림·주간보고 PM 묶음)에는 연결하지 않는다. 표시만 「이름 + EXTERNAL_SUFFIX」.
+  PROJECT_PM: {
+    EXTERNAL_LABEL:       '외부 인력(이름 직접 입력)',   // PM 고르기 목록 끝 항목
+    EXTERNAL_SUFFIX:      '(외부)',                       // 목록·상세·과거 용역·엑셀 표시 = 이름 + 이 글자
+    EXTERNAL_PLACEHOLDER: '외부 PM 이름',
+    EXTERNAL_NEED:        '외부 PM 이름을 넣어 주세요.',
+    EXTERNAL_MAX:         30,                             // DB 제약(projects_pm_external_name_chk)과 같게 — 늘리려면 DB 도
+    EXTERNAL_COLOR:       '#64748b',                      // PM 배지 색(직원 색이 없을 때 쓰는 회색 기본색)
+  },
+
   // ── 서류작성 (상위 메뉴 docs.html — 공문 · 준공사진 · 착수계, 2026-11-30) ──────
   // 서식 HWPX 는 저장소에 두지 않고 TEMPLATE_BUCKET 에 올린다. 착수계는 우리 회사 전용 서류라 회사명·주소·연락처·결재란·대표이사는
   // 서식 HWPX 안에 글자로 들어 있다(여기 두지 않음). 보유 면허 목록·문서번호 접두어는 doc-defs.js.

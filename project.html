@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121009"></script>
+<script src="sysbar.js?v=2026121102"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -559,6 +559,58 @@ function pcmFromPdf(r) {
 }
 function PcmHelp() { return PCM.HELP ? <span className="pcm-help">{PCM.HELP}</span> : null; }
 function PcmTag({ m }) { if (!m) return null; var c = (PCM.COLORS || {})[m] || '#64748b'; return <span className="pcm-tag" style={{ color: c, borderColor: c }}>{m}</span>; }
+// ── 외부 PM(시스템 계정 없는 담당자, 2026-12-11) — DB projects.pm_external_name(pm_id 와 둘 중 하나, 최대 30자).
+// 계정 기능(참여인원·기여도·결재·알림·주간보고 PM 묶음)에는 연결하지 않는다 = pm_id 가 비어 있으므로 「PM 없음」과 같게 동작한다. 표시만 「이름(외부)」.
+const PJPM = (window.APP_CONFIG && APP_CONFIG.PROJECT_PM) || {};
+const PM_EXT_KEY = '__pm_external__';            // PM 고르기 목록의 「외부 인력」 값(저장 안 함)
+const PM_EXT_MAX = PJPM.EXTERNAL_MAX || 30;
+const PM_EXT_ORDER = 100;                       // 정렬 묶음: 순서 목록의 직원 → 그 밖 직원·PM 없음(99) → 외부(100)
+function pmExtName(p) { return p && p.pm_external_name ? String(p.pm_external_name).trim() : ''; }
+function pmExtText(n) { return n + (PJPM.EXTERNAL_SUFFIX || '(외부)'); }
+// 화면에 보일 PM 글자 — 외부면 「이름(외부)」, 아니면 직원 이름(uName = 그 화면의 이름 찾기)
+function pmLabel(p, uName) { var e = pmExtName(p); return e ? pmExtText(e) : (p && p.pm_id ? (uName(p.pm_id) || '') : ''); }
+// PM 배지 색 — 외부 = 회색 기본색
+function pmBadge(p, pmColor) { return pmExtName(p) ? { bg: PJPM.EXTERNAL_COLOR || '#64748b', tx: '#fff' } : pmColor(p.pm_id); }
+// 정렬 순서 — 외부 PM 은 「외부」 묶음(맨 뒤). order(pmId) = 그 화면의 직원 순서 함수
+function pmOrderOf(p, order) { return pmExtName(p) ? PM_EXT_ORDER : order(p.pm_id); }
+// 수정 폼 첫 값
+function pmFormInit(project) { return Object.assign({}, project, { _pmExt: !!pmExtName(project), pm_external_name: pmExtName(project) }); }
+// 저장 값 { patch } 또는 { err }. 직원 PM 이면 외부 이름 비움, 외부면 pm_id 비움(DB 도 둘 다는 거부)
+function pmPatch(form, project) {
+  if (form._pmExt) {
+    var n = String(form.pm_external_name || '').trim();
+    if (!n) return { err: (PJPM.EXTERNAL_NEED || '외부 PM 이름을 넣어 주세요.') };
+    if (n.length > PM_EXT_MAX) return { err: '외부 PM 이름은 ' + PM_EXT_MAX + '자까지 넣을 수 있어요.' };
+    return { patch: { pm_id: null, pm_external_name: n } };
+  }
+  var keep = project && !pmExtName(project) ? project.pm_id : null;   // 예전처럼 고르지 않으면 지금 직원 PM 그대로
+  return { patch: { pm_id: form.pm_id || keep || null, pm_external_name: null } };
+}
+function pmSaveErr(error) {
+  var m = error && error.message || '';
+  if (error && error.code === '23514' && m.indexOf('projects_pm_') >= 0) return m.indexOf('projects_pm_one_chk') >= 0 ? 'PM 은 직원과 외부 인력 중 하나만 고를 수 있어요.' : '외부 PM 이름은 ' + PM_EXT_MAX + '자까지 넣을 수 있어요.';
+  return '';
+}
+// PM 고르기 칸(새 등록 · 관리 탭 수정 · 수정 창 공통) — 목록 끝 「외부 인력(이름 직접 입력)」을 고르면 이름 칸
+function PmField({ form, setForm, users, label }) {
+  const ext = !!form._pmExt;
+  const pick = (v) => setForm(f => v === PM_EXT_KEY
+    ? Object.assign({}, f, { pm_id: '', _pmExt: true })
+    : Object.assign({}, f, { pm_id: v, _pmExt: false, pm_external_name: '' }));
+  return (
+    <div className="form-group">
+      <label className="form-label">{label}</label>
+      <select className="form-input pm-select" value={ext ? PM_EXT_KEY : (form.pm_id || '')} onChange={e => pick(e.target.value)}>
+        <option value="">선택</option>
+        {(users || []).filter(u => u.role !== 'contractor').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+        <option value={PM_EXT_KEY}>{PJPM.EXTERNAL_LABEL || '외부 인력(이름 직접 입력)'}</option>
+      </select>
+      {ext && <input className="form-input pm-ext-name" style={{ marginTop: 4 }} maxLength={PM_EXT_MAX} autoFocus
+        placeholder={PJPM.EXTERNAL_PLACEHOLDER || '외부 PM 이름'} value={form.pm_external_name || ''}
+        onChange={e => { const v = e.target.value; setForm(f => Object.assign({}, f, { pm_external_name: v })); }} />}
+    </div>
+  );
+}
 function pnoBandForSave(form) { var f = pnoBandOf(form); if (f) return null; return form._band != null ? form._band : (pnoGuess(form.client) || null); }
 
 // PM 은 참여인원(project_members)에 자동으로 포함한다.
@@ -1181,7 +1233,7 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
         <td class="tc"><span style="background:${catColor};color:#fff;padding:1px 3px;border-radius:2px;font-size:5.5pt;font-weight:700">${esc(p.category)}</span>${stopped?'<br/><span style="font-size:5pt;color:#9ca3af">중지</span>':''}</td>
         <td style="${nameStyle}">${esc(p.name)}</td>
         <td style="font-size:6.5pt">${esc(p.client)||''}${p.client_dept?`<br/><span style="color:#64748b">${esc(p.client_dept)}</span>`:''}${p.client_contact?`<br/><span style="color:#94a3b8">${esc(p.client_contact)}</span>`:''}</td>
-        <td class="tc"><span style="background:${pmColor(p.pm_id).bg};color:${pmColor(p.pm_id).tx};padding:1px 4px;border-radius:3px;font-size:6pt;font-weight:700">${esc(uName(p.pm_id))}</span></td>
+        <td class="tc"><span style="background:${pmBadge(p, pmColor).bg};color:${pmBadge(p, pmColor).tx};padding:1px 4px;border-radius:3px;font-size:6pt;font-weight:700">${esc(pmLabel(p, uName))}</span></td>
         <td class="tc" style="font-size:6.5pt;color:${isOverdue?'#dc2626':'#475569'};font-weight:${isOverdue?700:400}">${p.end_date?p.end_date.slice(2).replace(/-/g,'/'):'—'}</td>
         <td class="tc">${r?.prev_pct||0}</td>
         <td class="tc" style="font-weight:700">${r?.progress_pct||0}</td>
@@ -1286,7 +1338,7 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
                     {stopped && <span style={{ fontSize: 9, color: '#9ca3af', fontWeight: 600 }}>중지</span>}
                     <span style={{ fontSize: 10, color: '#94a3b8' }}>#{idx+1}</span>
                   </div>
-                  <span style={{ background: pmColor(p.pm_id).bg, color: pmColor(p.pm_id).tx, padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>{uName(p.pm_id)}</span>
+                  <span style={{ background: pmBadge(p, pmColor).bg, color: pmBadge(p, pmColor).tx, padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 700 }}>{pmLabel(p, uName)}</span>
                 </div>
                 {/* 용역명 */}
                 <div style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', lineHeight: 1.4, marginBottom: 6, cursor: 'pointer' }} onClick={() => { if(setScrollY) setScrollY(window.scrollY); gp(p.id)}}>
@@ -1412,7 +1464,7 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
                     {p.client_contact && <div style={{ fontSize: 10, color: '#94a3b8' }}>{p.client_contact}</div>}
                   </td>
                   <td className="tc">
-                    <span style={{ background: pmColor(p.pm_id).bg, color: pmColor(p.pm_id).tx, padding: '2px 6px', borderRadius: 4, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{uName(p.pm_id)}</span>
+                    <span style={{ background: pmBadge(p, pmColor).bg, color: pmBadge(p, pmColor).tx, padding: '2px 6px', borderRadius: 4, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{pmLabel(p, uName)}</span>
                   </td>
                   <td className="tc" style={{ fontSize: 10, color: p.end_date && p.end_date < selWeek && p.status !== '완료' ? '#dc2626' : '#475569', fontWeight: p.end_date && p.end_date < selWeek && p.status !== '완료' ? 700 : 400 }}>
                     {p.end_date ? fs(p.end_date) : '—'}
@@ -1977,7 +2029,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
         case 'client':
           return (a.client || '').localeCompare(b.client || '') * sortDir;
         case 'pm':
-          return uName(a.pm_id).localeCompare(uName(b.pm_id)) * sortDir;
+          return ((pmExtName(a) ? 1 : 0) - (pmExtName(b) ? 1 : 0) || pmLabel(a, uName).localeCompare(pmLabel(b, uName))) * sortDir;   // 외부 PM = 「외부」 묶음
         default: return 0;
       }
     });
@@ -2003,7 +2055,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
       .sort((a,b) =>
         sortKey !== 'default' ? 0 :
         catOrder(a.category) - catOrder(b.category) ||
-        pmOrder(a.pm_id) - pmOrder(b.pm_id) ||
+        pmOrderOf(a, pmOrder) - pmOrderOf(b, pmOrder) ||
         (a.status === '중지' ? 1 : 0) - (b.status === '중지' ? 1 : 0) ||
         (getPct(b.id) - getPct(a.id))
       )
@@ -2077,7 +2129,7 @@ function ProjectList({ gp, user, listFilter, setListFilter, appData }) {
                   <Bd bg={STATUS_COLOR[p.status]}>{p.status}</Bd>
                 </div>
                 <div className="proj-name" style={{ color: stopped?'#9ca3af':'var(--theme,#0f172a)' }}>{p.mgmt_no && <span className="pno-tag">{p.mgmt_no}</span>}{p.name}</div>
-                <div style={{ fontSize: 10, color: '#64748b' }}>{p.client} · PM: {uName(p.pm_id)} · {fs(p.start_date)}~{fs(p.end_date)}</div>
+                <div style={{ fontSize: 10, color: '#64748b' }}>{p.client} · PM: {pmLabel(p, uName)} · {fs(p.start_date)}~{fs(p.end_date)}</div>
                 {ne && <div style={{ fontSize: 10, color: ec(ne.type).tx, marginTop: 2 }}>{EV_ICON[ne.type]} {ne.title} ({fs(ne.event_date)})</div>}
               </div>
               <PBar pct={pct} w={110} />
@@ -2185,7 +2237,7 @@ function ArchiveView({ gp, user, appData }) {
     const a = arch.map(x => Object.assign({ src: 'archive' }, x));
     const s = sysProjects.map(p => ({
       src: 'system', id: p.id, mgmt_no: p.mgmt_no, year: paYearOfNo(p.mgmt_no), band: paBandOfNo(p.mgmt_no), contract_date: p.contract_date, date_precision: 'day',
-      name: p.name, client: p.client, pm_name: userName[p.pm_id] || '', end_date: p.end_date, category_note: p.category, status: p.status, contract_method: p.contract_method || null, g2b_contract_no: p.g2b_contract_no || null,
+      name: p.name, client: p.client, pm_name: pmLabel(p, id => userName[id]), end_date: p.end_date, category_note: p.category, status: p.status, contract_method: p.contract_method || null, g2b_contract_no: p.g2b_contract_no || null,
       amount: amounts[p.id] != null && Number(amounts[p.id]) !== 0 ? amounts[p.id] : null,
     }));
     return a.concat(s).sort((x, y) => (y.year - x.year) || String(x.mgmt_no).localeCompare(String(y.mgmt_no)));
@@ -2492,7 +2544,7 @@ function ProjectDetail({ id, user, gb }) {
           {(p.contract_method || p.g2b_contract_no) && <div className="pcm-detail"><span style={{ fontSize: 9, color: '#94a3b8' }}>{PCM_LABEL} / {PCM_G2B}</span><br/>{p.contract_method ? <PcmTag m={p.contract_method} /> : <strong>{PCM_NONE}</strong>} <span className="num" style={{ color: '#64748b' }}>· {p.g2b_contract_no || '—'}</span></div>}
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주처</span><br/><strong>{p.client}</strong></div>
           {p.client_dept && <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주부서/담당자</span><br/><strong>{p.client_dept} / {p.client_contact}</strong></div>}
-          <div><span style={{ fontSize: 9, color: '#94a3b8' }}>PM</span><br/><strong>{uName(p.pm_id)}</strong></div>
+          <div><span style={{ fontSize: 9, color: '#94a3b8' }}>PM</span><br/><strong className="pm-detail">{pmLabel(p, uName)}</strong></div>
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>기간</span><br/><strong>{ff(p.start_date)} ~ {ff(p.end_date)}</strong></div>
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>참여인원</span><br/><strong>{
             (() => {
@@ -2981,7 +3033,7 @@ function EventModal({ projectId, userId, onClose, onSaved, eventData }) {
 
 // ─── Edit Project Modal ───
 function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers }) {
-  const [form, setForm] = useState({ ...project });
+  const [form, setForm] = useState(pmFormInit(project));
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const [members, setMembers] = useState([]);
@@ -3017,19 +3069,21 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
       name: form.name, client: form.client, client_dept: form.client_dept,
       client_contact: form.client_contact, start_date: form.start_date,
       end_date: form.end_date || null, status: form.status, memo: form.memo,
-      pm_id: form.pm_id || project.pm_id,
       updated_at: new Date().toISOString(),
       completed_at: form.status === '완료' && project.status !== '완료'
         ? today()
         : form.status !== '완료' ? null : (project.completed_at || null),
     };
+    const pmp = pmPatch(form, project);
+    if (pmp.err) { setErr(pmp.err); setLoading(false); return; }
+    Object.assign(updates, pmp.patch);   // 직원 PM ↔ 외부 PM(둘 중 하나)
     if (PS.isCanceled(form.status) && !PS.locked(project.status)) updates.status_note = (form.status_note || '').trim() || null;   // 계약취소 사유(바뀐 시각은 DB 트리거가, 권한 없으면 사유도 그대로)
     if (PS.locked(project.status)) updates.status = project.status;   // 계약취소 잠금 — 상태는 그대로(2026-12-02)
     const pn = pnoPatch(form, project, false);
     if (pn.err) { setErr(pn.err); setLoading(false); return; }
     Object.assign(updates, pn.patch);
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
-    if (error) { setErr(pnoSaveErr(error) || (PS.isDenied(error) ? PS.deniedMsg() : '저장 중 오류: ' + error.message)); setLoading(false); return; }
+    if (error) { setErr(pmSaveErr(error) || pnoSaveErr(error) || (PS.isDenied(error) ? PS.deniedMsg() : '저장 중 오류: ' + error.message)); setLoading(false); return; }
     await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
     await pnoLogManual(project, updates, userId);
     const noNow = 'mgmt_no' in updates ? updates.mgmt_no : project.mgmt_no;
@@ -3053,13 +3107,7 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
         </div>
       </div>
       <div className="form-row">
-        <div className="form-group">
-          <label className="form-label">PM</label>
-          <select className="form-input" value={form.pm_id || ''} onChange={e => set('pm_id', e.target.value)}>
-            <option value="">선택</option>
-            {(editUsers || []).filter(u => u.role !== 'contractor').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-        </div>
+        <PmField form={form} setForm={setForm} users={editUsers} label="PM" />
         <div className="form-group">
           <label className="form-label">발주처</label>
           <input className="form-input" value={form.client || ''} onChange={e => set('client', e.target.value)} />
@@ -3729,7 +3777,7 @@ function G2bBanner({ projects, onRegister }) {
 
 // ─── Create Project Form ───
 function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed }) {
-  const EMPTY = { name:'', category:'관급', client:'', client_dept:'', client_contact:'', pm_id:'', start_date:'', end_date:'', status:'진행중', memo:'', contract_date:'', mgmt_no:'', work_type:'', contract_method:'', g2b_contract_no:'' };
+  const EMPTY = { name:'', category:'관급', client:'', client_dept:'', client_contact:'', pm_id:'', pm_external_name:'', _pmExt:false, start_date:'', end_date:'', status:'진행중', memo:'', contract_date:'', mgmt_no:'', work_type:'', contract_method:'', g2b_contract_no:'' };
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -3772,20 +3820,25 @@ function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed
   const dupNames = imp ? (projects || []).filter(p => ciNorm(p.name) === ciNorm(imp.r.title) || (p.memo && p.memo.indexOf(imp.r.contractNo) >= 0)).map(p => p.name) : [];
 
   const save = async () => {
-    if (!form.name || !form.client || !form.pm_id) { setErr('용역명, 발주처, PM은 필수입니다.'); return; }
+    const pmHas = form._pmExt ? !!String(form.pm_external_name || '').trim() : !!form.pm_id;   // 직원 PM 또는 외부 PM 이름
+    if (!form.name || !form.client || !pmHas) { setErr('용역명, 발주처, PM은 필수입니다.'); return; }
+    const pmp = pmPatch(form, null);
+    if (pmp.err) { setErr(pmp.err); return; }
     const pn = pnoPatch(form, null, true);
     if (pn.err) { setErr(pn.err); return; }
     setLoading(true); setErr(''); setNote(null);
     const insertPayload = { ...form, start_date: form.start_date || null, end_date: form.end_date || null };
-    delete insertPayload._band; delete insertPayload._pcm_check; delete insertPayload.mgmt_no; delete insertPayload.contract_date; delete insertPayload.work_type;
+    delete insertPayload._band; delete insertPayload._pcm_check; delete insertPayload._pmExt;
+    Object.assign(insertPayload, pmp.patch); delete insertPayload.mgmt_no; delete insertPayload.contract_date; delete insertPayload.work_type;
     Object.assign(insertPayload, pn.patch);
     const { data, error } = await sb.from('projects').insert(insertPayload).select().single();
-    if (error) { setErr(pnoSaveErr(error) || ('등록 중 오류: ' + error.message)); setLoading(false); return; }
+    if (error) { setErr(pmSaveErr(error) || pnoSaveErr(error) || ('등록 중 오류: ' + error.message)); setLoading(false); return; }
     const pnRes = (!data.mgmt_no && data.contract_date) ? await pnoAssign(data.id, pnoBandForSave(form)) : { text: data.mgmt_no ? '관리번호 ' + data.mgmt_no : '계약일이 없어 관리번호는 비워 뒀어요 — 계약일을 넣으면 자동으로 받아요' };
     if (pnRes.text) setNote(pnRes);
     // Auto-add PM as project_member
     // 프로젝트는 이미 만들어졌으므로 PM 배정만 실패해도 목록은 갱신한다.
-    const pmRes = await sb.from('project_members').insert({ project_id: data.id, user_id: form.pm_id, role: 'pm' });
+    // 외부 PM 은 참여인원에 넣지 않는다(계정 없음)
+    const pmRes = pmp.patch.pm_id ? await sb.from('project_members').insert({ project_id: data.id, user_id: pmp.patch.pm_id, role: 'pm' }) : { skipped: true };
     if (Sysbar.writeFailed(pmRes, 'PM 배정')) { onSaved(); setLoading(false); return; }
     // 계약서로 채운 경우: 계약금액·원본 PDF·로그 (각각 실패해도 프로젝트 등록은 유지)
     if (imp) {
@@ -3822,13 +3875,7 @@ function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed
             <option>관급</option><option>사급</option><option>기술지원</option>
           </select>
         </div>
-        <div className="form-group">
-          <label className="form-label">PM *</label>
-          <select className="form-input" value={form.pm_id} onChange={e => set('pm_id', e.target.value)}>
-            <option value="">선택</option>
-            {users.filter(u => u.role !== 'contractor').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-        </div>
+        <PmField form={form} setForm={setForm} users={users} label="PM *" />
       </div>
       <div className="form-row">
         <div className="form-group">
@@ -3958,13 +4005,13 @@ function MemberAssign({ projects, users, onSaved }) {
 
 // ─── Inline Project Edit ───
 function InlineProjectEdit({ project, users, userId, onSaved }) {
-  const [form, setForm] = useState({ ...project });
+  const [form, setForm] = useState(pmFormInit(project));
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   // Reset form when project changes
-  React.useEffect(() => { setForm({ ...project }); setMsg(''); }, [project.id]);
+  React.useEffect(() => { setForm(pmFormInit(project)); setMsg(''); }, [project.id]);
 
   const save = async () => {
     setLoading(true); setMsg('');
@@ -3973,19 +4020,21 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
       name: form.name, category: form.category, client: form.client, client_dept: form.client_dept,
       client_contact: form.client_contact, start_date: form.start_date,
       end_date: form.end_date || null, status: form.status, memo: form.memo,
-      pm_id: form.pm_id || project.pm_id,
       updated_at: new Date().toISOString(),
       completed_at: form.status === '완료' && project.status !== '완료'
         ? today()
         : form.status !== '완료' ? null : (project.completed_at || null),
     };
+    const pmp = pmPatch(form, project);
+    if (pmp.err) { setMsg(pmp.err); setLoading(false); return; }
+    Object.assign(updates, pmp.patch);   // 직원 PM ↔ 외부 PM(둘 중 하나)
     if (PS.isCanceled(form.status) && !PS.locked(project.status)) updates.status_note = (form.status_note || '').trim() || null;   // 계약취소 사유(바뀐 시각은 DB 트리거가, 권한 없으면 사유도 그대로)
     if (PS.locked(project.status)) updates.status = project.status;   // 계약취소 잠금 — 상태는 그대로(2026-12-02)
     const pn = pnoPatch(form, project, false);
     if (pn.err) { setMsg(pn.err); setLoading(false); return; }
     Object.assign(updates, pn.patch);
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
-    if (error) { const pe = pnoSaveErr(error); if (pe) setMsg(pe); else if (PS.isDenied(error)) { setMsg(''); alert(PS.deniedMsg()); } else setMsg('저장 오류: ' + error.message); setLoading(false); return; }
+    if (error) { const pe = pmSaveErr(error) || pnoSaveErr(error); if (pe) setMsg(pe); else if (PS.isDenied(error)) { setMsg(''); alert(PS.deniedMsg()); } else setMsg('저장 오류: ' + error.message); setLoading(false); return; }
     await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
     await pnoLogManual(project, updates, userId);
     let pnText = '';
@@ -4012,13 +4061,7 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
         <input className="form-input" value={form.name || ''} onChange={e => set('name', e.target.value)} />
       </div>
       <div className="form-row">
-        <div className="form-group">
-          <label className="form-label">PM</label>
-          <select className="form-input" value={form.pm_id || ''} onChange={e => set('pm_id', e.target.value)}>
-            <option value="">선택</option>
-            {users.filter(u => u.role !== 'contractor').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-        </div>
+        <PmField form={form} setForm={setForm} users={users} label="PM" />
         <div className="form-group">
           <label className="form-label">상태</label>
           <select className="form-input" value={form.status || '진행중'} disabled={PS.locked(project.status)} onChange={e => set('status', e.target.value)}>
@@ -4104,11 +4147,11 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
 
   const base = projects.filter(p =>
     filterText === '' || p.name.includes(filterText) ||
-    (p.client || '').includes(filterText) || uName(p.pm_id).includes(filterText) || (p.mgmt_no || '').includes(filterText)
+    (p.client || '').includes(filterText) || pmLabel(p, uName).includes(filterText) || (p.mgmt_no || '').includes(filterText)
   );
   const activeA = base.filter(p => p.status !== '완료' && !isOff(p)).sort((a,b) =>
     catOrderA(a.category) - catOrderA(b.category) ||
-    pmOrderA(a.pm_id) - pmOrderA(b.pm_id) ||
+    pmOrderOf(a, pmOrderA) - pmOrderOf(b, pmOrderA) ||
     (a.status === '중지' ? 1 : 0) - (b.status === '중지' ? 1 : 0)
   );
   const completedA = base.filter(p => p.status === '완료')
@@ -4150,7 +4193,7 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 11, fontWeight: 600, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.mgmt_no && <span className="pno-tag">{p.mgmt_no}</span>}{p.name}</div>
-                  <div style={{ fontSize: 10, color: '#94a3b8' }}>{p.client} · {uName(p.pm_id)}</div>
+                  <div style={{ fontSize: 10, color: '#94a3b8' }}>{p.client} · {pmLabel(p, uName)}</div>
                 </div>
                 <Bd bg={STATUS_COLOR[p.status]}>{p.status}</Bd>
                 {Sysbar.can('project_manage') && <button className="btn btn-danger btn-sm" onClick={e => { e.stopPropagation(); setDelConfirm(p); }}>삭제</button>}
