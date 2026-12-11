@@ -10,6 +10,7 @@ export const RETRY_FALLBACK_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5', 'c
 const S = (d?: string) => (d ? { type: 'string', description: d } : { type: 'string' })
 const obj = (props: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required: Object.keys(props), properties: props })
 export const SCHEMA = obj({
+  prequalified_only: { type: 'boolean' },
   license_required: { type: 'boolean' },
   license_options: { type: 'array', items: obj({ requirements: { type: 'array', items: obj({ any_of: { type: 'array', items: obj({ name: S(), notice_code: S(), our_code: S() }) } }) } }) },
   license_evidence: S(),
@@ -45,6 +46,7 @@ export function promptText(licenses: [string, string][], regions: string[]): str
     '9. special = 중소기업·소기업·소상공인·여성기업 등 참가 제한과 그 밖 특이사항(짧게).',
     '10. verdict: 우리 회사(보유 면허·소재지 기준)가 단독으로 참가할 수 있으면 가능, 면허 일부만 있어 공동수급이 필요하면 협정, 면허나 지역 때문에 참가할 수 없으면 불가, 공고문만으로 판단하지 못하면 확인. verdict_reason = 한 줄 사유.',
     '11. confidence = 참가자격 문단을 찾아 근거가 분명하면 높음, 아니면 낮음.',
+    '12. prequalified_only = 사전심사(PQ·사업수행능력평가·SOQ) 결과 선정·통보된 업체나 공고문에 이름이 적힌 업체만 참가할 수 있으면 true(이때 업종 등록 요구가 따로 없어도 license_required 는 false 로 두고, 우리 회사가 선정됐는지는 알 수 없으므로 verdict 는 확인).',
   ].join('\n')
 }
 
@@ -111,8 +113,13 @@ export function normalize(r: any, ctx: Ctx): { result: any; ok: boolean } {
       if (row.length) groups.push(row)
     }
   })
-  const out = { ...r, license_groups: groups }
+  const out: any = { ...r, license_groups: groups }
   const licOk = r.license_required === false || (groups.length > 0 && String(r.license_evidence || '').trim() !== '')
+  // 사전심사 통보 업체만 참가 = 우리가 선정됐는지 공고문으로는 모름 → 판정을 바꾸지 않음(「AI 확인 필요」)
+  if (r.prequalified_only === true) {
+    out.low_reason = '사전심사(PQ) 결과 통보·선정된 업체만 참가 — 우리 회사 선정 여부는 통보 문서로 확인'
+    return { result: out, ok: false }
+  }
   return { result: out, ok: r.confidence === '높음' && licOk }
 }
 
