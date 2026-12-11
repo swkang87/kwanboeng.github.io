@@ -444,6 +444,26 @@ const dapaAdapter: Adapter = {
     return [...a, ...b].map((it) => dapaNotice(it, ctx)).filter(Boolean) as Notice[]
   },
   async after(ctx, deadline) {
+    // 공개수의(협상) 계획 — 경쟁 공고 목록에 없는 공고(예: 상주 건축감리). 목록은 최근 며칠만 돌려주고 날짜 조건을 받지 않음 → 회차마다 통째로
+    // 상세 오퍼레이션의 인자는 명세에 없어 목록만(면허·지역 = 업종정보없음·지역정보없음 → 키워드 규칙). 2026-12-11 고래 대조에서 발견
+    try {
+      const nego: Notice[] = []
+      for (const op of ['getFcltyOthbcVltrnNtatPlanList', 'getDmstcOthbcVltrnNtatPlanList']) {
+        const items = await callAll(DAPA, op, {}, 300, 5, ctx)
+        for (const it of items) {
+          if (!/용역/.test(String(it.busiDivs || ''))) continue
+          const n = blank('dapa', String(it.pblancNo || '').trim(), String(it.pblancOdr || '1').trim())
+          n.title = str(it.cntrwkNm) || str(it.othbcNtatNm); n.org_name = str(it.ornt); n.demand_name = n.org_name
+          n.work_div = '용역'; n.contract_method = '공개수의(협상)'; n.award_method = str(it.bidMth)
+          n.base_amount = /단가/.test(String(it.bidMth || '')) ? null : ((int(it.baseAmnt) ?? int(it.bsicExpt)) || null)
+          n.bid_close_at = kstIso(it.prqudoPresentnClosDt); n.open_at = kstIso(it.opengDt)
+          n.notice_kind = str(it.progrsSttus); n.canceled = /취소/.test(String(it.progrsSttus || ''))
+          n.flags.push('업종정보없음', '지역정보없음', '협상'); n.raw = { ...it, __list: 'nego' }
+          if (n.notice_no) nego.push(finish(n, ctx))
+        }
+      }
+      await save(nego)
+    } catch (e) { console.warn('국방 공개수의 목록 실패', hide(String((e as Error)?.message || e)).slice(0, 120)) }
     // 상세를 아직 못 받은 공고(마감 전·마감 모름) — 한 건씩(공고마다 상세 1번)
     const { data } = await admin.from('bid_notices').select('*').eq('source', 'dapa').eq('is_latest', true)
       .contains('flags', ['상세대기']).or('bid_close_at.is.null,bid_close_at.gt.' + new Date().toISOString()).order('collected_at').limit(60)
