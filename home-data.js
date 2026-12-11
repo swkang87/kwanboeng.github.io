@@ -16,7 +16,7 @@
   'use strict';
 
   var CFG = global.APP_CONFIG || {};
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var CARD_IDS = ['greeting', 'weather', 'today', 'calendar', 'notice', 'poll'];
   var WIDTHS = ['half', 'full'];
   var HEIGHTS = ['compact', 'normal', 'tall'];
@@ -189,14 +189,25 @@
     return {
       id: s.id, name: s.name || '', team: s.team || '',
       status: s.status, destination: s.destination || null, returnAt: isoK(s.returnAt),
-      leaveType: s.leaveType || null, updatedByName: s.updatedByName || null, updatedAt: isoK(s.updatedAt),
+      leaveType: s.leaveType || null,
+      // 시간 단위 연차(반차·반반차)의 신청 시각 'HH:mm' — 종일 연차·연차 없음이면 null. leaveActive = 지금 휴가 시간 안인지(종일이면 true)
+      leaveFrom: s.leaveFrom || null, leaveTo: s.leaveTo || null, leaveActive: s.leaveActive === true,
+      updatedByName: s.updatedByName || null, updatedAt: isoK(s.updatedAt),
       canEdit: s.canEdit === true,
     };
+  }
+  // 다음에 오늘 현황이 바뀌는 시각(DB home_today 의 nextChange — 휴가 시작·끝 · 출장 복귀 · 자정). subscribe 가 그때 'today' 를 보낸다.
+  var _nextAt = 0, _nextSubs = [];
+  function noteNext(iso) {
+    var t = iso ? Date.parse(iso) : NaN;
+    _nextAt = isNaN(t) ? 0 : t;
+    _nextSubs.slice().forEach(function (f) { try { f(); } catch (e) { /* 무시 */ } });
   }
   function getToday() {
     return needLogin() || sb().rpc('home_today')
       .then(unwrap('오늘 현황을 불러오지 못했습니다.'))
       .then(function (d) {
+        noteNext(d.nextChange);
         return { date: d.date, staff: (d.staff || []).map(mapStaff) };
       }, guard('오늘 현황을 불러오지 못했습니다.'));
   }
@@ -375,9 +386,10 @@
   }
 
   // ── 실시간 알림 ────────────────────────────────────────────
-  //   Realtime: staff_status → 'today', polls·poll_options·poll_votes → 'poll'(남의 표는 polls.updated_at 이 올라 알 수 있음).
-  //   공지·회사 일정·연차 표는 Realtime 에 넣지 않았다 → 날짜가 바뀔 때 'today'·'event', 화면을 5분 넘게 가렸다가 다시 볼 때 다섯 가지 모두,
-  //   날씨는 30분마다 'weather'.
+  //   Realtime: staff_status → 'today', polls·poll_options·poll_votes → 'poll'(남의 표는 polls.updated_at 이 올라 알 수 있음),
+  //   home_signals → 'today'(오늘이 든 연차가 승인·취소되면 DB 트리거가 올림 — 연차 표 자체는 Realtime 에 넣지 않음).
+  //   getToday 가 받은 nextChange(휴가 시작·끝 · 출장 복귀 · 자정) 1.5초 뒤 'today'. 공지·회사 일정은 실시간이 아니다 → 날짜가 바뀔 때 'today'·'event',
+  //   화면을 5분 넘게 가렸다가 다시 볼 때 다섯 가지 모두, 날씨는 30분마다 'weather'.
   var _seq = 0;
   function subscribe(callback) {
     if (typeof callback !== 'function') return function () {};
@@ -395,6 +407,7 @@
         try { if (tok && c.realtime && c.realtime.setAuth) c.realtime.setAuth(tok); } catch (e) { /* 다음 토큰 갱신 때 */ }
         channel = c.channel('home-data-' + (++_seq) + '-' + Date.now())
           .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_status' }, function () { emit('today'); })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'home_signals' }, function () { emit('today'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'polls' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_options' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, function () { emit('poll'); })
@@ -407,6 +420,17 @@
       if (d !== day) { day = d; emit('today'); emit('event'); emit('poll'); }
     }, 60e3);
     var weatherTimer = setInterval(function () { emit('weather'); }, 30 * 60e3);
+    // 휴가 시작·끝 등 다음 바뀌는 시각에 'today' (긴 시간은 6시간마다 다시 잼 — 잠자기 뒤 시계 차이 대비)
+    var nextTimer = null;
+    function schedule() {
+      clearTimeout(nextTimer); nextTimer = null;
+      if (!alive || !_nextAt) return;
+      var wait = _nextAt - Date.now() + 1500;
+      if (wait <= 0) { _nextAt = 0; emit('today'); return; }
+      nextTimer = setTimeout(schedule, Math.min(wait, 6 * 3600e3));
+    }
+    _nextSubs.push(schedule);
+    schedule();
     var hiddenAt = 0;
     function onVis() {
       if (global.document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
@@ -417,7 +441,8 @@
     return function unsubscribe() {
       if (!alive) return;
       alive = false;
-      clearInterval(dayTimer); clearInterval(weatherTimer);
+      clearInterval(dayTimer); clearInterval(weatherTimer); clearTimeout(nextTimer);
+      var ix = _nextSubs.indexOf(schedule); if (ix >= 0) _nextSubs.splice(ix, 1);
       Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
       if (global.document) global.document.removeEventListener('visibilitychange', onVis);
       if (channel && c) { try { c.removeChannel(channel); } catch (e) { /* 이미 닫힘 */ } }

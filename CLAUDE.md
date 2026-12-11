@@ -262,6 +262,11 @@
   검사 `node scripts/check-home-dashboard.mjs <폴더>`(Babel = ERP 와 같은 standalone 7.24.7 을 `_btmp/` 에 받아 home.html SRI 로 확인 · 구문 트리 금지 문법 · config 값 하드코딩 · 규격 밖 HomeData · 문자 검사 `scripts/check_home_dashboard_text.py`), 미리보기 `node scripts/preview.mjs`(127.0.0.1:8080, `--stop`), 기록 `docs/home-dashboard-imports.md`.
 - **운영 화면이 불러오는 것** = `home-dashboard/dashboard.jsx`·`dashboard.css`(`?v=` = 납품 버전) + `home-data.js`. `home-dashboard/dev/`(가짜 HomeData·시험·캡처)는 불러오지 않는다. 납품 파일은 고치지 않고, ERP 안에 넣을 때 필요한 것은 home.html 쪽(`#home-dash .hd-dashboard{min-height:auto}`).
 - home.html: 로그인·왼쪽 메뉴·협력업체 이동·결재 배너 그대로 → `DashboardMount`(HomeDataHost.useClient(sb) 후 `window.HomeDashboard`, `pagehide`·언마운트 = destroy, bfcache `pageshow` = 다시 붙임) → 아래 「공지 관리 · 통합 달력」(기존 NoticeView·CalendarView 그대로, 공지 카드 클릭 = `NoticeView openReq` 로 기존 상세 창).
+- **오늘 현황 ↔ 연차 시간 연동(2026-12-11, 같은 브랜치)**: 판정은 DB `home_today` 한 곳(본문 `home_today_at(p_user, p_now)` — 직원 직접 호출 불가, 시각을 바꿔 시험할 때 씀).
+  대상 = 오늘이 든 `approved` + `cancel_pending`(대기·팀장 승인(최종 대기)·반려·취소 제외). 종일 = 하루 종일 leave, 시간 단위(days < 1 + 시작·끝 시각) = 그 시각 안에서만(끝 시각 제외), 휴가 시간 중 > 출장 > 사무실, 한국시간.
+  시각 없는 예전 반차(2026-01~05 의 49건, 모두 지난 날)는 종일로 봄. staff 항목 `leaveFrom`·`leaveTo`·`leaveActive`, 맨 위 `nextChange`(home-data.js 가 그 시각 1.5초 뒤 subscribe 'today').
+  연차 승인·취소 알림 = 신호 표 `home_signals`(Realtime, 직원 읽기만) ← 트리거 `leave_requests_home_signal`(오늘이 든 연차의 상태·날짜·시각이 바뀔 때, 실패해도 연차 저장은 그대로). **연차 표 자체는 Realtime 에 넣지 않는다.**
+  DB 저장소 밖 `security-fix/330~333_home_leave_*`(시험 48/48 적용 전·후, 롤백 332 왕복 확인, psql 적용이라 MCP 이주 목록에 없음). home-data.js 1.1.0 가짜 서버 45/45 `security-fix/home_dash_test/run2.cjs`.
 - 시험: 헤드리스(가짜 DB) 25/25 `security-fix/home_dash_ui_test/`, DB 화면 흐름(출장·복귀, 투표 만들기·투표·마감·삭제 — 전부 롤백) 24/24 `security-fix/304_*`. 납품 원본 보관 `kbsys/backup/home-dashboard-deliveries/`. 백업 `backup/*_20261211.*`.
 
 ### 자기 결재 방지 + 관리자 「직원 화면으로 보기」 (2026-12-10, v2.36.0, sysbar.js `?v=2026121009`)
