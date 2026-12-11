@@ -145,7 +145,7 @@ const PRIORITY = BID.SOURCE_PRIORITY || ['g2b', 'lh', 'dapa', 'kogas', 'kwater',
 const SRC_COLORS = BID.SOURCE_COLORS || {};
 const LOOKUP_SOURCES = BID.LOOKUP_SOURCES || ['g2b'];
 const SKIP_REASONS = BID.SKIP_REASONS || ['기타'];
-const PAST_DAYS = BID.LOAD_PAST_DAYS || 30;
+const PAGE_SIZE = BID.PAGE_SIZE || 300;
 const NEW_HOURS = BID.NEW_HOURS || 24;
 const GOLAE_DAYS = BID.GOLAE_DAYS || 14;
 const NUM_PATTERNS = (BID.NUMBER_PATTERNS || []).map(function(p) { return { re: new RegExp(p.re), source: p.source, label: p.label || '' }; });
@@ -234,114 +234,66 @@ function NoticesView({ user, data, reload, isNew }) {
 
   useEffect(function() { setOnlyNew(!!isNew); }, [isNew]);
 
-  const now = Date.now();
   const todayS = today();
-  // 같은 공고번호가 두 출처에 있으면 앞 출처 하나만
-  const notices = useMemo(function() {
-    var best = {};
-    data.notices.forEach(function(n) {
-      var k = n.no_norm || (n.source + n.notice_no);
-      var cur = best[k];
-      if (!cur || PRIORITY.indexOf(n.source) < PRIORITY.indexOf(cur.source)) best[k] = n;
-    });
-    return Object.keys(best).map(function(k) { return best[k]; });
-  }, [data.notices]);
+  // 공고는 서버가 거른 것만 페이지로 받음(2026-12-11 보완2 — 예전엔 1만 3천 건을 전부 받아 30초 넘게 걸렸음)
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [entCounts, setEntCounts] = useState({ all: 0 });
+  const [loading, setLoading] = useState(true);
+  const [lerr, setLerr] = useState('');
+  const [summary, setSummary] = useState({ total: 0, ok: 0 });
+  const [showCx, setShowCx] = useState(false);
+  const [dq, setDq] = useState({ q: '', org: '' });
+  const reqRef = useRef(0);
+  useEffect(function() { var t = setTimeout(function() { setDq({ q: q, org: fOrg }); }, 350); return function() { clearTimeout(t); }; }, [q, fOrg]);
 
+  function params(offset) {
+    var from = null, to = null, desc = false;
+    if (range === 'yesterday') { from = to = addDays(todayS, -1); desc = true; }
+    else if (range === 'today') { from = to = todayS; }
+    else if (range === 'tomorrow') { from = to = addDays(todayS, 1); }
+    else if (range === 'week') { from = todayS; to = addDays(todayS, 6); }
+    else if (range === 'day' && day) { from = to = day; }
+    var vs = fV === 'active' ? VERDICTS.slice(0, 3) : fV === 'all' ? null : [fV];
+    return { entity: ent === 'all' ? null : ent, verdicts: vs, no_judgment: fV === 'active', basis: basis, from: from, to: to, desc: desc,
+      pq: pq, private: pv, canceled: showCx, hide_amend: hideAmend, source: fSrc || null, status: fSt || null, org: dq.org, q: dq.q,
+      new_hours: onlyNew ? NEW_HOURS : null, priority: PRIORITY, tz: (APP_CONFIG.TIME_ZONE || 'Asia/Seoul'), limit: PAGE_SIZE, offset: offset || 0 };
+  }
+  function fetchList(more) {
+    var my = ++reqRef.current;
+    setLoading(true); setLerr('');
+    var t0 = performance.now();
+    sb.rpc('bid_list', { p: params(more ? rows.length : 0) }).then(function(r) {
+      if (my !== reqRef.current) return;
+      setLoading(false);
+      if (r.error) { setLerr('목록을 불러오지 못했습니다: ' + r.error.message); return; }
+      var d = r.data || {};
+      setRows(more ? rows.concat(d.rows || []) : (d.rows || []));
+      setTotal(d.total || 0); setEntCounts(d.ent_counts || { all: 0 });
+      window.__bidListMs = Math.round(performance.now() - t0);
+    });
+  }
+  function loadSummary() {
+    sb.rpc('bid_summary', { p_tz: APP_CONFIG.TIME_ZONE || 'Asia/Seoul' }).then(function(r) { if (!r.error && r.data) setSummary(r.data); });
+  }
+  function refresh() { fetchList(false); loadSummary(); }
+  useEffect(function() { fetchList(false); }, [ent, basis, range, day, pq, pv, hideAmend, showCx, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
+  useEffect(function() { loadSummary(); }, [data.loadedAt]);
+  // 날짜 묶음(서버가 날짜 → 「지역 확인」 뒤로 → 시각 순으로 보냄 — 순서 그대로 묶기)
   function dateOf(n) { return kDate(basis === 'open' ? n.open_at : n.bid_close_at); }
-  function inRange(n) {
-    var d = dateOf(n);
-    if (range === 'all') return !n.bid_close_at || new Date(n.bid_close_at).getTime() >= now;
-    if (!d) return false;
-    if (range === 'yesterday') return d === addDays(todayS, -1);
-    if (range === 'today') return d === todayS;
-    if (range === 'tomorrow') return d === addDays(todayS, 1);
-    if (range === 'week') return d >= todayS && d <= addDays(todayS, 6);
-    if (range === 'day') return d === day;
-    return true;
-  }
-  function reviewOf(n) { return data.reviews[n.source + '|' + n.notice_no] || null; }
-  function isNewNotice(n) {
-    var rv = reviewOf(n);
-    return (!rv || rv.status === 'new') && now - new Date(n.first_seen_at).getTime() < NEW_HOURS * 3600e3;
-  }
-  // 법인 외 조건으로 거른 목록(법인 배지 숫자용)
-  const base = useMemo(function() {
-    var qq = normText(q), org = normText(fOrg);
-    return notices.filter(function(n) {
-      if (!inRange(n)) return false;
-      var isPq = (n.flags || []).indexOf('PQ') >= 0;
-      if (pq === 'exclude' && isPq) return false;
-      if (pq === 'only' && !isPq) return false;
-      if (pv === 'exclude' && n.is_private) return false;
-      if (pv === 'only' && !n.is_private) return false;
-      if (hideAmend && (n.canceled || n.notice_ord !== '000' && n.notice_ord !== '00' && n.notice_ord !== '0')) return false;
-      if (fSrc && n.source !== fSrc) return false;
-      var rv = reviewOf(n), stt = rv ? rv.status : 'new';
-      if (fSt && stt !== fSt) return false;
-      if (onlyNew && !isNewNotice(n)) return false;
-      if (org && normText((n.org_name || '') + (n.demand_name || '')).indexOf(org) < 0) return false;
-      if (qq && normText((n.title || '') + n.notice_no + (n.org_name || '') + (n.demand_name || '') + (rv && rv.memo || '')).indexOf(qq) < 0) return false;
-      return true;
-    });
-  }, [notices, data.reviews, basis, range, day, pq, pv, hideAmend, fSrc, fSt, fOrg, q, onlyNew]);
-  function passV(j) {
-    var v = j ? j.verdict : null;
-    if (fV === 'active') return v === '가능' || v === '협정' || v === '확인' || !v;
-    if (fV === 'all') return true;
-    return v === fV;
-  }
-  const list = useMemo(function() {
-    return base.filter(function(n) { return passV(verdictOf(data.judg[n.id], ent)); });
-  }, [base, data.judg, ent, fV]);
-  const entCounts = useMemo(function() {
-    var c = { all: 0 };
-    base.forEach(function(n) {
-      var js = data.judg[n.id] || [];
-      if (passV(verdictOf(js, 'all'))) c.all++;
-      data.entities.forEach(function(e) { if (passV(verdictOf(js, e.id))) c[e.id] = (c[e.id] || 0) + 1; });
-    });
-    return c;
-  }, [base, data.judg, data.entities, fV]);
-  // 「확인 필요」 중 지역제한 정보 없이 공고명·기관에 다른 시도만 보이는 것(판정 배지 「지역 확인」) = 같은 날 묶음 안에서 뒤로(숨기지 않음)
-  function farTier(n) {
-    var j = verdictOf(data.judg[n.id], ent);
-    return j && j.verdict === '확인' && (j.badges || []).indexOf('지역 확인') >= 0 ? 1 : 0;
-  }
-  // 날짜 묶음
   const groups = useMemo(function() {
-    var g = {};
-    list.forEach(function(n) { var d = dateOf(n) || ''; (g[d] = g[d] || []).push(n); });
-    var keys = Object.keys(g).sort(function(a, b) { if (!a) return 1; if (!b) return -1; return range === 'yesterday' ? b.localeCompare(a) : a.localeCompare(b); });
-    return keys.map(function(k) {
-      var arr = g[k].sort(function(a, b) {
-        var ta = farTier(a), tb = farTier(b);
-        if (ta !== tb) return ta - tb;
-        var x = (basis === 'open' ? a.open_at : a.bid_close_at) || '9', y = (basis === 'open' ? b.open_at : b.bid_close_at) || '9';
-        return String(x).localeCompare(String(y));
-      });
-      return { day: k, items: arr };
-    });
-  }, [list, basis, range, data.judg, ent]);
-
-  // 요약 한 줄
-  const summary = useMemo(function() {
-    var t = todayS, total = 0, ok = 0;
-    notices.forEach(function(n) {
-      if (kDate(n.first_seen_at) !== t) return;
-      total++;
-      var j = verdictOf(data.judg[n.id], 'all');
-      if (j && (j.verdict === '가능' || j.verdict === '협정' || j.verdict === '확인')) ok++;
-    });
-    var last = data.sources.reduce(function(m, s) { return s.last_success_at && (!m || s.last_success_at > m) ? s.last_success_at : m; }, null);
-    return { total: total, ok: ok, last: last };
-  }, [notices, data.judg, data.sources]);
+    var out = [], idx = {};
+    rows.forEach(function(n) { var d = dateOf(n) || ''; if (idx[d] == null) { idx[d] = out.length; out.push({ day: d, items: [] }); } out[idx[d]].items.push(n); });
+    return out;
+  }, [rows, basis]);
+  const lastCollect = data.sources.reduce(function(m, s) { return s.last_success_at && (!m || s.last_success_at > m) ? s.last_success_at : m; }, null);
 
   function collectNow() {
     setBusy(true); setMsg('');
     callFn({ action: 'collect' }).then(function(r) {
       var parts = (r.results || []).map(function(x) { return srcLabel(data.sources, x.source) + ' ' + (x.ok ? x.count + '건' : (x.skipped ? '건너뜀' : '실패')); });
       setMsg('✅ 수집 끝 — ' + (parts.join(' · ') || '켜진 출처 없음'));
-      setBusy(false); reload();
+      setBusy(false); reload(); refresh();
     }, function(e) { setMsg('❌ ' + errText(e)); setBusy(false); });
   }
 
@@ -354,7 +306,8 @@ function NoticesView({ user, data, reload, isNew }) {
             return <span key={s.key} style={{marginRight:8}}><SrcBadge sources={data.sources} k={s.key}/> <b>{s.today_date === todayS ? (s.today_count || 0) : 0}</b>{!s.enabled && <span className="muted"> (꺼짐)</span>}</span>;
           })}</span>
           <span>용역 공고 <b>{summary.total}</b>건 중 참가 가능 <b style={{color:'#166534'}}>{summary.ok}</b>건</span>
-          <span className="muted">마지막 수집 {summary.last ? shortDt(summary.last) : '없음'}</span>
+          <span className="muted">지금 목록 {loading ? '…' : total + '건'}</span>
+          <span className="muted">마지막 수집 {lastCollect ? shortDt(lastCollect) : '없음'}</span>
           {user.role === 'admin' && <button className="btn btn-s btn-sm" disabled={busy} onClick={collectNow}>{busy ? '받는 중…' : '↻ 새로 받기'}</button>}
         </div>
         {msg && <div className="al al-i" style={{margin:'8px 0 0'}}>{msg}</div>}
@@ -382,7 +335,7 @@ function NoticesView({ user, data, reload, isNew }) {
           </div>
           <input type="date" className="fi" style={{width:150}} value={range === 'day' ? day : ''} onChange={function(e){ setDay(e.target.value); setRange(e.target.value ? 'day' : 'all'); }} />
           <div className="seg">
-            {[['include','PQ 포함'],['exclude','PQ 빼기'],['only','PQ만']].map(function(x) {
+            {[['include','PQ·협상 포함'],['exclude','PQ·협상 빼기'],['only','PQ·협상만']].map(function(x) {
               return <button key={x[0]} className={'seg-b' + (pq === x[0] ? ' on' : '')} onClick={function(){ setPq(x[0]); }}>{x[1]}</button>;
             })}
           </div>
@@ -391,7 +344,8 @@ function NoticesView({ user, data, reload, isNew }) {
               return <button key={x[0]} className={'seg-b' + (pv === x[0] ? ' on' : '')} onClick={function(){ setPv(x[0]); }}>{x[1]}</button>;
             })}
           </div>
-          <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={hideAmend} onChange={function(e){ setHideAmend(e.target.checked); }}/> 정정·취소 공고 숨기기</label>
+          <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={hideAmend} onChange={function(e){ setHideAmend(e.target.checked); }}/> 정정 공고 숨기기</label>
+          <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={showCx} onChange={function(e){ setShowCx(e.target.checked); }}/> 취소 공고도 보기</label>
         </div>
         <div className="filters">
           <select className="fi" value={fV} onChange={function(e){ setFV(e.target.value); }}>
@@ -412,11 +366,13 @@ function NoticesView({ user, data, reload, isNew }) {
         </div>
       </div>
 
-      {!list.length && <div className="card loading">조건에 맞는 공고가 없습니다.{!data.sources.some(function(s){ return s.enabled && s.kind === 'api'; }) && <div style={{marginTop:6}}>켜진 수집 출처가 없습니다 — 「수집 현황」 탭에서 확인하세요.</div>}</div>}
+      {lerr && <div className="al al-e">{lerr} <button className="btn btn-s btn-sm" onClick={function(){ fetchList(false); }}>다시</button></div>}
+      {loading && !rows.length && <div className="card loading">불러오는 중…</div>}
+      {!loading && !lerr && !rows.length && <div className="card loading">조건에 맞는 공고가 없습니다.{!data.sources.some(function(s){ return s.enabled && s.kind === 'api'; }) && <div style={{marginTop:6}}>켜진 수집 출처가 없습니다 — 「수집 현황」 탭에서 확인하세요.</div>}</div>}
       {groups.map(function(g) {
         return (
           <div key={g.day || 'none'}>
-            <div className="ghead">{mdw(g.day)} · {basis === 'open' ? '개찰' : '마감'} {g.items.length}건</div>
+            <div className="ghead">{mdw(g.day)} · {basis === 'open' ? '개찰' : '마감'} {g.items.length}건{rows.length < total && g === groups[groups.length - 1] ? '+' : ''}</div>
             <table className="tbl bidl">
               <thead><tr><th style={{width:120}}>마감</th><th>공고</th><th style={{width:110}}>가능 법인</th><th style={{width:130}}>기초금액 · 추정가격</th><th style={{width:110}}>하한율 · 예가</th><th style={{width:150}}>검토</th></tr></thead>
               <tbody>
@@ -428,7 +384,11 @@ function NoticesView({ user, data, reload, isNew }) {
           </div>
         );
       })}
-      {sel && <Detail n={sel} data={data} user={user} onClose={function(){ setSel(null); }} reload={reload} />}
+      {rows.length > 0 && <div className="row" style={{justifyContent:'center',margin:'10px 0 20px'}}>
+        <span className="small muted">{rows.length} / {total}건</span>
+        {rows.length < total && <button className="btn btn-s btn-sm" disabled={loading} onClick={function(){ fetchList(true); }}>{loading ? '불러오는 중…' : '더 보기'}</button>}
+      </div>}
+      {sel && <Detail n={sel} data={data} user={user} onClose={function(){ setSel(null); }} reload={refresh} />}
     </div>
   );
 }
@@ -470,9 +430,9 @@ function licText(n, matched, names) {
   });
 }
 function NoticeRow({ n, data, ent, sel, onOpen }) {
-  var js = data.judg[n.id] || [];
+  var js = n.judg || [];
   var j = verdictOf(js, ent);
-  var rv = data.reviews[n.source + '|' + n.notice_no];
+  var rv = n.review;
   var okEnts = js.filter(function(x) { return x.verdict !== '불가'; }).map(function(x) { return data.entities.filter(function(e) { return e.id === x.entity_id; })[0]; }).filter(Boolean);
   var matched = []; js.forEach(function(x) { (x.matched || []).forEach(function(c) { if (matched.indexOf(c) < 0) matched.push(c); }); });
   var badges = []; js.forEach(function(x) { (x.badges || []).forEach(function(b) { if (badges.indexOf(b) < 0) badges.push(b); }); });
@@ -514,8 +474,8 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
 
 // ── 상세 ─────────────────────────────────────────────────────────────────
 function Detail({ n, data, user, onClose, reload }) {
-  var key = n.source + '|' + n.notice_no;
-  var rv0 = data.reviews[key] || null;
+  var rv0 = n.review || null;
+  const [rvId, setRvId] = useState(rv0 ? rv0.id : null);
   const [status, setStatus] = useState(rv0 ? rv0.status : 'new');
   const [ents, setEnts] = useState(rv0 ? rv0.entity_ids || [] : []);
   const [skip, setSkip] = useState(rv0 ? rv0.skip_reason || '' : '');
@@ -526,7 +486,7 @@ function Detail({ n, data, user, onClose, reload }) {
   const [logs, setLogs] = useState([]);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
-  var js = data.judg[n.id] || [];
+  var js = n.judg || [];
   var names = (data.settings && data.settings.license_names) || {};
 
   useEffect(function() {
@@ -545,14 +505,14 @@ function Detail({ n, data, user, onClose, reload }) {
     if (row.status === 'skip' && !row.skip_reason) { setMsg('불참 사유를 골라 주세요.'); return; }
     if (row.status !== 'skip') row.skip_reason = null;
     setSaving(true); setMsg('');
-    var cur = data.reviews[key];
-    var p = cur
-      ? sb.from('bid_reviews').update({ status: row.status, entity_ids: row.entity_ids, skip_reason: row.skip_reason, assignee: row.assignee, memo: row.memo, doc_checked: row.doc_checked }).eq('id', cur.id).select('id')
+    var p = rvId
+      ? sb.from('bid_reviews').update({ status: row.status, entity_ids: row.entity_ids, skip_reason: row.skip_reason, assignee: row.assignee, memo: row.memo, doc_checked: row.doc_checked }).eq('id', rvId).select('id')
       : sb.from('bid_reviews').insert(row).select('id');
     p.then(function(r) {
       setSaving(false);
       if (r.error || !r.data || !r.data.length) { setMsg('❌ 저장 실패: ' + (r.error ? r.error.message : '권한 없음')); return; }
       if (patch && patch.status) setStatus(patch.status);
+      if (!rvId) setRvId(r.data[0].id);
       setMsg('✅ 저장했습니다.'); reload();
     });
   }
@@ -740,7 +700,7 @@ function regionShort(s) {
 // ════════════════════════════════════════════════════════════════════════
 // 수집 현황
 // ════════════════════════════════════════════════════════════════════════
-function SourcesView({ user, data, reload }) {
+function SourcesView({ user, data, reload, setSource }) {
   const [logs, setLogs] = useState([]);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
@@ -750,7 +710,8 @@ function SourcesView({ user, data, reload }) {
   function toggle(s) {
     sb.from('bid_sources').update({ enabled: !s.enabled }).eq('key', s.key).select('key').then(function(r) {
       if (r.error || !r.data || !r.data.length) { setMsg('❌ 바꾸지 못했습니다: ' + (r.error ? r.error.message : '권한 없음')); return; }
-      setMsg('✅ ' + s.label + ' 수집을 ' + (s.enabled ? '껐습니다' : '켰습니다(다음 예약 회차 또는 「지금 수집」부터)')); reload();
+      setSource(s.key, { enabled: !s.enabled });   // 저장된 값으로 체크 모양 바로 바꿈(전체 다시 읽기 기다리지 않음)
+      setMsg('✅ ' + s.label + ' 수집을 ' + (s.enabled ? '껐습니다' : '켰습니다(다음 예약 회차 또는 「지금 수집」부터)'));
     });
   }
   function collect(k) {
@@ -885,18 +846,9 @@ function SettingsView({ user, data, reload }) {
       setMsg(r.targets ? '✅ 내 기기 ' + r.targets + '대에 시험 알림 2건을 보냈습니다(요약 ' + (r.summary && r.summary.sent) + ' · 마감 ' + (r.deadline && r.deadline.sent) + ').' : 'ℹ ' + (r.note || '보낼 기기가 없습니다.'));
     }, function(e) { setBusy(false); setMsg('❌ ' + errText(e)); });
   }
-  // 미분류 업종(판정 사유에서 모음)
-  var unmapped = useMemo(function() {
-    var c = {};
-    Object.keys(data.judg).forEach(function(id) {
-      (data.judg[id] || []).forEach(function(j) {
-        (j.reasons || []).forEach(function(r) {
-          if (r.indexOf('업종 미분류: ') === 0) r.slice(7).split(', ').forEach(function(x) { if (x) c[x] = (c[x] || 0) + 1; });
-        });
-      });
-    });
-    return Object.keys(c).sort(function(a, b) { return c[b] - c[a]; }).map(function(k) { return { name: k, n: c[k] }; });
-  }, [data.judg]);
+  // 미분류 업종(판정 사유에서 모음 — 서버 함수)
+  const [unmapped, setUnmapped] = useState([]);
+  useEffect(function() { sb.rpc('bid_unmapped').then(function(r) { if (!r.error) setUnmapped(r.data || []); }); }, [data.loadedAt]);
   function codeSelect(value, onChange) {
     return <select className="fi" value={value} onChange={function(e){ onChange(e.target.value); }}>
       <option value="">면허 고르기</option>
@@ -939,12 +891,12 @@ function SettingsView({ user, data, reload }) {
           <div><label className="fl">추정가격 최대(원, 비우면 없음)</label><input className="fi" inputMode="numeric" value={f.price_max} onChange={function(e){ set('price_max', e.target.value); }} /></div>
           <div><label className="fl">처음 받을 기간(일)</label><input className="fi" inputMode="numeric" value={f.backfill_days} onChange={function(e){ set('backfill_days', e.target.value); }} /></div>
           <div style={{gridColumn:'span 3'}}><label className="fl">우리 업무 키워드(면허 제한 없는 공고를 살림)</label><textarea className="fi" value={f.work_keywords} onChange={function(e){ set('work_keywords', e.target.value); }} /></div>
-          <div style={{gridColumn:'span 3'}}><label className="fl">제외 키워드(목록에서 지우지 않고 표시만)</label><textarea className="fi" value={f.exclude_keywords} onChange={function(e){ set('exclude_keywords', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">제외 키워드(면허 제한 없는 공고 = 키워드가 맞아도 「불가(업무 무관)」 · 면허 제한 공고 = 표시만 · 예: 구매, 임차, 구입)</label><textarea className="fi" value={f.exclude_keywords} onChange={function(e){ set('exclude_keywords', e.target.value); }} /></div>
           <div style={{gridColumn:'span 3'}}><label className="fl">민간 판정 글자(수요기관 이름에 있으면 「민간」)</label><input className="fi" value={f.private_patterns} onChange={function(e){ set('private_patterns', e.target.value); }} /></div>
           <div><label className="fl">하한율 가정값(%)</label><input className="fi" inputMode="decimal" value={f.default_lwlt_rate} onChange={function(e){ set('default_lwlt_rate', e.target.value); }} /></div>
           <div><label className="fl">예가범위 가정값(±%)</label><input className="fi" inputMode="decimal" value={f.default_range_pct} onChange={function(e){ set('default_range_pct', e.target.value); }} /></div>
           <div><label className="fl">기준 날짜(기본)</label><select className="fi" value={f.date_basis} onChange={function(e){ set('date_basis', e.target.value); }}><option value="close">마감일</option><option value="open">개찰일</option></select></div>
-          <div><label className="fl">PQ(기본)</label><select className="fi" value={f.pq_mode} onChange={function(e){ set('pq_mode', e.target.value); }}><option value="include">PQ 포함</option><option value="exclude">PQ 빼기</option><option value="only">PQ만</option></select></div>
+          <div><label className="fl" title="PQ · 협상에 의한 계약 · 제안서 평가 · 설계공모">PQ·협상(기본)</label><select className="fi" value={f.pq_mode} onChange={function(e){ set('pq_mode', e.target.value); }}><option value="include">PQ·협상 포함</option><option value="exclude">PQ·협상 빼기</option><option value="only">PQ·협상만</option></select></div>
           <div><label className="fl">민간(기본)</label><select className="fi" value={f.private_mode} onChange={function(e){ set('private_mode', e.target.value); }}><option value="include">민간 포함</option><option value="exclude">민간 빼기</option><option value="only">민간만</option></select></div>
         </div>
         <div className="dp-st" style={{marginTop:14}}>알림</div>
@@ -1135,31 +1087,24 @@ function BidView({ user }) {
   }, []);
   function go(t) { if (t === hs.tab && !hs.sub) return; history.pushState(null, '', '#' + t); setHs({ tab: t, sub: '' }); }
 
+  // 화면 공통 값만(설정·법인·출처·대응표·직원) — 공고는 공고 탭이 서버 함수로 거른 것만 받음
   function load() {
-    var since = new Date(Date.now() - PAST_DAYS * 86400e3).toISOString();
-    var cols = 'id,source,notice_no,notice_ord,no_norm,title,org_name,demand_name,work_div,contract_method,award_method,license_raw,license_groups,region_raw,regions,joint_allowed,est_price,base_amount,base_open_at,lwlt_rate,range_begin,range_end,reg_close_at,bid_begin_at,bid_close_at,open_at,url,attachments,flags,is_private,notice_kind,canceled,manual,first_seen_at,collected_at';
     return Promise.all([
       sb.from('bid_settings').select('*').eq('id', 1).maybeSingle(),
       sb.from('bid_entities').select('*').order('sort_order'),
       sb.from('bid_sources').select('*').order('sort'),
       sb.from('bid_license_alias').select('*').order('source').order('alias'),
-      fetchAll(function() { return sb.from('bid_notices').select(cols).eq('is_latest', true).or('bid_close_at.is.null,bid_close_at.gte.' + since).order('id'); }),
-      fetchAll(function() { return sb.from('bid_reviews').select('*').order('id'); }),
       sb.from('users').select('id,name,role,leave_date').neq('role', 'contractor').order('name'),
     ]).then(function(r) {
-      for (var i = 0; i < 4; i++) if (r[i].error) throw r[i].error;
-      var notices = r[4];
-      var ids = notices.map(function(n) { return n.id; });
-      var parts = []; for (var j = 0; j < ids.length; j += 200) parts.push(ids.slice(j, j + 200));
-      return Promise.all(parts.map(function(p) { return sb.from('bid_notice_judgments').select('notice_id,entity_id,verdict,reasons,badges,matched').in('notice_id', p); })).then(function(jr) {
-        var judg = {}; jr.forEach(function(x) { if (x.error) throw x.error; (x.data || []).forEach(function(k) { (judg[k.notice_id] = judg[k.notice_id] || []).push(k); }); });
-        var reviews = {}; r[5].forEach(function(v) { reviews[v.source + '|' + v.notice_no] = v; });
-        var td = today();
-        var users = (r[6].data || []).filter(function(u) { return !u.leave_date || u.leave_date >= td; });
-        setData({ settings: r[0].data, entities: r[1].data || [], sources: r[2].data || [], alias: r[3].data || [], notices: notices, judg: judg, reviews: reviews, users: users, loadedAt: Date.now() });
-        setErr('');
-      });
+      for (var i = 0; i < 5; i++) if (r[i].error) throw r[i].error;
+      var td = today();
+      var users = (r[4].data || []).filter(function(u) { return !u.leave_date || u.leave_date >= td; });
+      setData({ settings: r[0].data, entities: r[1].data || [], sources: r[2].data || [], alias: r[3].data || [], users: users, loadedAt: Date.now() });
+      setErr('');
     }).catch(function(e) { setErr('불러오지 못했습니다: ' + errText(e)); });
+  }
+  function setSource(key, patch) {
+    setData(function(d) { return d && Object.assign({}, d, { sources: d.sources.map(function(x) { return x.key === key ? Object.assign({}, x, patch) : x; }) }); });
   }
   useEffect(function() { load(); }, []);
 
@@ -1172,7 +1117,7 @@ function BidView({ user }) {
       {!data && !err && <div className="loading">불러오는 중…</div>}
       {data && hs.tab === 'notices' && <NoticesView user={user} data={data} reload={load} isNew={hs.sub === 'new'} />}
       {data && hs.tab === 'manual' && <ManualView data={data} reload={load} />}
-      {data && hs.tab === 'sources' && <SourcesView user={user} data={data} reload={load} />}
+      {data && hs.tab === 'sources' && <SourcesView user={user} data={data} reload={load} setSource={setSource} />}
       {data && hs.tab === 'settings' && <SettingsView user={user} data={data} reload={load} />}
       {data && hs.tab === 'golae' && <GolaeView data={data} reload={load} />}
     </div>
