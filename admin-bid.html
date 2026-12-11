@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121105"></script>
+<script src="sysbar.js?v=2026121106"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -195,6 +195,8 @@ function dueLong(v) { if (!v) return '—'; return noTime(v) ? kText(v).slice(0,
 // 금액: 0 은 출처가 아직 공개 안 한 값 → 금액 모름
 function amt(v) { return v == null || Number(v) === 0 ? null : Number(v); }
 function won(n) { return n == null ? '' : Math.round(n).toLocaleString('ko-KR'); }
+// 금액 짧게(5억 · 3,000만 · 1,234원) — 추정가격 상한 거르기 단추 이름
+function capText(n) { n = Number(n); return n % 100000000 === 0 ? (n / 100000000) + '억' : n % 10000 === 0 ? won(n / 10000) + '만' : won(n) + '원'; }
 function normNo(s) { return String(s || '').toUpperCase().replace(/\s+/g, '').replace(/-\d{1,3}$/, '').replace(/-/g, ''); }
 function normText(s) { return String(s || '').toLowerCase().replace(/[\s()（）\[\]{}·•,./\-_:;'"`]+/g, ''); }
 function srcLabel(sources, k) { var s = sources.filter(function(x) { return x.key === k; })[0]; return s ? s.label : k; }
@@ -318,6 +320,8 @@ function NoticesView({ user, data, reload, isNew }) {
   const [range, setRange] = useState(isNew ? 'all' : 'all');
   const [day, setDay] = useState('');
   const [pq, setPq] = useState(st.pq_mode || 'exclude');
+  const [pr, setPr] = useState(st.price_mode || 'exclude');   // 추정가격 상한(설정 price_max) 넘는 공고: 빼기(기본)·포함·만
+  const capOn = st.price_max != null && Number(st.price_max) > 0;
   const [pv, setPv] = useState(st.private_mode || 'include');
   const [hideAmend, setHideAmend] = useState(false);
   const [fV, setFV] = useState('active');
@@ -351,7 +355,7 @@ function NoticesView({ user, data, reload, isNew }) {
   function filterParams() {
     var vs = fV === 'active' ? VERDICTS.slice(0, 3) : fV === 'all' ? null : [fV];
     return { entity: ent === 'all' ? null : ent, verdicts: vs, no_judgment: fV === 'active',
-      pq: pq, private: pv, canceled: showCx, hide_amend: hideAmend, source: fSrc || null, status: fSt || null, org: dq.org, q: dq.q,
+      pq: pq, price: capOn ? pr : 'include', private: pv, canceled: showCx, hide_amend: hideAmend, source: fSrc || null, status: fSt || null, org: dq.org, q: dq.q,
       new_hours: onlyNew ? NEW_HOURS : null, priority: PRIORITY, tz: (APP_CONFIG.TIME_ZONE || 'Asia/Seoul') };
   }
   const effBasis = calPick ? calPick.k : basis;
@@ -383,7 +387,7 @@ function NoticesView({ user, data, reload, isNew }) {
     sb.rpc('bid_summary', { p_tz: APP_CONFIG.TIME_ZONE || 'Asia/Seoul' }).then(function(r) { if (!r.error && r.data) setSummary(r.data); });
   }
   function refresh() { fetchList(false); loadSummary(); }
-  useEffect(function() { fetchList(false); }, [ent, basis, range, day, calPick, pq, pv, hideAmend, showCx, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
+  useEffect(function() { fetchList(false); }, [ent, basis, range, day, calPick, pq, pr, pv, hideAmend, showCx, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
   useEffect(function() { loadSummary(); }, [data.loadedAt]);
   // 날짜 묶음(서버가 날짜 → 「지역 확인」 뒤로 → 시각 순으로 보냄 — 순서 그대로 묶기)
   function dateOf(n) { return kDate(effBasis === 'open' ? n.open_at : effBasis === 'reg' ? n.reg_close_at : n.bid_close_at); }
@@ -448,6 +452,11 @@ function NoticesView({ user, data, reload, isNew }) {
               return <button key={x[0]} className={'seg-b' + (pq === x[0] ? ' on' : '')} onClick={function(){ setPq(x[0]); }}>{x[1]}</button>;
             })}
           </div>
+          {capOn && <div className="seg" title={'추정가격(없으면 기초금액 ÷ 1.1)이 ' + won(st.price_max) + '원을 넘는 공고 · 금액 모름 · 직접 등록 · 검토 「참여」「검토 중」은 늘 보임'}>
+            {[['exclude', capText(st.price_max) + ' 초과 빼기'],['include', capText(st.price_max) + ' 초과 포함'],['only', capText(st.price_max) + ' 초과만']].map(function(x) {
+              return <button key={x[0]} className={'seg-b' + (pr === x[0] ? ' on' : '')} onClick={function(){ setPr(x[0]); }}>{x[1]}</button>;
+            })}
+          </div>}
           <div className="seg">
             {[['include','민간 포함'],['exclude','민간 빼기'],['only','민간만']].map(function(x) {
               return <button key={x[0]} className={'seg-b' + (pv === x[0] ? ' on' : '')} onClick={function(){ setPv(x[0]); }}>{x[1]}</button>;
@@ -1052,7 +1061,7 @@ function SettingsView({ user, data, reload }) {
     exclude_keywords: listText(st.exclude_keywords), work_keywords: listText(st.work_keywords), private_patterns: listText(st.private_patterns),
     other_field_keywords: listText(st.other_field_keywords), sole_negot_patterns: listText(st.sole_negot_patterns),
     default_lwlt_rate: st.default_lwlt_rate == null ? '' : String(st.default_lwlt_rate), default_range_pct: st.default_range_pct == null ? '' : String(st.default_range_pct),
-    pq_mode: st.pq_mode || 'exclude', private_mode: st.private_mode || 'include', date_basis: st.date_basis || 'close',
+    pq_mode: st.pq_mode || 'exclude', price_mode: st.price_mode || 'exclude', private_mode: st.private_mode || 'include', date_basis: st.date_basis || 'close',
     notify_times: listText(st.notify_times), notify_enabled: !!st.notify_enabled, backfill_days: String(st.backfill_days || 14),
     ai_enabled: st.ai_enabled !== false, ai_model: st.ai_model || '', ai_model_retry: st.ai_model_retry || '', ai_daily_max: String(st.ai_daily_max == null ? 60 : st.ai_daily_max),
     ai_month_budget_krw: String(st.ai_month_budget_krw == null ? 30000 : st.ai_month_budget_krw), ai_usd_krw: String(st.ai_usd_krw == null ? 1450 : st.ai_usd_krw),
@@ -1087,7 +1096,7 @@ function SettingsView({ user, data, reload }) {
       exclude_keywords: textList(f.exclude_keywords), work_keywords: textList(f.work_keywords), private_patterns: textList(f.private_patterns),
       other_field_keywords: textList(f.other_field_keywords), sole_negot_patterns: textList(f.sole_negot_patterns),
       default_lwlt_rate: f.default_lwlt_rate === '' ? null : Number(f.default_lwlt_rate), default_range_pct: f.default_range_pct === '' ? null : Number(f.default_range_pct),
-      pq_mode: f.pq_mode, private_mode: f.private_mode, date_basis: f.date_basis, notify_times: times, notify_enabled: !!f.notify_enabled,
+      pq_mode: f.pq_mode, price_mode: f.price_mode, private_mode: f.private_mode, date_basis: f.date_basis, notify_times: times, notify_enabled: !!f.notify_enabled,
       backfill_days: Math.min(60, Math.max(1, Number(f.backfill_days) || 14)),
       ai_enabled: !!f.ai_enabled, ai_model: f.ai_model.trim() || 'claude-haiku-5-5', ai_model_retry: f.ai_model_retry.trim(),
       ai_daily_max: Math.min(1000, Math.max(0, Number(f.ai_daily_max) || 0)), ai_month_budget_krw: Math.min(10000000, Math.max(0, Number(String(f.ai_month_budget_krw).replace(/[^0-9]/g, '')) || 0)),
@@ -1186,6 +1195,7 @@ function SettingsView({ user, data, reload }) {
           <div><label className="fl">예가범위 가정값(±%)</label><input className="fi" inputMode="decimal" value={f.default_range_pct} onChange={function(e){ set('default_range_pct', e.target.value); }} /></div>
           <div><label className="fl">기준 날짜(기본)</label><select className="fi" value={f.date_basis} onChange={function(e){ set('date_basis', e.target.value); }}><option value="close">마감일</option><option value="open">개찰일</option></select></div>
           <div><label className="fl" title="PQ · 협상에 의한 계약 · 제안서 평가 · 설계공모">PQ·협상(기본)</label><select className="fi" value={f.pq_mode} onChange={function(e){ set('pq_mode', e.target.value); }}><option value="include">PQ·협상 포함</option><option value="exclude">PQ·협상 빼기</option><option value="only">PQ·협상만</option></select></div>
+          <div><label className="fl" title="추정가격(없으면 기초금액 ÷ 1.1)이 위 「추정가격 최대」를 넘는 공고 — 수집은 그대로, 목록·간이달력·오늘 요약의 기본값">최대 금액 넘는 공고(기본)</label><select className="fi" value={f.price_mode} onChange={function(e){ set('price_mode', e.target.value); }}><option value="exclude">빼기(숨김)</option><option value="include">포함</option><option value="only">넘는 것만</option></select></div>
           <div><label className="fl">민간(기본)</label><select className="fi" value={f.private_mode} onChange={function(e){ set('private_mode', e.target.value); }}><option value="include">민간 포함</option><option value="exclude">민간 빼기</option><option value="only">민간만</option></select></div>
         </div>
         <div className="dp-st" style={{marginTop:14}}>알림</div>
