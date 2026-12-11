@@ -84,6 +84,8 @@ textarea.fi{resize:vertical;min-height:60px;line-height:1.5;}
 .dl{font-size:11.5px;line-height:1.6;white-space:nowrap;color:#334155;}
 .dl .k{color:#94a3b8;display:inline-block;width:28px;}
 .dl .soon{color:#dc2626;font-weight:700;}
+.dl .gone{color:#94a3b8;}
+.dl .gone-t{font-size:10.5px;color:#94a3b8;background:#f1f5f9;border-radius:4px;padding:0 4px;margin-left:3px;}
 .t1{font-weight:700;color:#0f172a;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;}
 .t2{font-size:11.5px;color:#64748b;margin-top:2px;line-height:1.5;overflow-wrap:anywhere;}
 .lic b{color:#166534;}
@@ -204,6 +206,9 @@ function SrcBadge({ sources, k }) {
 function VBadge({ v }) { return v ? <span className={'bdg v-' + v}>{V_LABEL[v] || v}</span> : <span className="bdg b-gray">판정 전</span>; }
 
 // 판정 묶음 → 보이는 판정(법인 필터가 전체면 가장 좋은 판정)
+// 법인 화면(가능 법인 열 · 법인 단추 · 법인별 판정 · 참여 법인 고르기) = 사용 중인 법인이 2개 이상일 때만(보완4 — 1개면 판정은 그대로, 화면만 숨김)
+function multiEnt(data) { return (data.entities || []).filter(function(e) { return e.active; }).length >= 2; }
+function closedAt(v) { return !!v && new Date(v).getTime() <= Date.now(); }
 function verdictOf(js, entityId) {
   if (!js || !js.length) return null;
   if (entityId !== 'all') { var j = js.filter(function(x) { return x.entity_id === entityId; })[0]; return j || null; }
@@ -316,8 +321,8 @@ function NoticesView({ user, data, reload, isNew }) {
 
       <div className="card" style={{padding:'12px 16px'}}>
         <div className="row" style={{marginBottom:10}}>
-          <button className={'ent' + (ent === 'all' ? ' on' : '')} onClick={function(){ setEnt('all'); }}>전체 <span className="n">{entCounts.all || 0}</span></button>
-          {ents.map(function(e) {
+          {multiEnt(data) && <button className={'ent' + (ent === 'all' ? ' on' : '')} onClick={function(){ setEnt('all'); }}>전체 <span className="n">{entCounts.all || 0}</span></button>}
+          {multiEnt(data) && ents.map(function(e) {
             return <button key={e.id} className={'ent' + (ent === e.id ? ' on' : '')} onClick={function(){ setEnt(e.id); }}>
               <span style={{width:8,height:8,borderRadius:4,background:e.color || '#64748b',display:'inline-block'}}></span>{e.name} <span className="n">{entCounts[e.id] || 0}</span></button>;
           })}
@@ -375,7 +380,7 @@ function NoticesView({ user, data, reload, isNew }) {
           <div key={g.day || 'none'}>
             <div className="ghead">{mdw(g.day)} · {basis === 'open' ? '개찰' : '마감'} {g.items.length}건{rows.length < total && g === groups[groups.length - 1] ? '+' : ''}</div>
             <table className="tbl bidl">
-              <thead><tr><th style={{width:120}}>마감</th><th>공고</th><th style={{width:110}}>가능 법인</th><th style={{width:130}}>기초금액 · 추정가격</th><th style={{width:110}}>하한율 · 예가</th><th style={{width:150}}>검토</th></tr></thead>
+              <thead><tr><th style={{width:120}}>마감</th><th>공고</th>{multiEnt(data) && <th style={{width:110}}>가능 법인</th>}<th style={{width:130}}>기초금액 · 추정가격</th><th style={{width:110}}>하한율 · 예가</th><th style={{width:150}}>검토</th></tr></thead>
               <tbody>
                 {g.items.map(function(n) {
                   return <NoticeRow key={n.id} n={n} data={data} ent={ent} sel={sel && sel.id === n.id} onOpen={function(){ setSel(n); }} />;
@@ -443,7 +448,7 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
     <tr className={'nt' + (sel ? ' sel' : '') + (n.canceled ? ' cx' : '')} onClick={onOpen}>
       <td className="c-d"><div className="dl">
         {n.reg_close_at && <div><span className="k">신청</span><Due v={n.reg_close_at}/></div>}
-        <div className={soon ? 'soon' : ''}><span className="k">투찰</span><Due v={n.bid_close_at}/></div>
+        <div className={soon ? 'soon' : closedAt(n.bid_close_at) ? 'gone' : ''}><span className="k">투찰</span><Due v={n.bid_close_at}/>{closedAt(n.bid_close_at) && <span className="gone-t"> 투찰 마감</span>}</div>
         <div><span className="k">개찰</span><Due v={n.open_at}/></div>
       </div></td>
       <td className="c-t">
@@ -462,7 +467,7 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
           {rv && rv.doc_checked && <span className="bdg b-ok">공고문 확인 ✓</span>}
         </div>
       </td>
-      <td className="c-e">{okEnts.length ? okEnts.map(function(e) { return <span key={e.id} className="chip" style={{background:(e.color || '#64748b') + '1a',color:e.color || '#334155',marginRight:3}}>{e.name}</span>; }) : <span className="muted">—</span>}</td>
+      {multiEnt(data) && <td className="c-e">{okEnts.length ? okEnts.map(function(e) { return <span key={e.id} className="chip" style={{background:(e.color || '#64748b') + '1a',color:e.color || '#334155',marginRight:3}}>{e.name}</span>; }) : <span className="muted">—</span>}</td>}
       <td className="c-a"><Amount n={n} st={data.settings || {}} /></td>
       <td className="c-x"><Rates n={n} st={data.settings || {}} /></td>
       <td className="c-r">
@@ -531,11 +536,11 @@ function Detail({ n, data, user, onClose, reload }) {
         </div>
         <div className="dp-b">
           <div className="dp-sec">
-            <div className="dp-st">법인별 판정</div>
-            {data.entities.map(function(e) {
+            <div className="dp-st">{multiEnt(data) ? '법인별 판정' : '판정'}</div>
+            {data.entities.filter(function(e) { return multiEnt(data) || e.active; }).map(function(e) {
               var j = js.filter(function(x) { return x.entity_id === e.id; })[0];
               return <div key={e.id} style={{marginBottom:6}}>
-                <div className="row" style={{gap:6}}><b style={{color:e.color || '#334155'}}>{e.name}</b><VBadge v={j && j.verdict} />{j && (j.badges || []).map(function(b) { return <span key={b} className="bdg b-warn">{b}</span>; })}</div>
+                <div className="row" style={{gap:6}}>{multiEnt(data) && <b style={{color:e.color || '#334155'}}>{e.name}</b>}<VBadge v={j && j.verdict} />{j && (j.badges || []).map(function(b) { return <span key={b} className="bdg b-warn">{b}</span>; })}</div>
                 {j && <ul className="reason" style={{marginLeft:18}}>{(j.reasons || []).map(function(r, i) { return <li key={i}>{r}</li>; })}</ul>}
               </div>;
             })}
@@ -580,11 +585,11 @@ function Detail({ n, data, user, onClose, reload }) {
               <div><label className="fl">담당자</label>
                 <select className="fi" value={assignee} onChange={function(e){ setAssignee(e.target.value); }}><option value="">없음</option>{data.users.map(function(u) { return <option key={u.id} value={u.id}>{u.name}</option>; })}</select></div>
             </div>
-            <label className="fl">참여 법인</label>
-            <div className="row" style={{marginBottom:8}}>{data.entities.filter(function(e){ return e.active; }).map(function(e) {
+            {multiEnt(data) && <label className="fl">참여 법인</label>}
+            {multiEnt(data) && <div className="row" style={{marginBottom:8}}>{data.entities.filter(function(e){ return e.active; }).map(function(e) {
               var on = ents.indexOf(e.id) >= 0;
               return <label key={e.id} className="small" style={{display:'flex',gap:4,alignItems:'center'}}><input type="checkbox" checked={on} onChange={function(){ setEnts(on ? ents.filter(function(x){ return x !== e.id; }) : ents.concat([e.id])); }}/> {e.name}</label>;
-            })}</div>
+            })}</div>}
             <label className="fl">불참 사유</label>
             <select className="fi" style={{marginBottom:8}} value={skip} onChange={function(e){ setSkip(e.target.value); }}><option value="">—</option>{SKIP_REASONS.map(function(r) { return <option key={r} value={r}>{r}</option>; })}</select>
             <label className="fl">메모</label>
@@ -778,6 +783,7 @@ function SettingsView({ user, data, reload }) {
   const [f, setF] = useState({
     price_min: st.price_min == null ? '' : String(st.price_min), price_max: st.price_max == null ? '' : String(st.price_max),
     exclude_keywords: listText(st.exclude_keywords), work_keywords: listText(st.work_keywords), private_patterns: listText(st.private_patterns),
+    other_field_keywords: listText(st.other_field_keywords), sole_negot_patterns: listText(st.sole_negot_patterns),
     default_lwlt_rate: st.default_lwlt_rate == null ? '' : String(st.default_lwlt_rate), default_range_pct: st.default_range_pct == null ? '' : String(st.default_range_pct),
     pq_mode: st.pq_mode || 'exclude', private_mode: st.private_mode || 'include', date_basis: st.date_basis || 'close',
     notify_times: listText(st.notify_times), notify_enabled: !!st.notify_enabled, backfill_days: String(st.backfill_days || 14),
@@ -803,6 +809,7 @@ function SettingsView({ user, data, reload }) {
     var patch = {
       price_min: f.price_min === '' ? 0 : Number(f.price_min.replace(/[^0-9]/g, '')), price_max: f.price_max === '' ? null : Number(f.price_max.replace(/[^0-9]/g, '')),
       exclude_keywords: textList(f.exclude_keywords), work_keywords: textList(f.work_keywords), private_patterns: textList(f.private_patterns),
+      other_field_keywords: textList(f.other_field_keywords), sole_negot_patterns: textList(f.sole_negot_patterns),
       default_lwlt_rate: f.default_lwlt_rate === '' ? null : Number(f.default_lwlt_rate), default_range_pct: f.default_range_pct === '' ? null : Number(f.default_range_pct),
       pq_mode: f.pq_mode, private_mode: f.private_mode, date_basis: f.date_basis, notify_times: times, notify_enabled: !!f.notify_enabled,
       backfill_days: Math.min(60, Math.max(1, Number(f.backfill_days) || 14)),
@@ -893,6 +900,8 @@ function SettingsView({ user, data, reload }) {
           <div><label className="fl">처음 받을 기간(일)</label><input className="fi" inputMode="numeric" value={f.backfill_days} onChange={function(e){ set('backfill_days', e.target.value); }} /></div>
           <div style={{gridColumn:'span 3'}}><label className="fl">우리 업무 키워드(면허 제한 없는 공고를 살림)</label><textarea className="fi" value={f.work_keywords} onChange={function(e){ set('work_keywords', e.target.value); }} /></div>
           <div style={{gridColumn:'span 3'}}><label className="fl">제외 키워드(면허 제한 없는 공고 = 키워드가 맞아도 「불가(업무 무관)」 · 면허 제한 공고 = 표시만 · 예: 구매, 임차, 구입)</label><textarea className="fi" value={f.exclude_keywords} onChange={function(e){ set('exclude_keywords', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">다른 분야 제외 키워드(면허 제한 없는 공고의 공고명에 있으면 「불가(다른 면허 분야)」 · 우리 면허 일치 공고에는 적용 안 함 · 예: 전기공사, 소방시설)</label><textarea className="fi" value={f.other_field_keywords} onChange={function(e){ set('other_field_keywords', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">수의시담으로 볼 글자(계약방법·낙찰방법에 있으면 면허와 무관하게 「불가(수의시담)」 · 2인 이상 견적·견적입찰은 넣지 말 것 · 예: 수의시담-)</label><input className="fi" value={f.sole_negot_patterns} onChange={function(e){ set('sole_negot_patterns', e.target.value); }} /></div>
           <div style={{gridColumn:'span 3'}}><label className="fl">민간 판정 글자(수요기관 이름에 있으면 「민간」)</label><input className="fi" value={f.private_patterns} onChange={function(e){ set('private_patterns', e.target.value); }} /></div>
           <div><label className="fl">하한율 가정값(%)</label><input className="fi" inputMode="decimal" value={f.default_lwlt_rate} onChange={function(e){ set('default_lwlt_rate', e.target.value); }} /></div>
           <div><label className="fl">예가범위 가정값(±%)</label><input className="fi" inputMode="decimal" value={f.default_range_pct} onChange={function(e){ set('default_range_pct', e.target.value); }} /></div>
