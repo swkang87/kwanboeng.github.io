@@ -4,6 +4,7 @@
 // 호출자 인증 (verify_jwt = false — 아래에서 직접 확인한다. bid-collect 와 같은 방식)
 //   · 예약 실행(pg_cron 'bid-ai' 10·40분 → pg_net): x-hook-token → bid_hook_ok
 //       action 'tick' : 판독 대상(bid_ai_targets)을 하루 한도·월 비용 한도 안에서 시간 몫(약 110초)만큼 읽음
+//       action 'dry' {notice_ids} : 서버 안 점검(내려받기·글자 뽑기만, 10건까지)
 //   · 입찰관리 화면: Authorization: Bearer <로그인 JWT> + has_perm('bid')
 //       action 'status'                 : 사용량·상태(키는 있는지 여부만)
 //       action 'read' {notice_id}       : 다시 읽기(관리자만 — 같은 공고문이면 예전 결과를 다시 씀, force 면 다시 부름)
@@ -193,6 +194,14 @@ Deno.serve(async (req) => {
     if (hook) {
       const { data: ok, error } = await admin.rpc('bid_hook_ok', { p_token: hook })
       if (error || ok !== true) return json(401, { error: '인증에 실패했습니다.' })
+      if (action === 'dry') {
+        // 서버 안 점검용(같은 hook 토큰 — DB 안에서만 부름): 공고문 내려받기·글자 뽑기만, AI 부르지 않음, 최대 10건
+        const ids = (Array.isArray(body.notice_ids) ? body.notice_ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 10)
+        const ctx = await makeCtx()
+        const out: any[] = []
+        for (const id of ids) out.push(await readOne(id, ctx, { trigger: 'dry', dry: true }))
+        return json(200, { ok: true, results: out })
+      }
       if (action !== 'tick') return json(400, { error: '알 수 없는 action 입니다.' })
       return json(200, await tick())
     }
