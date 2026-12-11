@@ -1,10 +1,11 @@
 // bid-ai — 공고문 파일 고르기 · 형식 알아보기 · 글자 뽑기 (회사 값 없음)
-//   PDF  = 그대로 AI 에 문서로(글자 뽑지 않음)
+//   PDF  = AI 에는 문서 그대로 / 규칙 판독에는 글자(unpdf = pdf.js — 스캔 PDF 는 글자 없음)
 //   HWPX = ZIP 안 Contents/section*.xml 의 글자
 //   HWP  = OLE(CFB) 안 BodyText/Section* → 압축 풀기(raw deflate) → 문단 글자(HWPTAG_PARA_TEXT)
 //          배포용·암호 문서는 글자를 못 뽑음 → 「공고문 직접 확인」
 import JSZip from 'npm:jszip@3.10.1'
 import CFB from 'npm:cfb@1.2.2'
+import { getDocumentProxy, extractText } from 'npm:unpdf@0.12.1'
 
 export type Att = { url: string; name: string }
 export type Cand = Att & { score: number }
@@ -34,6 +35,20 @@ export function pickCandidates(atts: Att[]): Cand[] {
     out.push({ url: a.url, name, score: s })
   }
   return out.sort((x, y) => y.score - x.score)
+}
+
+// 규칙 판독(글자가 필요)용 순서: 같은 점수대면 HWPX > HWP > PDF(PDF 는 글자 순서가 흐트러질 때가 있음)
+export function pickTextCandidates(atts: Att[]): Cand[] {
+  const rank = (n: string) => { const e = (n.toLowerCase().match(/\.([a-z0-9]{2,5})$/) || [])[1] || ''; return e === 'hwpx' ? 3 : e === 'hwp' ? 2 : e === 'pdf' ? 1 : 0 }
+  // 확장자 없는 「표준 공고서」(나라장터가 만든 요약)는 첨부 공고문 뒤로
+  return pickCandidates(atts).map((c) => ({ ...c, score: Math.floor(Math.max(0, c.score - (rank(c.name) ? 0 : 8)) / 4) * 10 + rank(c.name) }))
+    .sort((x, y) => y.score - x.score)
+}
+
+export async function pdfText(b: Uint8Array): Promise<string> {
+  const pdf = await getDocumentProxy(new Uint8Array(b))
+  const { text } = await extractText(pdf, { mergePages: false })
+  return tidy((Array.isArray(text) ? text : [text]).join('\n'))
 }
 
 export function sniff(b: Uint8Array): 'pdf' | 'zip' | 'cfb' | 'other' {
@@ -134,12 +149,14 @@ export async function hwpText(b: Uint8Array): Promise<string> {
 }
 
 // 파일 → 문서(형식은 이름이 아니라 앞 바이트로 판정)
-export async function toDoc(bytes: Uint8Array): Promise<Doc> {
+// needText = 규칙 판독(PDF 도 글자를 뽑음). AI 는 PDF 를 문서 그대로 보냄
+export async function toDoc(bytes: Uint8Array, needText = false): Promise<Doc> {
   const k = sniff(bytes)
-  if (k === 'pdf') return { kind: 'pdf', bytes }
+  if (k === 'pdf' && !needText) return { kind: 'pdf', bytes }
   let text = ''
-  let kind: 'hwpx' | 'hwp'
-  if (k === 'zip') { kind = 'hwpx'; text = await hwpxText(bytes) }
+  let kind: 'pdf' | 'hwpx' | 'hwp'
+  if (k === 'pdf') { kind = 'pdf'; text = await pdfText(bytes) }
+  else if (k === 'zip') { kind = 'hwpx'; text = await hwpxText(bytes) }
   else if (k === 'cfb') { kind = 'hwp'; text = await hwpText(bytes) }
   else throw new Error('알 수 없는 파일 형식')
   if (text.replace(/\s/g, '').length < 200) throw new Error(kind.toUpperCase() + ' 글자가 거의 없음(' + text.length + '자)')

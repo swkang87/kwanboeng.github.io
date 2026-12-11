@@ -15,7 +15,7 @@
 // AI 에 보내는 우리 회사 정보 = 보유 면허(코드·이름)와 법인 지역뿐. 회사 값은 DB(bid_settings · bid_entities)에서 읽는다.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.2'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
-import { pickCandidates, toDoc, sha256, MAX_BYTES, type Doc } from './extract.ts'
+import { pickCandidates, pickTextCandidates, toDoc, sha256, MAX_BYTES, type Doc } from './extract.ts'
 import { callModel, normalize, priceOf, type Ctx } from './ai.ts'
 
 const cors = {
@@ -200,6 +200,23 @@ Deno.serve(async (req) => {
         const ctx = await makeCtx()
         const out: any[] = []
         for (const id of ids) out.push(await readOne(id, ctx, { trigger: 'dry', dry: true }))
+        return json(200, { ok: true, results: out })
+      }
+      if (action === 'text') {
+        // 점검용(hook 토큰 — DB 안에서만): 글자 판독용 첫 공고문의 글자(앞 max 자). 저장하지 않음
+        const ids = (Array.isArray(body.notice_ids) ? body.notice_ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 4)
+        const max = Math.min(Number(body.max) || 20000, 60000)
+        const out: any[] = []
+        for (const id of ids) {
+          const { data: n } = await admin.from('bid_notices').select('id,notice_no,attachments').eq('id', id).maybeSingle()
+          const cands = pickTextCandidates((n?.attachments || []) as any[]).slice(0, 3)
+          let got: any = { notice_no: n?.notice_no, cands: cands.map((c) => c.name) }
+          for (const c of cands) {
+            try { const d = await toDoc(await download(c.url), true); got = { ...got, name: c.name, kind: d.kind, chars: d.text?.length, text: (d.text || '').slice(0, max) }; break }
+            catch (e) { got.errors = (got.errors || []).concat(c.name + ': ' + String((e as Error)?.message || e).slice(0, 150)) }
+          }
+          out.push(got)
+        }
         return json(200, { ok: true, results: out })
       }
       if (action !== 'tick') return json(400, { error: '알 수 없는 action 입니다.' })
