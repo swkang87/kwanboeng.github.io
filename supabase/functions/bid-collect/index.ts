@@ -240,7 +240,7 @@ async function g2bDetails(ns: Notice[], from: number, to: number, ctx: Ctx) {
   return { lic, rg }
 }
 const g2bAdapter: Adapter = {
-  chunkMs: 86400_000,
+  chunkMs: 6 * 3600_000,                                       // 6시간씩 — 월요일 등 하루치(면허 행 수천 건)는 한 번 호출이 30초를 넘어 실행 한도에 걸렸음(2026-12-11)
   async fetch(from, to, ctx) {
     const items = await callAll(G2B, 'getBidPblancListInfoServc02', { inqryDiv: '1', inqryBgnDt: ymdhm(from), inqryEndDt: ymdhm(to), type: 'json' }, 999, 20, ctx)
     const ns = items.map((it) => g2bNotice(it, ctx))
