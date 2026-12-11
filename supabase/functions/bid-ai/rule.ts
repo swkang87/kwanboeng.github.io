@@ -4,7 +4,7 @@
 //   원칙: 애매하면 확정하지 않는다(ok = false → 판정 그대로 + 「규칙 판독: 확인 필요」). 틀리게 확정하는 것보다 보류가 낫다.
 //   회사 값 없음 — 보유 면허(ourCodes)·법인 지역(regions)·업종 사전(dict = bid_license_alias)은 호출하는 쪽이 DB 에서 읽어 넘긴다.
 
-export const RULE_VER = 'rule-v3'
+export const RULE_VER = 'rule-v4'
 
 export type DictRow = { norm: string; code: string; name: string }
 export type RuleCtx = { ourCodes: Set<string>; regions: string[]; dict: DictRow[]; names: Record<string, string> }
@@ -239,7 +239,8 @@ export function readRegion(body: string): RegOut {
 
 // ── 5. 공동수급 · 실적 · 그 밖(요약 카드용) ───────────────────
 export function readJoint(text: string): { allowed: string; method: string; evidence: string } {
-  const no = text.match(/[^\n]{0,60}(공동\s*(수급|도급|계약|이행)[^\n]{0,40}(불허|허용\s*하지\s*(않|아니)|허용\s*되지\s*(않|아니)|허용\s*안|불가|할\s*수\s*없|제한)|단독\s*(으로\s*)?(만\s*)?(입찰|참가)\s*(하여야|해야|만|가능))[^\n]{0,40}/)
+  // 불허는 좁게(rule-v4 — 공고문 공동도급 판독이 API 보다 우선하게 되어서): 「공동수급체 구성 제한」「공동이행으로 참여한 자는 … 할 수 없음」 같은 문장은 불허가 아님
+  const no = text.match(/[^\n]{0,60}(공동\s*(수급|도급|계약)[^\n]{0,15}(불허|허용\s*하지\s*(않|아니)|허용\s*되지\s*(않|아니)|허용\s*안\s*(함|됨|합)|불가(?!\s*(시|한\s*경우)))|단독\s*(으로\s*)?(만\s*)?(입찰|참가|이행)\s*(하여야|해야|만|함|합니다|하며))[^\n]{0,40}/)
   const yes = text.match(/[^\n]{0,60}(공동\s*(수급|도급)[^\n]{0,40}(허용(?!\s*(하지|되지|안|불가))|가능|할\s*수\s*있)|공동\s*이행\s*방식|분담\s*이행\s*방식|주\s*계약자\s*관리)[^\n]{0,40}/)
   const method = [/공동\s*이행/.test(text) ? '공동이행' : '', /분담\s*이행/.test(text) ? '분담이행' : '', /주\s*계약자/.test(text) ? '주계약자' : ''].filter(Boolean).join('·')
   if (no && !yes) return { allowed: '불허', method, evidence: clip(no[0]) }
