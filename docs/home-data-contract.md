@@ -71,8 +71,6 @@
 
 ## 직원 납품물(home-dashboard/) 반영 절차
 
-1. 납품 압축을 저장소 밖 빈 폴더에 풀어 먼저 읽는다(실행하지 않음).
-2. 검토: 금지 문법(`?.` 등 Babel 제약 — CLAUDE.md), 회사명·색·지역 하드코딩(→ `HOME_CONFIG`), 외부 호출(fetch·CDN·글꼴 — 허용 목록 밖 금지),
-   `innerHTML`(사용자 글자를 넣는 곳), 이 문서 밖 `HomeData` 사용·`HomeDataHost` 사용, Supabase 직접 호출.
-3. `home-dashboard/` 를 **통째로 교체**하고, 커밋 메시지에 납품 버전을 적는다(예: 「home-dashboard 납품 v0.3 반영」).
-4. 직원 환경 없이 저장소만으로 열리고 동작하는지 확인한다(가짜 HomeData 로도 열려야 함). Claude Code 가 언제든 직접 고칠 수 있어야 한다.
+2026-12-11 부터 절차 파일로 한다: `/home-dashboard-import`(`.claude/commands/home-dashboard-import.md` — 찾기·보관·검사·작업 폴더 반영·미리보기, 커밋 없음)
+→ 실장 확인 → `/home-dashboard-commit` 또는 「커밋해」(`.claude/commands/home-dashboard-commit.md`). 검사 = `scripts/check-home-dashboard.mjs`, 미리보기 = `scripts/preview.mjs`,
+반영 기록 = `docs/home-dashboard-imports.md`. 운영 화면은 `home-dashboard/` 의 `dashboard.jsx`·`dashboard.css`(·`assets/`)만 불러오고, 가짜 HomeData·시험 파일은 `home-dashboard/dev/`.

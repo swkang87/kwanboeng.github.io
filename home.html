@@ -82,6 +82,10 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
   .cal-lv{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1!important;}
   .cal-year-grid{grid-template-columns:repeat(2,1fr)!important;}
 }
+/* 홈 대시보드(home-dashboard/ — 직원 납품 모듈) 자리. 모듈 CSS 는 고치지 않고, ERP 안에 넣을 때 필요한 것만 여기서 (2026-12-11) */
+#home-dash .hd-dashboard{min-height:auto;}
+.legacy-head{display:flex;align-items:center;gap:8px;margin:8px 0 14px;font-size:12px;color:#64748b;}
+.legacy-head::after{content:'';flex:1;border-top:1px dashed #cbd5e1;}
 </style>
 <script src="config.js"></script>
 <script src="sysbar.js?v=2026121102"></script>
@@ -89,9 +93,13 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
+<!-- 홈 대시보드: home-data.js(HomeData — docs/home-data-contract.md) → home-dashboard/(직원 납품 화면, ?v= = 납품 버전) -->
+<script src="home-data.js?v=2026121101"></script>
+<link rel="stylesheet" href="home-dashboard/dashboard.css?v=1.0.0">
 </head>
 <body>
 <div id="app"></div>
+<script type="text/babel" data-presets="react" src="home-dashboard/dashboard.jsx?v=1.0.0"></script>
 <script type="text/babel" data-presets="react">
 const {useState,useEffect,useCallback,useMemo} = React;
 
@@ -160,7 +168,7 @@ const LoginScreen = Sysbar.createLoginComponent(React, { blockedRoles: [] });
 // ═══════════════════════════════════════════════════════
 // NoticeView
 // ═══════════════════════════════════════════════════════
-function NoticeView({user,teamName,readIds,onRead}){
+function NoticeView({user,teamName,readIds,onRead,openReq}){
   const [notices,setNotices]=useState([]);
   const [loading,setLoading]=useState(true);
   const [sel,setSel]=useState(null);
@@ -209,6 +217,16 @@ function NoticeView({user,teamName,readIds,onRead}){
       onRead(n.id);
     }
   };
+
+  // 대시보드 공지 카드를 누르면(openReq = {id, at}) 이 목록의 상세 창을 연다 — 읽음 표시·수정·삭제도 같은 창
+  useEffect(()=>{
+    if(!openReq||loading)return;
+    const n=notices.find(x=>String(x.id)===String(openReq.id));
+    if(n){openNotice(n);return;}
+    let alive=true;   // 목록에 아직 없으면(방금 올라온 공지) 한 건만 읽는다
+    getSb().from('notices').select('*').eq('id',openReq.id).maybeSingle().then(({data})=>{if(alive&&data)openNotice(data);});
+    return()=>{alive=false;};
+  },[openReq,loading]);
 
   if(loading)return<div className="empty">불러오는 중...</div>;
 
@@ -843,6 +861,42 @@ function CalendarView({user,teamName}){
 // ═══════════════════════════════════════════════════════
 const SysBar=Sysbar.createComponent(React);
 
+// ═══════════════════════════════════════════════════════
+// 홈 대시보드 자리 — home-dashboard/dashboard.jsx 의 window.HomeDashboard 를 이 칸에 붙인다
+//   데이터 = home-data.js(HomeData, 이 화면의 Supabase 클라이언트를 같이 씀). 화면을 떠나면(언마운트·pagehide) destroy(),
+//   뒤로 가기 캐시(bfcache)로 돌아오면 다시 붙인다.
+// ═══════════════════════════════════════════════════════
+function DashboardMount({onOpenNotice}){
+  const ref=React.useRef(null);
+  const cb=React.useRef(onOpenNotice);
+  cb.current=onOpenNotice;
+  const [err,setErr]=useState('');
+  useEffect(()=>{
+    let inst=null;
+    const mount=()=>{
+      if(inst||!ref.current)return;
+      try{
+        if(!window.HomeDashboard||!window.HomeData)throw new Error('홈 화면 모듈을 불러오지 못했습니다. 새로고침해 주세요.');
+        if(window.HomeDataHost)window.HomeDataHost.useClient(sb);
+        inst=window.HomeDashboard(ref.current,{onOpenNotice:id=>{if(cb.current)cb.current(id);}});
+        setErr('');
+      }catch(e){setErr((e&&e.message)||'홈 화면을 표시하지 못했습니다.');}
+    };
+    const unmount=()=>{if(inst){try{inst.destroy();}catch(e){}inst=null;}};
+    const onShow=e=>{if(e.persisted)mount();};
+    mount();
+    window.addEventListener('pagehide',unmount);
+    window.addEventListener('pageshow',onShow);
+    return()=>{window.removeEventListener('pagehide',unmount);window.removeEventListener('pageshow',onShow);unmount();};
+  },[]);
+  return(
+    <div>
+      {err&&<div style={{margin:'16px 20px',padding:'12px 16px',background:'#fef2f2',border:'1px solid #fecaca',borderRadius:10,color:'#b91c1c',fontSize:13}}>{err}</div>}
+      <div id="home-dash" ref={ref}/>
+    </div>
+  );
+}
+
 function App(){
   const initUser=(()=>{
     try{
@@ -929,6 +983,10 @@ function App(){
     setUser(null);
   };
 
+  // 대시보드 공지 카드 → 아래 공지 목록의 상세 창(onOpenNotice)
+  const [noticeReq,setNoticeReq]=useState(null);
+  const openNoticeFromDash=id=>setNoticeReq({id,at:Date.now()});
+
   const onRead=id=>{setReadIds(p=>{const s=new Set(p);s.add(id);return s;});setUnread(p=>Math.max(0,p-1));};
 
   if(!checked)return<div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',color:'#94a3b8',fontSize:13}}>로딩 중...</div>;
@@ -941,7 +999,7 @@ function App(){
         <p style={{margin:0,fontSize:9,lineHeight:'1.2',color:'#475569',letterSpacing:1,textTransform:'uppercase',fontWeight:600}}>{APP_CONFIG.COMPANY_EN}</p>
         <p style={{margin:0,fontSize:14,lineHeight:'1.3',fontWeight:800,color:'white',letterSpacing:-0.3}}>통합 홈</p>
       </div>
-      <div className="page">
+      <div className="page" style={appr&&appr.total>0?{paddingBottom:0}:{padding:0}}>
         {/* 결재 대기 알림 배너 — 종류별 줄, 누르면 그 결재 탭으로 */}
         {appr&&appr.total>0&&(
           <div className="appr-banner" style={{background:'#fffbeb',border:'1px solid #fde68a',borderRadius:10,padding:'10px 16px',marginBottom:20}}>
@@ -973,11 +1031,16 @@ function App(){
             ))}
           </div>
         )}
+      </div>
+      <DashboardMount onOpenNotice={openNoticeFromDash}/>
+      <div className="page">
+        {/* 기존 홈 기능 — 대시보드에 없는 것(공지 작성·수정·삭제·읽음 표시, 통합 달력). 어떻게 둘지 실장 결정 대기(2026-12-11) */}
+        <div className="legacy-head">공지 관리 · 통합 달력</div>
         <div className="sec-title">
           📢 공지사항
           {unread>0&&<span style={{background:'#ef4444',color:'#fff',fontSize:10,fontWeight:800,padding:'1px 7px',borderRadius:10}}>{unread}개 안 읽음</span>}
         </div>
-        <NoticeView user={user} teamName={teamName} readIds={readIds} onRead={onRead}/>
+        <NoticeView user={user} teamName={teamName} readIds={readIds} onRead={onRead} openReq={noticeReq}/>
         <div className="divider"/>
         <div className="sec-title">📅 통합 달력</div>
         <CalendarView user={user} teamName={teamName}/>

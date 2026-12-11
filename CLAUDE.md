@@ -110,6 +110,7 @@
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
   - 2.38.0 · 2026-12-11 · 공정관리 「외부 PM」 — 시스템 계정 없는 담당자(감리 등) 이름 칸 projects.pm_external_name(30자 · pm_id 와 둘 중 하나 · 변경 기록 「PM(외부)」) · PM 고르기 끝 「외부 인력(이름 직접 입력)」(등록·관리 탭 수정·수정 창) · 표시 「이름(외부)」(목록·상세·주간보고·전체 프로젝트·과거 용역·엑셀) · 계정 기능(참여인원·기여도·결재·알림)은 PM 없음과 같음 · 26-306 나재철 · 26-307 안병욱 이관(메모 앞머리 삭제)
+  - 3.0.0 · (공개 = 실장 확인 뒤 main 병합 때, 브랜치 release/3.0.0-home) · 홈 대시보드(직원 화면 모듈) 도입, 오늘 현황·투표·날씨, 연차 시간 연동 — 홈 대시보드 모듈 버전(home-dashboard v1.0.x, 직원 납품)과 ERP 버전은 별개다(모듈 버전은 docs/home-dashboard-imports.md)
   - 2.36.0 · 2026-12-10 · 자기 결재 방지(연차 최종 승인·반려·직접 승인 = 본인 건 불가 · 결재 숫자·푸시에서 본인 건 제외 · 기여도 본인 PM·참여 용역 최종 입력·확정 불가) + 관리자 「직원 화면으로 보기」 · 실장 계정 관리자 전환은 멈춤 조건(결재자 없어짐)으로 보류
   - 2.35.1 · 2026-12-10 · 입찰관리 보완1(첫 실수집) — LH 0건(EUC-KR 응답을 UTF-8 로 읽어 「용역」 거르기에 전부 빠짐) · 표준데이터 오류 07(조회 기간 = 하루 안) · 국방 상세로 면허·지역·하한율·예가범위·추정가격 · 출처별 시간 몫 · 시각 미상·금액 모름 표시 · 「확인 필요」 중 다른 시도만 보이는 공고 = 「지역 확인」 + 뒤로(bid_settings.near_regions) · 우리 업무 키워드 14개 추가
   - 2.35.0 · 2026-12-10 · 홈 대시보드 1차(데이터만 — 화면 교체는 다음 작업) — home-data.js(HomeData 규격 docs/home-data-contract.md) · DB home_prefs · staff_status(+기록) · polls·poll_options·poll_votes · 조회 함수 home_me·home_today·home_polls·home_poll_create · Edge Function weather(기상청 단기예보, 캐시 weather_cache 30분) · config WEATHER · 권한 키 home_manage
@@ -254,6 +255,14 @@
   **새 화면에서 PM 글자를 보일 때 `uName(p.pm_id)` 대신 `pmLabel(p, uName)`**. 새 등록 필수 검사 = 직원 PM 또는 외부 이름. 문구 = config **`PROJECT_PM`**.
 - 데이터: 26-306 나재철 · 26-307 안병욱(메모 맨 앞 「PM: ○○○(외부 · 시스템 계정 없음) · 」만 지움). 다른 프로젝트 메모에 「PM:」「담당:」 외부 이름 0건.
 - DB 저장소 밖 `security-fix/pm_external/`(02 스냅샷 · 03 적용 · 04 롤백(외부 이름을 메모 앞머리로 되돌린 뒤 칸 삭제) · 05 시험 18/18 · 06 롤백 왕복 · 07 기준 숫자 전후 같음, psql 적용이라 MCP 이주 목록에 없음). 헤드리스(가짜 DB) 36/36 `security-fix/pm_external/ui_test/`, 캡처 `pm_external/caps/`. 백업 `backup/project_20261211.html` · `config_20261211.js` · `CLAUDE_20261211_2.md`.
+
+### 홈 대시보드 첫 반영 — home-dashboard v1.0.0 + 반영 절차 (2026-12-11, ERP 3.0.0 준비 — 브랜치 `release/3.0.0-home`, 실장 확인 전 main 병합·푸시 금지)
+- **버전 두 가지는 별개**: ERP 버전(sysbar.js `APP_VERSION`, 이 브랜치 = 3.0.0 고정) ≠ 홈 대시보드 모듈 버전(home-dashboard v1.0.x, 직원 납품 — `home.html` 의 `home-dashboard/*?v=` · `docs/home-dashboard-imports.md`). 모든 화면 `sysbar.js?v=` 는 main 병합 때 새로 매긴다.
+- **직원 납품 화면 반영은 절차 파일로만**: `/home-dashboard-import`(`.claude/commands/home-dashboard-import.md` — 납품 폴더 경로는 그 파일 맨 위 한 줄) → 실장 미리보기 확인 → `/home-dashboard-commit` 또는 「커밋해」. 그 전에는 커밋·푸시 금지.
+  검사 `node scripts/check-home-dashboard.mjs <폴더>`(Babel = ERP 와 같은 standalone 7.24.7 을 `_btmp/` 에 받아 home.html SRI 로 확인 · 구문 트리 금지 문법 · config 값 하드코딩 · 규격 밖 HomeData · 문자 검사 `scripts/check_home_dashboard_text.py`), 미리보기 `node scripts/preview.mjs`(127.0.0.1:8080, `--stop`), 기록 `docs/home-dashboard-imports.md`.
+- **운영 화면이 불러오는 것** = `home-dashboard/dashboard.jsx`·`dashboard.css`(`?v=` = 납품 버전) + `home-data.js`. `home-dashboard/dev/`(가짜 HomeData·시험·캡처)는 불러오지 않는다. 납품 파일은 고치지 않고, ERP 안에 넣을 때 필요한 것은 home.html 쪽(`#home-dash .hd-dashboard{min-height:auto}`).
+- home.html: 로그인·왼쪽 메뉴·협력업체 이동·결재 배너 그대로 → `DashboardMount`(HomeDataHost.useClient(sb) 후 `window.HomeDashboard`, `pagehide`·언마운트 = destroy, bfcache `pageshow` = 다시 붙임) → 아래 「공지 관리 · 통합 달력」(기존 NoticeView·CalendarView 그대로, 공지 카드 클릭 = `NoticeView openReq` 로 기존 상세 창).
+- 시험: 헤드리스(가짜 DB) 25/25 `security-fix/home_dash_ui_test/`, DB 화면 흐름(출장·복귀, 투표 만들기·투표·마감·삭제 — 전부 롤백) 24/24 `security-fix/304_*`. 납품 원본 보관 `kbsys/backup/home-dashboard-deliveries/`. 백업 `backup/*_20261211.*`.
 
 ### 자기 결재 방지 + 관리자 「직원 화면으로 보기」 (2026-12-10, v2.36.0, sysbar.js `?v=2026121009`)
 - 작업지시서 「관리자 계정 통합」 중 **계정 role 전환은 보류**(멈춤 조건 — 관리팀 팀원 결재자·본인 연차 최종 승인자가 비상용 관리자 계정만 남음). 준비 SQL 저장소 밖 `security-fix/315_admin_merge_role_PREPARED_NOT_APPLIED.sql`, 판단은 `security-fix/report_latest.md`.

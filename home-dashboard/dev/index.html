@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- home-dashboard v1.0.0 · HomeData 가짜 구현을 연결하는 독립 시험 페이지입니다. -->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Dashboard · 시험 화면</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script>
+    // 실제 배포에서는 ERP가 이 설정과 HomeData를 제공합니다.
+    window.HOME_CONFIG = {
+      companyName: "WORKSPACE",
+      logoUrl: "",
+      primaryColor: "#3568c6",
+      weatherLabel: "선택한 지역",
+      mobileMaxWidth: 768
+    };
+  </script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script crossorigin="anonymous" src="https://unpkg.com/@babel/standalone@7.26.10/babel.min.js"></script>
+  <script src="home-data.mock.js"></script>
+</head>
+<body class="hd-demo-page">
+  <div id="home-dashboard" aria-label="업무 홈 대시보드"></div>
+  <noscript>이 시험 화면을 보려면 JavaScript를 사용할 수 있어야 합니다.</noscript>
+  <script type="text/babel" src="dashboard.jsx"></script>
+  <script type="text/babel">
+    // 공지의 실제 이동은 ERP에서 넘긴 콜백으로 처리합니다.
+    window.HomeDashboard(document.getElementById("home-dashboard"), {
+      onOpenNotice: function (id) {
+        window.alert("시험용 공지입니다. ERP에서 공지 " + id + "의 상세 화면을 연결하세요.");
+      }
+    });
+  </script>
+</body>
+</html>
