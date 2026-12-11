@@ -1,0 +1,18 @@
+{
+  "name": "bid-ai-test",
+  "version": "1.0.0",
+  "description": "입찰관리 bid-ai 함수 시험(가짜 Claude API · 공고문 글자 꺼내기)",
+  "scripts": {
+    "test": "node ai_test.mjs",
+    "extract": "node extract_test.mjs"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "cfb": "^1.2.2",
+    "esbuild": "^0.24.0",
+    "jszip": "^3.10.1"
+  },
+  "private": true
+}
