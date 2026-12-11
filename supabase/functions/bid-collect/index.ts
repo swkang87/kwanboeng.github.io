@@ -91,6 +91,11 @@ function xmlItems(text: string): Got {
   const tc = text.match(/<totalCount>(\d+)<\/totalCount>/)
   return { items, total: tc ? Number(tc[1]) : items.length }
 }
+// 「자료 없음」 응답(공공데이터포털 공통 오류 03 NODATA_ERROR — 그 기간에 새 공고가 없음) = 0건 성공(2026-12-11 보완2 — LH 가 이것으로 실패 처리돼 커서가 멈췄음)
+function noData(code: any, msg: any): boolean {
+  const c = String(code ?? '').trim(), m = String(msg ?? '')
+  return c === '03' || /NODATA|NO_DATA|데이터\s*없음|자료가\s*없|조회된\s*데이터가\s*없/i.test(m)
+}
 async function call(base: string, op: string, params: Record<string, string>): Promise<Got> {
   const q = new URLSearchParams({ serviceKey: KEY, ...params })
   let res: Response
@@ -109,6 +114,7 @@ async function call(base: string, op: string, params: Record<string, string>): P
   if (t.startsWith('<')) {
     const code = (t.match(/<returnReasonCode>([^<]*)</) || t.match(/<resultCode>([^<]*)</) || [])[1]
     const msg = (t.match(/<returnAuthMsg>([^<]*)</) || t.match(/<resultMsg>([^<]*)</) || t.match(/<errMsg>([^<]*)</) || [])[1]
+    if (noData(code, msg)) return { items: [], total: 0 }
     if (/OpenAPI_ServiceResponse|cmmMsgHeader/.test(t) || (code && !/^0+$/.test(code))) throw new Error('API 오류 ' + (code || res.status) + ' ' + (msg || '').slice(0, 80))
     return xmlItems(t)
   }
@@ -117,6 +123,7 @@ async function call(base: string, op: string, params: Record<string, string>): P
   const errObj = j['nkoneps.com.response.ResponseError'] || j.OpenAPI_ServiceResponse
   const head = (errObj && (errObj.header || errObj.cmmMsgHeader)) || (j.response && j.response.header) || j.header || null
   const rc = head && String(head.resultCode ?? head.returnReasonCode ?? '')
+  if (noData(rc, head && (head.resultMsg || head.returnAuthMsg))) return { items: [], total: 0 }
   if (errObj || (rc && !/^0+$/.test(rc))) throw new Error('API 오류 ' + (rc || res.status) + ' ' + String((head && (head.resultMsg || head.returnAuthMsg)) || '').slice(0, 80))
   const body = (j.response && j.response.body) || j.body || {}
   let items = body.items ?? []
