@@ -1,4 +1,9 @@
-// Supabase Edge Function: bid-ai — 입찰 공고문 AI 판독 (2026-12-11, 입찰관리 2단계)
+// Supabase Edge Function: bid-ai — 입찰 공고문 판독 (2026-12-11, 입찰관리 2단계 · 2단계-b 규칙 판독)
+//
+// 2단계-b(2026-12-11): Claude API 키를 넣지 않기로 함(승우 결정) → 예약 회차는 먼저 「규칙 판독」(rule.ts — 정규식, 비용 0)을 하고,
+//   AI 판독은 키(Secret ANTHROPIC_API_KEY)가 있고 설정이 켜져 있을 때만 한다(키가 없으면 「API 키 없음」으로 멈추지 않고 건너뜀). 코드는 남김.
+//   결과는 같은 표 bid_ai_reads — 칸 method('rule' | 'ai')로 구분. 규칙 판독은 PDF 도 글자를 꺼냄(extract.ts pdfText).
+//   규칙 판독 한 건 = 이 함수를 hook 토큰으로 다시 부른 요청 하나(action 'rule_one') — 요청마다 CPU 한도가 따로라 큰 공고문 몇 개로 회차 전체가 멈추지 않음.
 //
 // 목적: 나라장터 API 가 면허·지역을 비워 「면허 공고문 확인」·「확인 필요」로 남는 공고의 실제 참가자격을 공고문에서 읽어 판정을 확정한다.
 // 호출자 인증 (verify_jwt = false — 아래에서 직접 확인한다. bid-collect 와 같은 방식)
@@ -17,6 +22,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.2'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
 import { pickCandidates, pickTextCandidates, toDoc, sha256, MAX_BYTES, type Doc } from './extract.ts'
 import { callModel, normalize, priceOf, type Ctx } from './ai.ts'
+import { ruleRead, RULE_VER, type RuleCtx } from './rule.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -96,6 +102,106 @@ async function fetchDoc(atts: any[]): Promise<Picked> {
   return { error: errs.join(' | ').slice(0, 500), network: net === cands.length }
 }
 
+// ── 규칙 판독 ────────────────────────────────────────────────
+async function makeRuleCtx(ctx: Ctx): Promise<RuleCtx> {
+  const { data: al } = await admin.from('bid_license_alias').select('alias,alias_norm,code,source').in('source', ['doc', '*'])
+  const dict = (al || []).filter((a: any) => a.alias_norm && a.code).map((a: any) => ({ norm: String(a.alias_norm), code: String(a.code), name: String(a.alias) }))
+  return { ourCodes: ctx.ourCodes, regions: ctx.regions, dict, names: (ctx.st.license_names || {}) as Record<string, string> }
+}
+type TPicked = { doc: Doc; name: string; url: string } | { error: string; network: boolean }
+async function fetchText(atts: any[]): Promise<TPicked> {
+  const cands = pickTextCandidates(atts || []).slice(0, 3)
+  if (!cands.length) return { error: '공고문으로 보이는 첨부가 없음', network: false }
+  const errs: string[] = []
+  let net = 0
+  for (const c of cands) {
+    try {
+      const doc = await toDoc(await download(c.url), true)
+      return { doc, name: c.name, url: c.url }
+    } catch (e) {
+      const m = String((e as Error)?.message || e)
+      if (/HTTP 5|timeout|abort|network|connect|dns/i.test(m)) net++
+      errs.push(c.name + ': ' + m)
+    }
+  }
+  return { error: errs.join(' | ').slice(0, 500), network: net === cands.length }
+}
+async function readRule(noticeId: string, ctx: Ctx, rctx: RuleCtx, opts: { trigger: string; by?: string | null; force?: boolean; dry?: boolean; textMax?: number }): Promise<any> {
+  const { data: n, error } = await admin.from('bid_notices').select('id,source,notice_no,notice_ord,title,contract_method,award_method,attachments').eq('id', noticeId).maybeSingle()
+  if (error || !n) return { ok: false, error: '공고를 찾지 못했습니다.' }
+  const base = { notice_id: n.id, source: n.source, notice_no: n.notice_no, notice_ord: n.notice_ord, trigger: opts.trigger, requested_by: opts.by || null, method: 'rule', model: RULE_VER }
+  const got = await fetchText(n.attachments || [])
+  if ('error' in got) {
+    if (opts.dry) return { ok: false, notice_id: n.id, notice_no: n.notice_no, status: got.network ? 'failed' : 'nofile', error: got.error }
+    const status = got.network ? 'failed' : 'nofile'
+    await admin.from('bid_ai_reads').insert({ ...base, status, error: got.error })
+    await admin.rpc('bid_judge_notice', { p_id: n.id })
+    return { ok: false, notice_no: n.notice_no, status, error: got.error }
+  }
+  const { doc } = got
+  const hash = await sha256(doc.bytes)
+  const fileInfo = { file_name: got.name, file_url: got.url, file_type: doc.kind, file_bytes: doc.bytes.length, text_chars: doc.text ? doc.text.length : null, truncated: !!doc.truncated, input_hash: hash }
+  // 같은 공고문(같은 파일) + 같은 규칙 판 = 예전 결과를 다시 씀
+  if (!opts.force && !opts.dry) {
+    const { data: prev } = await admin.from('bid_ai_reads').select('id,status,result,ai_verdict,ai_reason,confidence,error')
+      .eq('input_hash', hash).eq('method', 'rule').eq('model', RULE_VER).in('status', ['ok', 'low']).order('created_at', { ascending: false }).limit(1)
+    if (prev && prev.length) {
+      const p = prev[0]
+      await admin.from('bid_ai_reads').insert({ ...base, ...fileInfo, status: p.status, result: p.result, ai_verdict: p.ai_verdict, ai_reason: p.ai_reason, confidence: p.confidence, error: p.error, reused_from: p.id })
+      await admin.rpc('bid_judge_notice', { p_id: n.id })
+      return { ok: true, notice_no: n.notice_no, status: p.status, reused: true }
+    }
+  }
+  const rr = ruleRead(doc.text || '', rctx, { title: n.title, contract_method: n.contract_method, award_method: n.award_method })
+  const R = rr.result
+  if (opts.dry) return { ok: true, notice_id: n.id, notice_no: n.notice_no, status: rr.ok ? 'ok' : 'low', ...fileInfo, result: R, text: opts.textMax ? (doc.text || '').slice(0, opts.textMax) : undefined }
+  const row = { ...base, ...fileInfo, status: rr.ok ? 'ok' : 'low', result: R, ai_verdict: R.verdict, ai_reason: String(R.verdict_reason || '').slice(0, 300), confidence: R.confidence, error: rr.ok ? null : R.low_reason }
+  const { error: insErr } = await admin.from('bid_ai_reads').insert(row)
+  if (insErr) {
+    // 결과를 못 넣으면 실패 줄만 남김(대상 함수가 2시간 뒤 3번까지만 다시 고름 — 같은 공고가 매 회차 자리를 차지하지 않게)
+    await admin.from('bid_ai_reads').insert({ ...base, ...fileInfo, status: 'failed', error: ('판독 결과를 저장하지 못했습니다: ' + insErr.message).slice(0, 300) })
+    return { ok: false, notice_no: n.notice_no, status: 'failed', error: '판독 결과를 저장하지 못했습니다: ' + insErr.message }
+  }
+  await admin.rpc('bid_judge_notice', { p_id: n.id })
+  return { ok: true, notice_no: n.notice_no, status: row.status, file_type: doc.kind }
+}
+
+// 규칙 판독 회차: 대상마다 이 함수를 다시 부름(요청마다 CPU 한도 따로) — 2개씩 동시에, 시간 몫 안에서
+//   Supabase 는 한 요청에서 이어진 함수 호출 수를 제한함(같은 trace 30번 남짓 → 「Rate limit exceeded for trace」) → 한 회차 RULE_PER_TICK 건만
+const RULE_BUDGET_MS = 105_000
+const RULE_PER_TICK = 25
+async function rulePass(t0: number, hook: string): Promise<any> {
+  const { data: tg, error } = await admin.rpc('bid_ai_targets', { p_limit: RULE_PER_TICK, p_method: 'rule' })
+  if (error) throw new Error('규칙 판독 대상을 읽지 못했습니다: ' + error.message)
+  const list = ((tg || []) as any[]).map((t) => t.notice_id)
+  const res: any[] = []
+  const self = URL_ + '/functions/v1/bid-ai'
+  let i = 0
+  let limited = false
+  async function worker() {
+    while (!limited && i < list.length && Date.now() - t0 < RULE_BUDGET_MS - 30_000) {
+      const id = list[i++]
+      let one: any = null
+      for (let k = 0; k < 2 && !(one && (one.ok || one.status === 'nofile' || one.status === 'low')); k++) {
+        try {
+          const r = await fetch(self, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hook-token': hook }, body: JSON.stringify({ action: 'rule_one', notice_id: id }), signal: AbortSignal.timeout(60_000) })
+          const j = await r.json().catch(() => ({}))
+          one = r.ok ? j : { ok: false, status: 'failed', error: 'HTTP ' + r.status + ' ' + String(j?.error || '').slice(0, 100) }
+        } catch (e) { one = { ok: false, status: 'failed', error: String((e as Error)?.message || e).slice(0, 150) } }
+        if (!one.ok && !one.status) one.status = 'failed'
+        if (/Rate limit exceeded/i.test(String(one.error || ''))) { limited = true; break }
+      }
+      if (limited && one.status === 'failed') break   // 한도 = 다음 회차에 같은 공고부터(실패로 세지 않음)
+      res.push(one)
+    }
+  }
+  await Promise.all([worker(), worker()])
+  const fails = res.filter((r) => r.status === 'failed')
+  return { targets: list.length, read: res.length, ok: res.filter((r) => r.status === 'ok').length, low: res.filter((r) => r.status === 'low').length,
+    nofile: res.filter((r) => r.status === 'nofile').length, failed: fails.length, limited,
+    errors: [...new Set(fails.map((r) => String(r.error || '').slice(0, 120)))].slice(0, 3), ms: Date.now() - t0, at: new Date().toISOString() }
+}
+
 async function readOne(noticeId: string, ctx: Ctx, opts: { trigger: string; by?: string | null; force?: boolean; dry?: boolean }): Promise<any> {
   const { data: n, error } = await admin.from('bid_notices').select('id,source,notice_no,notice_ord,title,attachments').eq('id', noticeId).maybeSingle()
   if (error || !n) return { ok: false, error: '공고를 찾지 못했습니다.' }
@@ -115,7 +221,7 @@ async function readOne(noticeId: string, ctx: Ctx, opts: { trigger: string; by?:
 
   // 같은 공고문(같은 파일)을 이미 읽었으면 다시 부르지 않음
   if (!opts.force) {
-    const { data: prev } = await admin.from('bid_ai_reads').select('*').eq('input_hash', hash).eq('status', 'ok').order('created_at', { ascending: false }).limit(1)
+    const { data: prev } = await admin.from('bid_ai_reads').select('*').eq('input_hash', hash).eq('method', 'ai').eq('status', 'ok').order('created_at', { ascending: false }).limit(1)
     if (prev && prev.length) {
       const p = prev[0]
       const row = { ...base, ...fileInfo, status: 'ok', model: p.model, models_tried: p.models_tried, result: p.result, ai_verdict: p.ai_verdict, ai_reason: p.ai_reason, confidence: p.confidence, reused_from: p.id }
@@ -156,14 +262,23 @@ async function readOne(noticeId: string, ctx: Ctx, opts: { trigger: string; by?:
   return { ok: !!final, notice_no: n.notice_no, status: row.status, id: ins?.id, model: used, file_type: doc.kind, tokens: [inT, outT], krw, error: row.error || undefined }
 }
 
-async function tick(): Promise<any> {
+async function tick(hook: string): Promise<any> {
   const t0 = Date.now()
   const ctx = await makeCtx()
+  // ① 규칙 판독(비용 0) — 늘
+  let rule: any = null
+  try { rule = await rulePass(t0, hook) } catch (e) { rule = { error: String((e as Error)?.message || e).slice(0, 200), at: new Date().toISOString() } }
+  // ② AI 판독 — 키가 있고 켜져 있을 때만(키가 없으면 「멈춤」이 아니라 건너뜀)
   let u = await usage()
+  if (!AKEY || !ctx.st.ai_enabled) {
+    const skip = !AKEY ? 'API 키 없음 — 사용 안 함' : '꺼짐(설정)'
+    await setState({ last_run_at: new Date().toISOString(), stopped: null, last_result: { read: 0, ai_skipped: skip, rule } })
+    return { ok: true, rule, ai_skipped: skip }
+  }
   const why = blocked(u, ctx.st)
-  if (why) { await setState({ last_run_at: new Date().toISOString(), stopped: why, last_result: { read: 0 } }); return { ok: true, stopped: why, read: 0 } }
+  if (why) { await setState({ last_run_at: new Date().toISOString(), stopped: why, last_result: { read: 0, rule } }); return { ok: true, rule, stopped: why, read: 0 } }
   const room = Math.max(0, Number(ctx.st.ai_daily_max) - Number(u.today || 0))
-  const { data: tg, error } = await admin.rpc('bid_ai_targets', { p_limit: Math.min(room, 8) })
+  const { data: tg, error } = await admin.rpc('bid_ai_targets', { p_limit: Math.min(room, 8), p_method: 'ai' })
   if (error) throw new Error('판독 대상을 읽지 못했습니다: ' + error.message)
   const res: any[] = []
   let stopped: string | null = null
@@ -177,8 +292,8 @@ async function tick(): Promise<any> {
   }
   const sum = { read: res.length, ok: res.filter((r) => r.status === 'ok').length, low: res.filter((r) => r.status === 'low').length,
     nofile: res.filter((r) => r.status === 'nofile').length, failed: res.filter((r) => !r.ok && r.status !== 'low' && r.status !== 'nofile').length, ms: Date.now() - t0 }
-  await setState({ last_run_at: new Date().toISOString(), stopped, last_result: sum })
-  return { ok: true, ...sum, stopped }
+  await setState({ last_run_at: new Date().toISOString(), stopped, last_result: { ...sum, rule } })
+  return { ok: true, ...sum, rule, stopped }
 }
 
 // ── 요청 처리 ─────────────────────────────────────────────────
@@ -202,6 +317,20 @@ Deno.serve(async (req) => {
         for (const id of ids) out.push(await readOne(id, ctx, { trigger: 'dry', dry: true }))
         return json(200, { ok: true, results: out })
       }
+      if (action === 'rule_one') {
+        // 예약 회차(rulePass)가 부르는 규칙 판독 한 건(저장함)
+        const id = String(body.notice_id || '')
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return json(400, { error: '공고 id 가 필요합니다.' })
+        const ctx = await makeCtx()
+        return json(200, await readRule(id, ctx, await makeRuleCtx(ctx), { trigger: 'cron', force: !!body.force }))
+      }
+      if (action === 'rule') {
+        // 시험용(hook 토큰 — DB 안에서만): 규칙 판독 결과만 돌려줌(저장 안 함), 4건까지 · text_max 면 글자 앞부분도
+        const ids = (Array.isArray(body.notice_ids) ? body.notice_ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 4)
+        const ctx = await makeCtx(); const rctx = await makeRuleCtx(ctx)
+        const out = await Promise.all(ids.map((id: string) => readRule(id, ctx, rctx, { trigger: 'dry', dry: true, textMax: Math.min(Number(body.text_max) || 0, 60000) })))
+        return json(200, { ok: true, results: out })
+      }
       if (action === 'text') {
         // 점검용(hook 토큰 — DB 안에서만): 글자 판독용 첫 공고문의 글자(앞 max 자). 저장하지 않음
         const ids = (Array.isArray(body.notice_ids) ? body.notice_ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 4)
@@ -220,7 +349,7 @@ Deno.serve(async (req) => {
         return json(200, { ok: true, results: out })
       }
       if (action !== 'tick') return json(400, { error: '알 수 없는 action 입니다.' })
-      return json(200, await tick())
+      return json(200, await tick(hook))
     }
 
     const auth = req.headers.get('Authorization') || ''
@@ -234,6 +363,14 @@ Deno.serve(async (req) => {
     const { data: me } = await admin.from('users').select('id,role').eq('auth_id', who.user.id).maybeSingle()
 
     if (action === 'status') return json(200, { ok: true, key: !!AKEY, usage: await usage() })
+    if (action === 'rule_read') {
+      // 화면 「규칙으로 다시 읽기」(관리자만, 비용 0)
+      if (me?.role !== 'admin') return json(403, { error: '공고문 다시 읽기는 관리자만 할 수 있습니다(예약 실행이 30분마다 읽습니다).' })
+      const id = String(body.notice_id || '')
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json(400, { error: '공고 id 가 필요합니다.' })
+      const ctx = await makeCtx()
+      return json(200, await readRule(id, ctx, await makeRuleCtx(ctx), { trigger: 'manual', by: me?.id, force: true }))
+    }
     if (action === 'read' || action === 'dry') {
       if (me?.role !== 'admin') return json(403, { error: '공고문 다시 읽기는 관리자만 할 수 있습니다(예약 실행이 30분마다 읽습니다).' })
       const id = String(body.notice_id || '')

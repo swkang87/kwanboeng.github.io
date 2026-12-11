@@ -18,6 +18,10 @@ export const MAX_CHARS = 150_000              // AI 에 보낼 글자 수 한도
 export function pickCandidates(atts: Att[]): Cand[] {
   const seen = new Set<string>()
   const out: Cand[] = []
+  // 나라장터는 「표준 공고서」(확장자 없음)와 첫 첨부가 같은 주소인 일이 있음 → 확장자 있는 이름을 남김
+  const named = new Map<string, Att>()
+  for (const a of atts || []) if (a && a.url && /\.[a-z0-9]{2,5}$/i.test(String(a.name || '').trim()) && !named.has(a.url)) named.set(a.url, a)
+  atts = (atts || []).map((a) => (a && a.url && named.has(a.url) ? named.get(a.url)! : a))
   for (const a of atts || []) {
     if (!a || !a.url || seen.has(a.url)) continue
     const name = String(a.name || '').trim()
@@ -65,7 +69,8 @@ function decodeXml(s: string): string {
     .replace(/&amp;/g, '&')
 }
 export function tidy(t: string): string {
-  return t.replace(/\r/g, '').replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  // NUL 등 제어 문자는 지움(Postgres jsonb 가 \u0000 을 받지 않음 — 저장 실패 원인이었음)
+  return t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\r/g, '').replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 export async function hwpxText(b: Uint8Array): Promise<string> {
