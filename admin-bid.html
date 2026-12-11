@@ -245,7 +245,8 @@ function NoticesView({ user, data, reload, isNew }) {
   const [showCx, setShowCx] = useState(false);
   const [dq, setDq] = useState({ q: '', org: '' });
   const reqRef = useRef(0);
-  useEffect(function() { var t = setTimeout(function() { setDq({ q: q, org: fOrg }); }, 350); return function() { clearTimeout(t); }; }, [q, fOrg]);
+  // 찾기 글자가 실제로 바뀐 때만(처음 열 때 같은 값으로 새 객체를 넣으면 목록을 한 번 더 불러 첫 응답을 버렸음 — 보완3)
+  useEffect(function() { if (q === dq.q && fOrg === dq.org) return; var t = setTimeout(function() { setDq({ q: q, org: fOrg }); }, 350); return function() { clearTimeout(t); }; }, [q, fOrg]);
 
   function params(offset) {
     var from = null, to = null, desc = false;
