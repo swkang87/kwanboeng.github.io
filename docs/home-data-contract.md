@@ -2,6 +2,7 @@
 
 > **이 문서가 규격의 원본이다.** 화면(`home-dashboard/`, 직원 납품)과 데이터(`home-data.js`, 저장소)가 이 규격만으로 맞물린다.
 > 규격을 바꾸려면 이 문서를 먼저 고치고, 직원 쪽 화면과 `home-data.js` 를 같이 맞춘다. (2026-12-10 1차, 직원과 공유한 규격 그대로)
+> 2026-12-12 추가(1.1.0 — 있던 것은 그대로): `getChatUnread()` · `subscribe` 의 `'chat'`. 「안 읽은 대화」 카드를 둘 수 있게 숫자만 열어 둔다(카드 화면은 홈 대시보드 담당).
 
 ## 공통
 
@@ -29,7 +30,8 @@
 | `removeOption(pollId, optionId)` | poll |
 | `closePoll(pollId)` | poll |
 | `deletePoll(pollId)` | `true` |
-| `subscribe(callback)` | 해제 함수. `callback({ type:'today'\|'poll'\|'notice'\|'event'\|'weather' })` |
+| `getChatUnread()` | `{ enabled, total, mentions, rooms:[{ projectId, name, mgmtNo, unread, mentions, member, lastAuthor, lastText, lastAt, url }] }` (2026-12-12 추가) |
+| `subscribe(callback)` | 해제 함수. `callback({ type:'today'\|'poll'\|'notice'\|'event'\|'weather'\|'chat' })` (`'chat'` 은 2026-12-12 추가) |
 
 ## 구현에서 정한 해석 (규격 변경 아님 — 화면이 알아 두면 좋은 것)
 
@@ -48,8 +50,13 @@
   후보는 투표당 2~20개, 같은 이름(대소문자·앞뒤 공백 무시) 불가. 마감된 투표는 다시 열 수 없다.
 - **isAdminTeam / canManage / canEdit** 은 화면 표시용이다. 실제 차단은 DB(RLS·트리거)가 한다.
   isAdminTeam = 권한 키 `home_manage`(기본 관리자 + 관리팀, 시스템 → 권한 탭에서 사람·부서별로 바꿀 수 있음).
+- **getChatUnread**(프로젝트 대화): `enabled:false` = 이 계정은 대화를 쓸 수 없음(공개 전 · 협력업체) — 카드를 숨기면 된다(오류 아님).
+  `total` = 참여 중인 방(알림 끈 방 제외)의 안 읽은 글 + 그 밖 방의 나를 부른 글 — 왼쪽 메뉴 「프로젝트 대화」 숫자와 같은 값(같은 1분 캐시).
+  `rooms` = 안 읽은 글이나 나를 부른 글이 있는 방만, 최근 글 순. `member` = 참여 중(알림 켬)이면 `unread` 를, 아니면 `mentions` 를 숫자로 보이면 된다.
+  `lastText` = 마지막 글 앞부분(파일이면 「📎 파일 이름」), `url` = 그 방 주소(`chat.html#p=…`). 카드에 쓰려면 `getPrefs` 의 카드 id 를 하나 더해야 한다(화면과 같이 정할 것).
 - **subscribe**: 출장 상태·투표는 실시간(Supabase Realtime). 공지·회사 일정·연차는 실시간이 아니다 — 날짜가 바뀔 때 `today`·`event`·`poll`,
   화면을 5분 넘게 가렸다가 다시 볼 때 다섯 가지 모두, 날씨는 30분마다 `weather` 를 보낸다. 같은 종류가 몰리면 0.25초에 한 번으로 묶는다.
+  `chat` = 안 읽은 대화 숫자가 바뀌었을 때(새 글은 실시간, 읽음 처리·다른 화면에서 다시 읽은 값 포함) — `getChatUnread()` 를 다시 부르면 된다.
 
 ## 화면을 붙이는 쪽(home.html)만 쓰는 것 — 규격 밖
 

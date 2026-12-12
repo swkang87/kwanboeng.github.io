@@ -16,7 +16,7 @@
   'use strict';
 
   var CFG = global.APP_CONFIG || {};
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';   // 1.1.0(2026-12-12) = getChatUnread · subscribe 'chat' 추가
   var CARD_IDS = ['greeting', 'weather', 'today', 'calendar', 'notice', 'poll'];
   var WIDTHS = ['half', 'full'];
   var HEIGHTS = ['compact', 'normal', 'tall'];
@@ -397,8 +397,15 @@
           .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_status' }, function () { emit('today'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'polls' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_options' }, function () { emit('poll'); })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, function () { emit('poll'); })
-          .subscribe();
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, function () { emit('poll'); });
+        // 프로젝트 대화(2026-12-12): 새 글이면 sysbar 숫자를 다시 읽는다 → 'sys-chat' → 아래에서 'chat'
+        var S = global.Sysbar;
+        if (S && S.chatAccess && S.chatAccess(me())) {
+          channel.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, function (p) {
+            if (p && p.new && p.new.kind !== 'system') { clearTimeout(timers._chatLoad); timers._chatLoad = setTimeout(function () { if (alive) S.refreshChatUnread(c); }, 1500); }
+          });
+        }
+        channel.subscribe();
       }, function () { /* 실시간 없이도 아래 타이머는 돈다 */ });
     }
     var day = todayK();
@@ -414,14 +421,36 @@
       hiddenAt = 0;
     }
     if (global.document) global.document.addEventListener('visibilitychange', onVis);
+    function onChat() { emit('chat'); }
+    global.addEventListener('sys-chat', onChat);
     return function unsubscribe() {
       if (!alive) return;
       alive = false;
       clearInterval(dayTimer); clearInterval(weatherTimer);
       Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
       if (global.document) global.document.removeEventListener('visibilitychange', onVis);
+      global.removeEventListener('sys-chat', onChat);
       if (channel && c) { try { c.removeChannel(channel); } catch (e) { /* 이미 닫힘 */ } }
     };
+  }
+
+  // ── 프로젝트 대화 안 읽은 수(2026-12-12 추가) — 「안 읽은 대화」 카드용. 규격 docs/home-data-contract.md getChatUnread ──
+  //   sysbar 의 같은 캐시(chat_unread_counts, 1분)를 쓴다 — 왼쪽 메뉴 숫자와 같은 값. 대화를 쓸 수 없는 사람(공개 전 · 협력업체)은 enabled:false(오류 아님)
+  function getChatUnread() {
+    var nl = needLogin(); if (nl) return nl;
+    var S = global.Sysbar, u = me();
+    var off = { enabled: false, total: 0, mentions: 0, rooms: [] };
+    if (!S || !S.chatAccess || !S.loadChatUnread || !S.chatAccess(u)) return Promise.resolve(off);
+    return S.loadChatUnread(sb()).then(function (d) {
+      if (!d) throw toError(null, '안 읽은 대화를 불러오지 못했습니다.');
+      return {
+        enabled: true, total: Number(d.total) || 0, mentions: Number(d.mentions) || 0,
+        rooms: (d.rooms || []).map(function (r) {
+          return { projectId: r.p, name: r.n || '', mgmtNo: r.no || '', unread: Number(r.u) || 0, mentions: Number(r.m) || 0,
+                   member: !!r.mb, lastAuthor: r.a || '', lastText: r.b || '', lastAt: isoK(r.at), url: 'chat.html#p=' + r.p };
+        }),
+      };
+    }, guard('안 읽은 대화를 불러오지 못했습니다.'));
   }
 
   // ── HOME_CONFIG ────────────────────────────────────────────
@@ -450,6 +479,7 @@
     getEvents: wrap(getEvents), getNotices: wrap(getNotices),
     listPolls: wrap(listPolls), createPoll: wrap(createPoll), vote: wrap(vote), unvote: wrap(unvote),
     addOption: wrap(addOption), removeOption: wrap(removeOption), closePoll: wrap(closePoll), deletePoll: wrap(deletePoll),
+    getChatUnread: wrap(getChatUnread),
     subscribe: subscribe,
   });
   global.HomeDataHost = Object.freeze({ VERSION: VERSION, useClient: useClient, buildHomeConfig: buildHomeConfig, normalizePrefs: normalizePrefs });
