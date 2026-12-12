@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+﻿﻿<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
@@ -12,12 +12,13 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121106"></script>
+<script src="sysbar.js?v=2026121201"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="contract-parser.js?v=2026102907"></script>
+<script src="chat-ui.js?v=2026121201"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -265,6 +266,16 @@ html.sys-m .pdm-x{width:44px;height:44px}
   .btn-sm{padding:4px 8px;font-size:10px}
   .admin-edit-grid{grid-template-columns:minmax(0,1fr)!important}.admin-edit-grid>*{min-width:0}
 }
+/* 프로젝트 대화(2026-12-12) — 상세 창 「대화」 탭 · 목록 안 읽은 숫자 */
+.pd-tabs{display:flex;gap:6px;margin-bottom:10px}
+.pd-tab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;font-size:13px;font-weight:700;color:#475569;cursor:pointer;font-family:inherit}
+.pd-tab.on{background:var(--theme,#0f172a);border-color:var(--theme,#0f172a);color:#fff}
+html.sys-m .pd-tab{height:40px}
+.pd-chat{height:min(68vh,640px);min-height:360px;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff}
+html.sys-m .pd-chat{height:calc(100dvh - 150px);min-height:320px}
+.chat-bdg{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:0 6px;border-radius:9px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:800;line-height:17px;vertical-align:2px;white-space:nowrap;cursor:pointer}
+.chat-bdg.at{background:#f59e0b}
+.pd-tab .chat-bdg{margin-left:0;vertical-align:0}
 </style>
 </head>
 <body>
@@ -634,13 +645,43 @@ function pnoBandForSave(form) { var f = pnoBandOf(form); if (f) return null; ret
 // 기존 배정을 덮어쓰지 않는 것이 이 헬퍼의 전제다. 이전 PM 도 건드리지 않는다.
 // 반환값은 supabase 쓰기 응답 형태라 호출부에서 Sysbar.writeFailed 로 그대로 판정할 수 있다.
 // (건너뛴 경우 { skipped:true } 는 error 가 없어 writeFailed 가 false 를 돌려준다.)
+//   예외(2026-12-12): 「대화 참여」(역할 'chat' — 대화에 글을 써서 들어온 사람)만 있으면 PM 으로 올린다.
 async function ensurePmMember(projectId, pmId) {
   if (!projectId || !pmId) return { skipped: true };
   const { data, error } = await sb.from('project_members')
-    .select('id').eq('project_id', projectId).eq('user_id', pmId).limit(1);
+    .select('id, role').eq('project_id', projectId).eq('user_id', pmId).limit(1);
   if (error) return { error: error };
-  if (data && data.length > 0) return { skipped: true };
+  if (data && data.length > 0) {
+    if (data[0].role === MEMBER_CHAT) return await sb.from('project_members').update({ role: 'pm' }).eq('id', data[0].id);
+    return { skipped: true };
+  }
   return await sb.from('project_members').insert({ project_id: projectId, user_id: pmId, role: 'pm' });
+}
+// ── 프로젝트 대화(2026-12-12) — 참여인원 역할 'chat' = 대화에 글을 써서 들어온 사람(DB 트리거가 넣음, 표시 config CHAT.MEMBER_ROLE_LABEL).
+//   알림만 받는 참여자다 — 「내 프로젝트」·주간보고 입력·프로젝트 수정 버튼 판정에는 쓰지 않는다(DB my_project_ids 도 뺀다).
+const MEMBER_CHAT = 'chat';
+const isWorkMember = (m) => !!m && m.role !== MEMBER_CHAT;
+const CHAT_CFG = (window.APP_CONFIG && APP_CONFIG.CHAT) || {};
+function memberRoleLabel(r) {
+  if (r === 'pm') return 'PM';
+  if (r === 'support') return '서포트';
+  if (r === 'contractor') return '기술지원';
+  if (r === MEMBER_CHAT) return CHAT_CFG.MEMBER_ROLE_LABEL || '대화 참여';
+  return r || '';
+}
+function memberRoleColor(r) {
+  if (r === 'pm') return 'var(--theme,#0f172a)';
+  if (r === 'contractor') return '#d97706';
+  if (r === MEMBER_CHAT) return CHAT_CFG.MEMBER_ROLE_COLOR || '#0891b2';
+  return '#64748b';
+}
+// 참여인원 추가 — 이미 「대화 참여」로 들어 있으면 새 줄을 넣지 않고 역할만 바꾼다(UNIQUE project_id + user_id).
+//   그 밖에 이미 있으면 null(호출부가 「이미 배정된 인원」 안내)
+async function addMemberRow(projectId, userId, role, members) {
+  const ex = (members || []).find(m => m.user_id === userId);
+  if (ex && ex.role !== MEMBER_CHAT) return null;
+  if (ex) return await sb.from('project_members').update({ role }).eq('id', ex.id).select();
+  return await sb.from('project_members').insert({ project_id: projectId, user_id: userId, role });
 }
 // PM 을 교체하면 이전 PM 은 참여인원에서 제거한다.
 // role='pm' 행만 지운다 — 이전 PM 이 서포트/기술지원으로도 배정돼 있다면 그 배정은
@@ -751,7 +792,28 @@ const PROJECT_INIT_VIEW = PJ_DEEP.tab;
 //   예전 「전체 프로젝트」 탭의 상세(공정·일정·참여인원·주간보고 이력·✏️ 프로젝트 수정 …)를 그대로 창으로 띄운다. 기능·권한은 ProjectDetail 그대로.
 //   여는 곳 = App 의 gp(id) 하나(전체 용역 · 주간보고 · 내 프로젝트 · 월간달력 · 예전 주소). 닫기 = ✕ · Esc · 바깥 누르기 · 휴대폰 뒤로(열 때 history 한 칸).
 //   창 안에서 저장하면 onChanged → 닫은 뒤 바탕 화면 데이터를 다시 읽는다. 휴대폰은 전체 화면.
-function ProjectDetailModal({ id, user, onClose, onChanged }) {
+// ── 프로젝트 대화 안 읽은 수(2026-12-12) — Sysbar 캐시(chat_unread_counts, 1분). 'sys-chat' 이벤트로 다시 그린다 ──
+function useChatTick() {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const f = () => setT(x => x + 1);
+    window.addEventListener('sys-chat', f);
+    return () => window.removeEventListener('sys-chat', f);
+  }, []);
+  return t;
+}
+const chatOk = (user) => !!(window.ChatUI && Sysbar.chatAccess && Sysbar.chatAccess(user));
+// 참여 중인 방 = 안 읽은 수, 아니면 나를 부른 수(@). onClick 이 있으면 누르면 대화 탭
+function ChatBadge({ pid, onClick }) {
+  const n = Sysbar.chatRoomBadge ? Sysbar.chatRoomBadge(pid) : 0;
+  if (!n) return null;
+  const r = Sysbar.chatRoomUnread(pid) || {};
+  const at = !r.mb;
+  return <span className={'chat-bdg' + (at ? ' at' : '')} title={at ? '나를 부른 대화' : '안 읽은 대화'}
+    role={onClick ? 'button' : undefined}
+    onClick={onClick ? (e) => { e.stopPropagation(); onClick(); } : undefined}>💬 {at ? '@' : ''}{n > 99 ? '99+' : n}</span>;
+}
+function ProjectDetailModal({ id, user, onClose, onChanged, initialTab }) {
   const ovRef = useRef(null);
   const downOnOv = useRef(false);
   useEffect(() => {
@@ -777,7 +839,7 @@ function ProjectDetailModal({ id, user, onClose, onChanged }) {
           <button type="button" className="pdm-x" aria-label="닫기" title="닫기 (Esc)" onClick={onClose}>✕</button>
         </div>
         <div className="pdm-body">
-          <ProjectDetail id={id} user={user} gb={onClose} inModal onChanged={onChanged} />
+          <ProjectDetail id={id} user={user} gb={onClose} inModal onChanged={onChanged} initialTab={initialTab} />
         </div>
       </div>
     </div>
@@ -851,11 +913,14 @@ function App() {
   // ── 탭 마운트 유지 (한번 방문한 탭은 display:none으로 유지) ──
   const [mountedTabs, setMountedTabs] = useState(() => new Set(['mine', PROJECT_INIT_VIEW]));
   // 상세 창 열기(2026-12-11) — 탭을 옮기지 않고 지금 화면 위에 창. history 한 칸(주소 인자 생략 = #탭 유지) → 휴대폰 뒤로 = 창 닫기
-  const gp = (id) => {
+  //   tab = 'chat' 이면 상세 창을 「대화」 탭으로 연다(목록의 💬 숫자 · 「대화」 단추, 2026-12-12)
+  const [detailTab, setDetailTab] = useState('info');
+  const gp = (id, tab) => {
     if (!id) return;
     const st = history.state;
     if (st && st.detail) history.replaceState({ view: viewRef.current, detail: id }, '');   // 창 안에서 다른 프로젝트로 = 같은 칸
     else history.pushState({ view: viewRef.current, detail: id }, '');
+    setDetailTab(tab === 'chat' ? 'chat' : 'info');
     setDetailId(id);
   };
   const closeDetail = () => {
@@ -1025,7 +1090,7 @@ function App() {
       </div>
 
       {/* 공용 프로젝트 상세 창 — 어느 탭에서 열어도 같은 창 */}
-      {detailId && <ProjectDetailModal key={detailId} id={detailId} user={user} onClose={closeDetail} onChanged={() => { detailChanged.current = true; }} />}
+      {detailId && <ProjectDetailModal key={detailId} id={detailId} user={user} initialTab={detailTab} onClose={closeDetail} onChanged={() => { detailChanged.current = true; }} />}
 
     </div>
   );
@@ -1174,6 +1239,7 @@ function WeeklyReport({ gp, user, scrollY, setScrollY, appData }) {
   const memberPidsByUser = useMemo(() => {
     const m = new Map();
     for (const mb of allMembers) {
+      if (!isWorkMember(mb)) continue;   // 대화 참여는 주간보고 입력 권한이 아님(2026-12-12)
       let s = m.get(mb.user_id);
       if (!s) { s = new Set(); m.set(mb.user_id, s); }
       s.add(mb.project_id);
@@ -2057,6 +2123,8 @@ const PA_EMPTY = { id: null, mgmt_no: '', band: '', contract_date: '', date_prec
 const PA_LOG_FIELDS = { mgmt_no: '관리번호', year: '연도', band: '구분', contract_date: '계약일', date_precision: '날짜 정밀도', name: '용역명', client: '발주처', amount: '계약금액', pm_name: '담당자', end_date: '준공일', category_note: '원래 구분', source: '출처', memo: '확인 메모', contract_method: '계약방식', g2b_contract_no: '나라장터 계약번호' };
 
 function ArchiveView({ gp, user, appData }) {
+  useChatTick();
+  const canChatList = chatOk(user);
   const canEdit = Sysbar.can(PA_PERM);
   const [arch, setArch] = useState([]);
   const [amounts, setAmounts] = useState({});
@@ -2249,7 +2317,7 @@ function ArchiveView({ gp, user, appData }) {
                 <td>{r.band && <Bd bg={CAT_COLOR[r.band] || '#7c3aed'} sm>{r.band}</Bd>}</td>
                 <td>{r.src === 'system' ? <Bd bg={STATUS_COLOR[r.status] || '#64748b'} sm>{r.status}</Bd> : <span className="pa-st">{r.status}</span>}</td>
                 <td><PcmTag m={r.contract_method} /></td>
-                <td className="pa-name">{r.name}{r.src === 'system' && r.year != null && r.year <= PA_UNTIL_Y && <span className="pa-badge" title="공정관리에 등록된 용역 — 누르면 상세 창">{PA.SYSTEM_BADGE || '공정관리'}</span>}</td>
+                <td className="pa-name">{r.name}{r.src === 'system' && r.year != null && r.year <= PA_UNTIL_Y && <span className="pa-badge" title="공정관리에 등록된 용역 — 누르면 상세 창">{PA.SYSTEM_BADGE || '공정관리'}</span>}{canChatList && r.src === 'system' && <ChatBadge pid={r.id} onClick={() => gp(r.id, 'chat')} />}</td>
                 <td>{r.client}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{r.pm_name}</td>
                 {canEdit && <td className="num r">{paWon(r.amount)}</td>}
@@ -2323,8 +2391,12 @@ function ArchiveView({ gp, user, appData }) {
 }
 
 // ─── Project Detail ───
-function ProjectDetail({ id, user, gb, inModal, onChanged }) {
+function ProjectDetail({ id, user, gb, inModal, onChanged, initialTab }) {
   const changed = () => { if (onChanged) onChanged(); };
+  // 「대화」 탭(프로젝트 대화, 2026-12-12) — 대화를 쓸 수 있는 사람만(config CHAT.ENABLED · 직원). 공개 전에는 관리자 미리보기
+  const canChatHere = chatOk(user);
+  const [dTab, setDTab] = useState(canChatHere && initialTab === 'chat' ? 'chat' : 'info');
+  useChatTick();
   const [project, setProject] = useState(null);
   const [members, setMembers] = useState([]);
   const [events, setEvents] = useState([]);
@@ -2398,11 +2470,28 @@ function ProjectDetail({ id, user, gb, inModal, onChanged }) {
     );
   };
 
+  const chatTabs = canChatHere ? (
+    <div className="pd-tabs" role="tablist" aria-label="상세 보기">
+      <button type="button" role="tab" aria-selected={dTab === 'info'} className={'pd-tab' + (dTab === 'info' ? ' on' : '')} onClick={() => setDTab('info')}>📋 상세</button>
+      <button type="button" role="tab" aria-selected={dTab === 'chat'} className={'pd-tab' + (dTab === 'chat' ? ' on' : '')} onClick={() => setDTab('chat')}>💬 대화 <ChatBadge pid={p.id} /></button>
+    </div>
+  ) : null;
+  if (canChatHere && dTab === 'chat') return (
+    <div>
+      {chatTabs}
+      <div className="pd-chat">
+        <ChatUI.NoticeGate sb={sb} user={user}>
+          <ChatUI.Room sb={sb} user={user} project={p} embedded />
+        </ChatUI.NoticeGate>
+      </div>
+    </div>
+  );
   return (
     <div>
+      {chatTabs}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
         {!inModal && <button className="btn btn-secondary btn-sm" onClick={gb}>← 목록</button>}
-        {(user?.role === 'admin' || project?.pm_id === user?.id || members.some(m => m.user_id === user?.id)) && (
+        {(user?.role === 'admin' || project?.pm_id === user?.id || members.some(m => m.user_id === user?.id && isWorkMember(m))) && (
           <button className="btn btn-success btn-sm" onClick={() => setEditModal('report')}>📝 주간보고 입력</button>
         )}
         {(user?.role === 'admin' || members.some(m => m.user_id === user?.id && m.role === 'pm')) && (
@@ -2430,7 +2519,7 @@ function ProjectDetail({ id, user, gb, inModal, onChanged }) {
             (() => {
               const isPM = user?.role === 'admin' || p.pm_id === user?.id;
               const visible = members.filter(m => isPM || m.role !== 'contractor');
-              return visible.map(m => uName(m.user_id)).join(', ') || '—';
+              return visible.map(m => uName(m.user_id) + (m.role === MEMBER_CHAT ? '(' + memberRoleLabel(m.role) + ')' : '')).join(', ') || '—';
             })()
           }</strong></div>
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>현재 공정률</span><br/><PBar pct={lp} w={110} /></div>
@@ -2560,6 +2649,8 @@ function ProjectDetail({ id, user, gb, inModal, onChanged }) {
 
 // ─── My Projects (PM/Support input) ───
 function MyProjects({ user, gp, appData, refreshKey }) {
+  useChatTick();
+  const canChatList = chatOk(user);
   const [myProjects, setMyProjects] = useState([]);
   const [users, setUsers] = useState([]);
   const [reports, setReports] = useState([]);
@@ -2611,7 +2702,7 @@ function MyProjects({ user, gp, appData, refreshKey }) {
     ]);
     const usData = us.data || [];
     const rpData = rp.data || [];
-    const mbData = memberProjs.data || [];
+    const mbData = (memberProjs.data || []).filter(isWorkMember);   // 대화 참여(역할 'chat')는 내 프로젝트가 아님(2026-12-12)
     let allMine;
     if (user.role === 'admin') {
       const { data: all } = await sb.from('projects').select('*, completed_at').order('name');
@@ -2697,7 +2788,7 @@ function MyProjects({ user, gp, appData, refreshKey }) {
                   <Bd bg={STATUS_COLOR[p.status]}>{p.status}</Bd>
                   {amPM && <Bd bg="var(--theme,#0f172a)">PM</Bd>}
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', marginBottom: 2, cursor: 'pointer' }} onClick={() => gp(p.id)}>{p.name}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', marginBottom: 2, cursor: 'pointer' }} onClick={() => gp(p.id)}>{p.name}{canChatList && <ChatBadge pid={p.id} onClick={() => gp(p.id, 'chat')} />}</div>
                 <div style={{ fontSize: 11, color: '#64748b' }}>{p.client} · {fs(p.start_date)} ~ {fs(p.end_date)}</div>
                 {ne && <div style={{ fontSize: 11, color: ec(ne.type).tx, marginTop: 2 }}>{EV_ICON[ne.type]} 다음: {ne.title} ({fs(ne.event_date)})</div>}
               </div>
@@ -2723,6 +2814,7 @@ function MyProjects({ user, gp, appData, refreshKey }) {
               <button className="btn btn-secondary btn-sm" onClick={() => gp(p.id)}>
                 🔍 상세보기
               </button>
+              {canChatList && <button className="btn btn-secondary btn-sm" onClick={() => gp(p.id, 'chat')}>💬 대화</button>}
             </div>
           </div>
         );
@@ -2931,7 +3023,8 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
   const addMember = async () => {
     if (!newMUser) return;
     setMLoading(true);
-    const addRes = await sb.from('project_members').insert({ project_id: project.id, user_id: newMUser, role: newMRole });
+    const addRes = await addMemberRow(project.id, newMUser, newMRole, members);   // 「대화 참여」면 역할만 바꿈(2026-12-12)
+    if (!addRes) { setMLoading(false); alert('이미 배정된 인원입니다.'); return; }
     if (Sysbar.writeFailed(addRes, '팀원 추가')) { setMLoading(false); return; }
     setNewMUser(''); await loadMembers(); setMLoading(false);
   };
@@ -3034,7 +3127,7 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
           : members.map(m => (
             <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 10px', background: '#f8fafc', borderRadius: 6, marginBottom: 4 }}>
               <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{uName(m.user_id)}</span>
-              <Bd bg={m.role==='pm'?'var(--theme,#0f172a)':m.role==='contractor'?'#d97706':'#64748b'}>{m.role==='pm'?'PM':m.role==='contractor'?'기술지원':'서포트'}</Bd>
+              <Bd bg={memberRoleColor(m.role)}>{memberRoleLabel(m.role)}</Bd>
               <button className="btn btn-danger btn-sm" onClick={() => removeMember(m.id)} disabled={mLoading}>제거</button>
             </div>
           ))
@@ -3815,9 +3908,9 @@ function MemberAssign({ projects, users, onSaved }) {
   const addMember = async (userId, role) => {
     if (!selPid || !userId) return;
     const exists = members.find(m => m.user_id === userId);
-    if (exists) { alert('이미 배정된 인원입니다.'); return; }
+    if (exists && exists.role !== MEMBER_CHAT) { alert('이미 배정된 인원입니다.'); return; }
     setLoading(true);
-    const maRes = await sb.from('project_members').insert({ project_id: selPid, user_id: userId, role });
+    const maRes = await addMemberRow(selPid, userId, role, members);   // 「대화 참여」면 역할만 바꿈(2026-12-12)
     if (Sysbar.writeFailed(maRes, '인원 배정')) { setLoading(false); return; }
     await loadMembers(selPid);
     onSaved();
@@ -3855,7 +3948,7 @@ function MemberAssign({ projects, users, onSaved }) {
               members.map(m => (
                 <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 10px', background: '#f8fafc', borderRadius: 6, marginBottom: 4 }}>
                   <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{uName(m.user_id)}</span>
-                  <Bd bg={m.role==='pm'?'var(--theme,#0f172a)':m.role==='contractor'?'#d97706':'#64748b'}>{m.role==='pm'?'PM':m.role==='support'?'서포트':'기술지원'}</Bd>
+                  <Bd bg={memberRoleColor(m.role)}>{memberRoleLabel(m.role)}</Bd>
                   <button className="btn btn-danger btn-sm" onClick={() => removeMember(m.id)} disabled={loading}>제거</button>
                 </div>
               ))
@@ -4023,7 +4116,6 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
   const PM_ORDER_A = ['김병용','장용기','박호진','윤종수','이규민'];
   const pmOrderA = (pmId) => { const n = uName(pmId); const i = PM_ORDER_A.indexOf(n); return i >= 0 ? i : 99; };
   const catOrderA = (c) => c === '사급' ? 0 : c === '관급' ? 1 : 2;
-  const ROLE_DISPLAY = { pm: 'PM', support: '서포트', contractor: '기술지원' };
 
   const base = projects.filter(p =>
     filterText === '' || p.name.includes(filterText) ||
@@ -4047,9 +4139,9 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
   const selectProject = (pid) => { setSelPid(pid); loadMembers(pid); };
   const addMember = async () => {
     if (!selPid || !newMUser) return;
-    if (members.find(m => m.user_id === newMUser)) { alert('이미 배정된 인원입니다.'); return; }
+    if (members.find(m => m.user_id === newMUser && m.role !== MEMBER_CHAT)) { alert('이미 배정된 인원입니다.'); return; }
     setMLoading(true);
-    const admAddRes = await sb.from('project_members').insert({ project_id: selPid, user_id: newMUser, role: newMRole });
+    const admAddRes = await addMemberRow(selPid, newMUser, newMRole, members);   // 「대화 참여」면 역할만 바꿈(2026-12-12)
     if (Sysbar.writeFailed(admAddRes, '인원 배정')) { setMLoading(false); return; }
     await loadMembers(selPid); setNewMUser(''); setMLoading(false); onSaved();
   };
@@ -4097,7 +4189,7 @@ function AdminProjectEdit({ projects, users, onSaved, userId }) {
             {members.map(m => (
               <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', background: '#f8fafc', borderRadius: 5, marginBottom: 4 }}>
                 <span style={{ flex: 1, fontSize: 12, fontWeight: 600 }}>{uName(m.user_id)}</span>
-                <Bd bg={m.role==='pm'?'var(--theme,#0f172a)':m.role==='contractor'?'#d97706':'#64748b'}>{ROLE_DISPLAY[m.role]||m.role}</Bd>
+                <Bd bg={memberRoleColor(m.role)}>{memberRoleLabel(m.role)}</Bd>
                 <button className="btn btn-danger btn-sm" onClick={() => removeMember(m.id)} disabled={mLoading}>제거</button>
               </div>
             ))}
