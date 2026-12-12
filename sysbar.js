@@ -114,6 +114,8 @@
   var SYS_MENUS = [
     { key:'home',    icon:'🏠', svg:'home',    label:'메인메뉴', url:'home.html' },
     { key:'project', icon:'📊', svg:'project', label:'공정관리', url:'project.html' },
+    // 프로젝트 대화(2026-12-12): 하위 없음. config CHAT.ENABLED 가 false 면 숨김(관리자가 chat.html 을 주소로 열었을 때만 그 화면에서 보임) — chatShown()
+    { key:'chat',    icon:'💬', svg:'chat',    label:((global.APP_CONFIG && global.APP_CONFIG.CHAT && global.APP_CONFIG.CHAT.MENU_LABEL) || '프로젝트 대화'), url:'chat.html', chat:true },
     { key:'leave',   icon:'📅', svg:'cal',     label:'연차관리', url:'leave.html'   },
     { key:'worklog', icon:'📝', svg:'note',    label:'업무관리', url:'worklog.html' },
     // 서류작성(2026-11-30): 하위 = SECTION_TABS.docs(서류별 권한 키). 볼 수 있는 하위 탭이 하나도 없으면 메뉴 자체를 숨긴다(hideEmpty)
@@ -220,7 +222,7 @@
   function guestMenus() {
     var g = (global.APP_CONFIG && global.APP_CONFIG.GUEST) || {};
     var hidden = Array.isArray(g.HIDDEN_MENUS) ? g.HIDDEN_MENUS : ['admin'];
-    return SYS_MENUS.filter(function(m) { return hidden.indexOf(m.key) < 0; });
+    return SYS_MENUS.filter(function(m) { return hidden.indexOf(m.key) < 0 && (!m.chat || chatEnabled()); });
   }
 
   // ── 프로젝트 상태 (2026-12-01 「계약취소」) — 값·색은 config PROJECT_STATUS, 화면은 이 함수로만 판정 ──
@@ -324,7 +326,7 @@
   function _ssGet(k) { try { var v = sessionStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e) { return null; } }
   function _ssSet(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
   var APPR_KEY  = _prefix + '_approvals';   // 연차 결재 대기 건수(my_pending_approvals) — 아래 loadApprovals
-  function clearPerms() { _ssSet(PERMS_KEY, null); _ssSet(VIEW_KEY, null); _ssSet(APPR_KEY, null); }
+  function clearPerms() { _ssSet(PERMS_KEY, null); _ssSet(VIEW_KEY, null); _ssSet(APPR_KEY, null); _ssSet(_prefix + '_chat_unread', null); }
   function _me() { try { return Auth.getSession(); } catch(e) { return null; } }
   function _realPerms() {
     var c = _ssGet(PERMS_KEY), u = _me();
@@ -445,9 +447,76 @@
   }
   function refreshApprovals(sbClient) { return loadApprovals(sbClient, true); }
 
+  // ── 프로젝트 대화 (2026-12-12) — 켜짐 판정 · 안 읽은 수 ──
+  //   켜짐 = config CHAT.ENABLED(3.0.0 공개 때 true). 쓸 수 있는 사람 = 직원(협력업체 제외 — DB 는 활성 직원만 통과시킨다).
+  //   ENABLED 가 false 면 관리자만 chat.html 을 주소로 열어 미리 본다(chatPreview) — 왼쪽 메뉴·대화 탭·숫자는 그 밖에는 안 보임.
+  //   안 읽은 수 = DB chat_unread_counts() → { total, mentions, rooms:[{p, u, m, n, no, a, b, at, mb}] }
+  //     total = 참여 중인 방(나가기 안 함)의 안 읽은 글 + 그 밖 방의 나를 부른 글, rooms = 안 읽은 글·멘션이 있는 방만(u = 안 읽은 수, m = 멘션 수, mb = 참여 중).
+  //   결재 대기와 같이 이 창 sessionStorage 1분 캐시, 바뀌면 'sys-chat' 이벤트(왼쪽 메뉴·공정관리 목록·홈이 다시 그림).
+  var CHAT_KEY = _prefix + '_chat_unread';
+  var CHAT_TTL = 60000;
+  var _chatInflight = null;
+  function _chatCfg() { return (global.APP_CONFIG && global.APP_CONFIG.CHAT) || {}; }
+  function chatEnabled() { return _chatCfg().ENABLED === true; }
+  function _chatUserOk(u) { return !!(u && u.id && u.role && u.role !== 'contractor'); }
+  function chatOn(u) { u = u || _me(); return chatEnabled() && _chatUserOk(u); }
+  function chatPreview(u) { u = u || _me(); return !chatEnabled() && _chatUserOk(u) && u.role === 'admin'; }
+  // 이 화면에서 대화를 쓸 수 있는가(공개 뒤 직원 · 공개 전에는 관리자 미리보기)
+  function chatAccess(u) { return chatOn(u) || chatPreview(u); }
+  function chatLabel() { return _chatCfg().MENU_LABEL || '프로젝트 대화'; }
+  function chatUnread() {
+    var c = _ssGet(CHAT_KEY), u = _me();
+    if (!c || !u || c.uid !== u.id) return null;
+    return c.data || null;
+  }
+  // 방 하나의 숫자 { u, m, mb } — 없으면 null
+  function chatRoomUnread(pid) {
+    var d = chatUnread();
+    if (!d || !d.rooms || !pid) return null;
+    for (var i = 0; i < d.rooms.length; i++) if (d.rooms[i].p === pid) return d.rooms[i];
+    return null;
+  }
+  // 목록에 보일 숫자: 참여 중이면 안 읽은 수, 아니면 나를 부른 수
+  function chatRoomBadge(pid) {
+    var r = chatRoomUnread(pid);
+    if (!r) return 0;
+    return r.mb ? (r.u || 0) : (r.m || 0);
+  }
+  function loadChatUnread(sbClient, force) {
+    var u = _me();
+    if (!sbClient || !sbClient.rpc || !chatAccess(u)) return Promise.resolve(chatUnread());
+    var c = _ssGet(CHAT_KEY);
+    if (!force && c && c.uid === u.id && (Date.now() - c.at) < CHAT_TTL) return Promise.resolve(c.data);
+    if (_chatInflight && _chatInflight.uid === u.id && !force) return _chatInflight.p;
+    var p = sbClient.rpc('chat_unread_counts').then(function(r) {
+      if (r.error || !r.data) { logError(r.error, '안 읽은 대화 조회'); return chatUnread(); }
+      var now = _me();
+      if (!now || now.id !== u.id) return chatUnread();
+      _ssSet(CHAT_KEY, { uid: u.id, at: Date.now(), data: r.data });
+      try { global.dispatchEvent(new Event('sys-chat')); } catch(e) {}
+      return r.data;
+    }, function(err) { logError(err, '안 읽은 대화 조회'); return chatUnread(); });
+    _chatInflight = { uid: u.id, p: p };
+    p.then(function() { _chatInflight = null; }, function() { _chatInflight = null; });
+    return p;
+  }
+  function refreshChatUnread(sbClient) { return loadChatUnread(sbClient, true); }
+  // 대화 화면이 읽음 처리한 직후 — 서버를 다시 부르지 않고 캐시에서 그 방 숫자만 뺀다(다음 1분 캐시 갱신 때 서버 값으로 맞춰짐)
+  function chatMarkSeen(pid) {
+    var c = _ssGet(CHAT_KEY), u = _me();
+    if (!c || !u || c.uid !== u.id || !c.data || !c.data.rooms) return;
+    var d = c.data, hit = null;
+    d.rooms = d.rooms.filter(function(r) { if (r.p === pid) { hit = r; return false; } return true; });
+    if (!hit) return;
+    d.total = Math.max(0, (d.total || 0) - (hit.mb ? (hit.u || 0) : (hit.m || 0)));
+    d.mentions = Math.max(0, (d.mentions || 0) - (hit.m || 0));
+    _ssSet(CHAT_KEY, c);
+    try { global.dispatchEvent(new Event('sys-chat')); } catch(e) {}
+  }
+
   // ── 데스크탑 앱(Tauri) 안에서만 — 연차 결재 대기 알림 · 로그인 유지 (2026-11-02) ──
   //   앱이 아니면(일반 브라우저) 아래 함수는 모두 아무것도 하지 않는다(서버 호출 없음).
-  //   앱 판정 = 앱이 넣는 window.__TAURI__.core.invoke. 앱 쪽 명령은 desk_config · desk_notify · desk_badge · desk_open_files 넷뿐.
+  //   앱 판정 = 앱이 넣는 window.__TAURI__.core.invoke. 앱 쪽 명령은 desk_config · desk_notify · desk_badge · desk_open_files 넷 + 3.0.0 대화 첨부 desk_chat_attach · desk_chat_open(chat-ui.js — 기능 확인 후에만 부름).
   //   ① 감시: pollSeconds(앱 설정)마다 my_pending_approvals() 를 다시 읽고(캐시도 갱신), 직전 값(localStorage)보다
   //      팀원 결재 · 최종 승인 · 취소 요청 중 늘어난 것이 있으면 알림 1건(이름·사유 없음). 직전 값이 없으면(첫 실행) 대기 건이 있을 때 한 번.
   //      한 창에 하나. 「다른 부서로 보기」 중에는 건너뜀. 창이 트레이에 숨어 타이머가 늦어져도 앱이 같은 주기로 __kbDeskTick() 을 부른다.
@@ -527,6 +596,43 @@
     if (!parts.length) return;
     _deskInvoke('desk_notify', { title: '연차 결재 요청', body: parts.join(' · '), path: 'leave.html#' + tab });
   }
+  // 프로젝트 대화(2026-12-12): 같은 감시 주기에 안 읽은 수를 다시 읽고, 방마다 직전 값(localStorage)보다 늘었으면 알림.
+  //   참여 중인 방 = 안 읽은 글이 늘었을 때, 그 밖 방 = 나를 부른 글이 늘었을 때. 지금 화면에 열려 있는 방(__kbChatActiveRoom)은 건너뜀.
+  //   직전 값이 없으면(첫 실행·다른 계정) 안 읽은 것이 있을 때 한 번만 요약. 4개 방 이상이면 요약 한 건.
+  //   누르면 그 방(chat.html#p=용역 id) — 앱의 desk_notify 가 path 를 그대로 연다(연차 알림과 같은 명령).
+  var DESK_CHAT_KEY = _prefix + '_desk_chat_last';   // {uid, rooms:{용역 id:{u, m}}}
+  function _cut(t, n) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+  function _deskChatCompare(uid, d) {
+    var prev = _lsGet(DESK_CHAT_KEY);
+    var first = !prev || prev.uid !== uid || !prev.rooms;
+    var cur = { uid: uid, rooms: {} }, news = [];
+    (d.rooms || []).forEach(function(r) {
+      cur.rooms[r.p] = { u: r.u || 0, m: r.m || 0 };
+      if (first) return;
+      var o = prev.rooms[r.p] || { u: 0, m: 0 };
+      var mention = (r.m || 0) > (o.m || 0);
+      var more = !!r.mb && (r.u || 0) > (o.u || 0);
+      if ((mention || more) && global.__kbChatActiveRoom !== r.p) news.push({ r: r, mention: mention });
+    });
+    _lsSet(DESK_CHAT_KEY, cur);
+    if (first) {
+      if ((d.total || 0) > 0) _deskInvoke('desk_notify', { title: chatLabel(), body: '안 읽은 대화 ' + d.total + '건', path: 'chat.html' });
+      return;
+    }
+    if (!news.length) return;
+    if (news.length > 3) {
+      _deskInvoke('desk_notify', { title: chatLabel(), body: '새 대화가 있는 방 ' + news.length + '개', path: 'chat.html' });
+      return;
+    }
+    var preview = _chatCfg().PUSH_PREVIEW !== false;
+    news.forEach(function(x) {
+      var r = x.r, who = r.a || '';
+      var title = (x.mention ? '@ ' : '') + _cut((r.no ? '[' + r.no + '] ' : '') + (r.n || chatLabel()), 40);
+      var body = x.mention ? (who ? who + ' 님이 회원님을 불렀어요' : '회원님을 부른 글이 있어요')
+                           : (preview && r.b ? _cut((who ? who + ': ' : '') + r.b, 120) : (who ? who + ' 님의 새 메시지' : '새 메시지'));
+      _deskInvoke('desk_notify', { title: title, body: body, path: 'chat.html#p=' + encodeURIComponent(r.p) });
+    });
+  }
   function _deskTick() {
     var w = _deskWatch;
     if (!w) return;
@@ -540,6 +646,9 @@
       w.busy = false;
       if (_deskWatch === w && a && _me() && _me().id === w.uid) _deskCompare(w.uid, a);
     }, function() { w.busy = false; });
+    if (chatOn()) loadChatUnread(w.sb, true).then(function(d) {
+      if (_deskWatch === w && d && _me() && _me().id === w.uid) _deskChatCompare(w.uid, d);
+    });
   }
   function startDesktopWatch(sbClient) {
     if (!isDesktopApp() || !sbClient || !sbClient.rpc) return;
@@ -1513,6 +1622,7 @@
     clock:   '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     box:     '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
     flag:    '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
+    chat:    '<path d="M4 4.5h16a1 1 0 0 1 1 1V16a1 1 0 0 1-1 1h-8.5L7 20.5V17H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/><path d="M7.5 9.5h9M7.5 13h6"/>',
     menu:    '<path d="M4 7h16M4 12h16M4 17h16"/>',
     x:       '<path d="M6 6l12 12M18 6L6 18"/>',
     phone:   '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>',
@@ -2629,7 +2739,7 @@
     function mobileTopBar(o) {
       var e = React.createElement;
       return e('div', {key:'top', className:'sys-bar' + (o.noPrint ? ' no-print' : '')},
-        e('button', {key:'m', type:'button', className:'sys-m-menu', 'aria-label': o.badge ? '메뉴 열기 (결재 대기 ' + o.badge + '건)' : '메뉴 열기',
+        e('button', {key:'m', type:'button', className:'sys-m-menu', 'aria-label': o.badge ? '메뉴 열기 (새 알림 ' + o.badge + '건)' : '메뉴 열기',
           'aria-expanded': o.open ? 'true' : 'false', 'aria-controls':'sys-side', onClick:function() { drawerOpen(); }},
           sideIcon(React, 'menu', 24),
           o.badge ? e('span', {key:'d', className:'sys-m-dot', 'aria-hidden':'true'}, o.badge > 99 ? '99+' : o.badge) : null),
@@ -2817,9 +2927,21 @@
       }, [user ? user.id : null]);
       var appr = user ? approvalCounts() : null;
       var apprBadges = approvalBadges();
+      // ── 프로젝트 대화 안 읽은 수(모든 화면, 2026-12-12): 1분 캐시, 바뀌면 다시 그림. 공개 전(CHAT.ENABLED false)에는 관리자 미리보기만 ──
+      var chatTick = React.useState(0);
+      React.useEffect(function() {
+        if (!user || !sbClient || !chatAccess(user)) return;
+        function onChat() { chatTick[1](function(x) { return x + 1; }); }
+        global.addEventListener('sys-chat', onChat);
+        loadChatUnread(sbClient);
+        return function() { global.removeEventListener('sys-chat', onChat); };
+      }, [user ? user.id : null]);
+      var chatCnt = (user && chatAccess(user)) ? chatUnread() : null;
+      var chatTotal = chatCnt && chatCnt.total > 0 ? chatCnt.total : 0;
       function menuBadge(key) {
         if (key === 'leave') return (appr && appr.total > 0) ? appr.total : 0;
         if (key === 'docs') return letterBadge(appr);   // 공문 확정 대기 + 내 공문 알림(2026-12-03)
+        if (key === 'chat') return chatTotal;
         return 0;
       }
 
@@ -2914,7 +3036,7 @@
         var ct = sectionTabs(activeKey, user).filter(function(x) { return x.key === activeSub; })[0];
         mSub = ct ? ct.label : '';
       }
-      var topBar = mobileTopBar({ noPrint:noPrint, open:drawerOpenNow, badge: appr && appr.total > 0 ? appr.total : 0,
+      var topBar = mobileTopBar({ noPrint:noPrint, open:drawerOpenNow, badge: (appr && appr.total > 0 ? appr.total : 0) + chatTotal,
         title: props.mobileTitle || (curMenu ? curMenu.label : (cfg.COMPANY_SHORT || cfg.COMPANY_KO || '')), sub: mSub });
 
       // ── PC 왼쪽 메뉴 (휴대폰에서는 같은 것이 서랍) ──
@@ -2944,6 +3066,8 @@
         if (m.adminOnly && !canAdmin) return;
         // 하위 탭이 하나도 없으면 메뉴 자체를 숨김(서류작성 — 협력업체·권한 없는 사람). 권한을 다시 읽기 전에도 이 창 캐시로 판정
         if (m.hideEmpty && (!user || contractor || !sectionTabs(m.key, user).length)) return;
+        // 프로젝트 대화: 공개 뒤 직원만. 공개 전에는 관리자가 chat.html 을 열었을 때 그 화면에서만(미리보기)
+        if (m.chat && !(chatOn(user) || (m.key === activeKey && chatPreview(user)))) return;
         var isCur = m.key === activeKey;
         var kind = m.key === 'admin' ? 'admin' : m.subs ? 'fixed' : SECTION_TABS[m.key] ? 'section' : null;
         var inner = [sideIcon(React, m.svg), e('span', {key:'l'}, m.label)];
@@ -2952,6 +3076,8 @@
           return;
         }
         if (!kind) {
+          var pbadge = menuBadge(m.key);
+          if (pbadge) inner.push(e('span', {key:'b', className:'sys-side-badge', title: m.chat ? '안 읽은 대화' + (chatCnt && chatCnt.mentions ? ' · 나를 부른 글 ' + chatCnt.mentions : '') : ''}, pbadge > 99 ? '99+' : pbadge));
           sideItems.push(isCur ? e('div', {key:m.key, className:'sys-side-b on', 'aria-current':'page'}, inner)
                                : e('a', {key:m.key, href:m.url, className:'sys-side-b'}, inner));
           return;
@@ -3504,6 +3630,15 @@
     if (pc.BID_OVER) o.bid_over = pc.BID_OVER;
     return o;
   }
+  // 프로젝트 대화(config CHAT, 2026-12-12) → DB app_settings.chat {enabled, push, preview, due_days}(웹 푸시 트리거·기한 예약 실행이 읽음).
+  //   알림(push)은 ENABLED 이고 PUSH 일 때만 켠다 — 공개 전(ENABLED false)에는 늘 꺼짐. 설정이 없으면 null(복사 안 함)
+  function chatSetting() {
+    var c = global.APP_CONFIG && global.APP_CONFIG.CHAT;
+    if (!c) return null;
+    var days = (Array.isArray(c.DUE_DAYS) ? c.DUE_DAYS : [7, 1]).map(Number)
+      .filter(function(n) { return n >= 0 && n <= 60 && Math.floor(n) === n; });
+    return { enabled: c.ENABLED === true, push: c.ENABLED === true && c.PUSH !== false, preview: c.PUSH_PREVIEW !== false, due_days: days };
+  }
   function canonJson(v) {   // 키 순서와 상관없이 비교(jsonb 는 키 순서를 바꿔 돌려준다)
     if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
     if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
@@ -3516,13 +3651,16 @@
     if (pno) row.project_no = pno;
     var g2b = g2bSetting();
     if (g2b) row.g2b = g2b;
+    var chat = chatSetting();
+    if (chat) row.chat = chat;
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
       if (cur && cur.admin_team_name === row.admin_team_name
           && JSON.stringify(cur.doc_writer_teams || []) === JSON.stringify(row.doc_writer_teams)
           && (!pno || canonJson(cur.project_no) === canonJson(pno))
-          && (!g2b || canonJson(cur.g2b) === canonJson(g2b))) return { synced: true, changed: false, error: null };
+          && (!g2b || canonJson(cur.g2b) === canonJson(g2b))
+          && (!chat || canonJson(cur.chat) === canonJson(chat))) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {
@@ -3637,6 +3775,19 @@
     approvalCounts:   approvalCounts,
     approvalBadges:   approvalBadges,
     letterBadge:      letterBadge,
+    chatEnabled:      chatEnabled,
+    chatOn:           chatOn,
+    chatPreview:      chatPreview,
+    chatAccess:       chatAccess,
+    chatLabel:        chatLabel,
+    loadChatUnread:   loadChatUnread,
+    refreshChatUnread: refreshChatUnread,
+    chatUnread:       chatUnread,
+    chatRoomUnread:   chatRoomUnread,
+    chatRoomBadge:    chatRoomBadge,
+    chatMarkSeen:     chatMarkSeen,
+    deskInvoke:       function(cmd, args) { return isDesktopApp() ? _deskInvoke(cmd, args) : Promise.resolve(null); },
+    sideIcon:         sideIcon,
     isDesktopApp:     isDesktopApp,
     Pwa:              Pwa,
     openDesktopFiles: openDesktopFiles,

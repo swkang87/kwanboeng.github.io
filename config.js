@@ -244,6 +244,29 @@ var APP_CONFIG = {
     EXTERNAL_COLOR:       '#64748b',                      // PM 배지 색(직원 색이 없을 때 쓰는 회색 기본색)
   },
 
+  // ── 프로젝트 대화 (chat.html · 공정관리 프로젝트 상세 「대화」 탭, 2026-12-12) — 용역(공정관리 프로젝트)마다 대화방 하나 ──
+  //   방은 직원 전체 공개(협력업체·비활성 계정 제외). 참여자 = PM + 참여인원. 참여자가 아닌 직원이 글을 쓰면 참여인원에
+  //   역할 'chat'(MEMBER_ROLE_LABEL)으로 들어간다 — 이 역할은 「내 프로젝트」·주간보고 입력·프로젝트 수정 권한에 쓰지 않는다.
+  //   파일은 Storage 에 올리지 않는다. 데스크탑 앱(DESKTOP_APP_NAME)이 NAS 용역 폴더에 복사하고 대화에는 경로만 남긴다.
+  //   NAS 루트·용역 폴더 찾기 규칙은 데스크탑 앱 설정(app.config.json chat)에 있다 — 웹은 경로를 만들지 않는다(docs/chat/desktop-contract.md).
+  //   ENABLED = 왼쪽 메뉴·대화 탭·안 읽은 숫자를 보일지. 3.0.0 공개 때 true. false 면 관리자만 chat.html 을 주소로 열어 미리 본다.
+  //   관리자가 직원관리 화면을 열면 DB app_settings.chat 으로 복사된다: enabled · push(= ENABLED 이고 PUSH) · preview · due_days.
+  CHAT: {
+    ENABLED:           false,
+    PUSH:              true,           // 공개 뒤 휴대폰 앱 알림을 보낼지(ENABLED 가 false 면 늘 보내지 않음)
+    PUSH_PREVIEW:      true,           // 알림에 글 앞부분을 보일지(false = 「○○ 님의 새 메시지」만 — 휴대폰 잠금 화면에 보이므로)
+    MENU_LABEL:        '프로젝트 대화',
+    ATTACH_SUBDIR:     '주고받은 파일', // NAS 용역 폴더 안 첨부 폴더 이름(데스크탑 앱 설정 attachSubdir 과 같게 — 웹은 안내 문구에만 씀)
+    DUE_DAYS:          [7, 1],         // 종료일 며칠 전에 방에 「기한 임박」 소식을 올릴지(하루 1번 예약 실행)
+    MEMBER_ROLE_LABEL: '대화 참여',     // 참여인원 역할 'chat' 표시
+    MEMBER_ROLE_COLOR: '#0891b2',
+    NOTICE_TITLE:      '프로젝트 대화 안내',
+    NOTICE_TEXT:       '프로젝트 대화는 회사 업무 기록이며 전 직원·관리자가 볼 수 있습니다.',
+    MAX_LEN:           4000,           // DB 제약(chat_messages.body)과 같게 — 늘리려면 DB 도
+    PAGE_SIZE:         60,             // 한 번에 읽는 메시지 수(위로 올리면 더 읽음)
+    POLL_SECONDS:      60,             // 실시간 연결이 안 될 때 다시 읽는 주기
+  },
+
   // ── 서류작성 (상위 메뉴 docs.html — 공문 · 준공사진 · 착수계, 2026-11-30) ──────
   // 서식 HWPX 는 저장소에 두지 않고 TEMPLATE_BUCKET 에 올린다. 착수계는 우리 회사 전용 서류라 회사명·주소·연락처·결재란·대표이사는
   // 서식 HWPX 안에 글자로 들어 있다(여기 두지 않음). 보유 면허 목록·문서번호 접두어는 doc-defs.js.

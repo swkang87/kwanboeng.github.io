@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>프로젝트 대화</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
+</style>
+<script src="config.js"></script>
+<script src="sysbar.js?v=2026121201"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="chat-ui.js?v=2026121201"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
+.ch-title{position:sticky;top:var(--sysbar-h,38px);z-index:101;background:var(--theme,#0f172a);padding:6px 18px 8px;border-bottom:2px solid #1d4ed8;}
+.ch-title .en{font-size:9px;line-height:1.2;color:#475569;letter-spacing:1px;text-transform:uppercase;font-weight:600;}
+.ch-title .ko{font-size:14px;line-height:1.3;font-weight:800;color:#fff;letter-spacing:-.3px;}
+/* 화면 높이 = 창 높이 − 위 막대(휴대폰) − 제목 띠(PC) − 미리보기 띠. 목록·대화만 안에서 스크롤 */
+.ch-wrap{display:flex;height:calc(100vh - var(--sysbar-h,38px) - var(--sys-head-h,45px) - var(--ch-band,0px));height:calc(100dvh - var(--sysbar-h,38px) - var(--sys-head-h,45px) - var(--ch-band,0px));min-height:320px;}
+.ch-list{width:340px;flex-shrink:0;border-right:1px solid #e2e8f0;min-height:0;}
+.ch-room{flex:1;min-width:0;min-height:0;}
+.ch-none{display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:14px;background:#fff;padding:20px;text-align:center;}
+.ch-msg{max-width:480px;margin:40px auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:22px;text-align:center;color:#475569;font-size:14px;line-height:1.6;}
+.ch-band{height:29px;display:flex;align-items:center;background:#fef3c7;color:#92400e;font-size:12px;padding:0 14px;border-bottom:1px solid #fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cu-back{display:none!important;}
+html.sys-m .cu-back{display:inline-flex!important;}
+html.sys-m .ch-list{width:100%;border-right:0;}
+html.sys-m .ch-wrap.has-room .ch-list{display:none;}
+html.sys-m .ch-wrap:not(.has-room) .ch-room{display:none;}
+@media (min-width:769px) and (max-width:1100px){.ch-list{width:280px;}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// 프로젝트 대화 (2026-12-12, 3.0.0 공개 예정) — 왼쪽 방 목록 + 오른쪽 대화. 휴대폰 = 목록 → 방 한 화면씩.
+//   방 = 공정관리 용역. 화면 부품은 chat-ui.js(ChatUI — 공정관리 프로젝트 상세 「대화」 탭과 같음). Babel 없이 React.createElement.
+//   주소 chat.html#p=<용역 id> = 그 방(알림을 누르면 이 주소로 온다). 공개 전(config CHAT.ENABLED false)에는 관리자만 미리보기.
+(function () {
+  'use strict';
+  var h = React.createElement, useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
+  var sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KEY);
+  var SysBar = Sysbar.createComponent(React);
+  var LABEL = Sysbar.chatLabel();
+  var LoginScreen = Sysbar.createLoginComponent(React, { subtitle: LABEL });
+  var TAB_KEY = ((APP_CONFIG && APP_CONFIG.SESSION_PREFIX) || 'kwanbo') + '_chat_tab';
+  document.title = LABEL;
+
+  function readHashPid() {
+    var m = /^p=([0-9a-fA-F-]{36})$/.exec(Sysbar.hashTab() || '');
+    return m ? m[1].toLowerCase() : null;
+  }
+  // 목록 줄의 마지막 글(서버 chat_room_list 와 같은 모양)
+  function snippet(row) {
+    if (row.deleted) return '삭제된 메시지';
+    if (row.kind === 'file') {
+      var names = (row.attachments || []).map(function (a) { return a.name; }).join(', ');
+      return ChatUI.cut('📎 ' + (names || '파일') + (row.body ? ' — ' + row.body : ''), 80);
+    }
+    return ChatUI.cut(row.body, 80);
+  }
+
+  function ChatPage(props) {
+    var user = props.user;
+    var a = useState([]), rooms = a[0], setRooms = a[1];
+    var b = useState(true), loading = b[0], setLoading = b[1];
+    var c = useState(''), err = c[0], setErr = c[1];
+    var d = useState(readHashPid()), sel = d[0], setSel = d[1];
+    var e = useState(function () { try { return localStorage.getItem(TAB_KEY) || null; } catch (x) { return null; } }), tab = e[0], setTab = e[1];
+    var f = useState(''), q = f[0], setQ = f[1];
+    var selRef = useRef(sel); selRef.current = sel;
+    var pushedRef = useRef(false);
+    var refreshT = useRef(null);
+
+    function loadRooms() {
+      return sb.rpc('chat_room_list').then(function (r) {
+        if (r.error) { setErr(Sysbar.describeError(r.error)); setLoading(false); return; }
+        var list = r.data || [];
+        setRooms(list); setLoading(false); setErr('');
+        setTab(function (t) { return t || (list.some(function (x) { return x.is_member; }) ? 'mine' : 'all'); });
+      }, function (x) { setErr(Sysbar.describeError(x)); setLoading(false); });
+    }
+    useEffect(function () { loadRooms(); }, []);
+    useEffect(function () {
+      function onPop() { setSel(readHashPid()); }
+      window.addEventListener('popstate', onPop);
+      window.addEventListener('hashchange', onPop);
+      return function () { window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onPop); };
+    }, []);
+    function select(id) {
+      if (id === selRef.current) return;
+      try { history.pushState({ chat: id }, '', '#p=' + id); pushedRef.current = true; } catch (x) { location.hash = 'p=' + id; }
+      setSel(id);
+    }
+    function back() {
+      if (pushedRef.current && history.state && history.state.chat) { history.back(); return; }
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (x) {}
+      setSel(null);
+    }
+    function onTab(t) { setTab(t); try { localStorage.setItem(TAB_KEY, t); } catch (x) {} }
+    function patch(pid, fn) { setRooms(function (cur) { return cur.map(function (x) { return x.project_id === pid ? fn(Object.assign({}, x)) : x; }); }); }
+
+    // 실시간: 목록의 마지막 글·숫자(지금 연 방은 대화 화면이 읽음 처리)
+    useEffect(function () {
+      return ChatUI.hub(sb).on(function (type, row) {
+        if (type === 'RESYNC') { loadRooms(); return; }
+        if (type !== 'INSERT' || !row || row.kind === 'system') return;
+        patch(row.project_id, function (y) {
+          y.last_id = row.id; y.last_at = row.created_at; y.last_kind = row.kind; y.last_author = row.author_name; y.last_body = snippet(row);
+          if (row.author_id === user.id) { if (!y.is_member) { y.is_member = true; y.my_role = 'chat'; } }
+          else if (row.project_id !== selRef.current || document.visibilityState === 'hidden') {
+            if (y.is_member && !y.muted) y.unread = (y.unread || 0) + 1;
+            if ((row.mentions || []).indexOf(user.id) >= 0) y.mentions = (y.mentions || 0) + 1;
+          }
+          return y;
+        });
+        clearTimeout(refreshT.current);   // 왼쪽 메뉴 숫자는 서버 값으로(몰아서 한 번)
+        refreshT.current = setTimeout(function () { Sysbar.refreshChatUnread(sb); }, 4000);
+      });
+    }, []);
+    useEffect(function () { return function () { clearTimeout(refreshT.current); }; }, []);
+
+    var cur = null;
+    rooms.forEach(function (r) { if (r.project_id === sel) cur = r; });
+    var proj = cur ? { id: cur.project_id, name: cur.name, mgmt_no: cur.mgmt_no, status: cur.status, pm_id: cur.pm_id, pm_external_name: cur.pm_external_name } : null;
+    return h('div', { className: 'ch-wrap' + (sel ? ' has-room' : '') },
+      h('div', { className: 'ch-list' },
+        h(ChatUI.RoomList, { rooms: rooms, sel: sel, onSel: select, tab: tab || 'mine', onTab: onTab, q: q, onQ: setQ, loading: loading, err: err })),
+      h('div', { className: 'ch-room' },
+        proj ? h(ChatUI.Room, { key: proj.id, sb: sb, user: user, project: proj, onBack: back,
+                 onRead: function (pid, at) { patch(pid, function (y) { y.unread = 0; y.mentions = 0; y.last_read_at = at; return y; }); },
+                 onMute: function (pid, v) { patch(pid, function (y) { y.muted = v; return y; }); },
+                 onMember: function (pid) { patch(pid, function (y) { if (!y.is_member) { y.is_member = true; y.my_role = 'chat'; } return y; }); } })
+             : h('div', { className: 'ch-none' }, sel && !loading ? '이 용역을 찾을 수 없어요(지워졌을 수 있어요).' : '왼쪽 목록에서 방(용역)을 고르세요.')));
+  }
+
+  function App() {
+    var initialUser = (function () { var v = Sysbar.Auth.getSession(); return (v && v.id && v.role) ? v : null; })();
+    var a = useState(initialUser), user = a[0], setUser = a[1];
+    var b = useState(false), checked = b[0], setChecked = b[1];
+    var c = useState(false), denied = c[0], setDenied = c[1];
+    // 캐시된 세션의 role 은 믿지 않고 서버 값으로 다시 확인한다(다른 화면과 같음)
+    useEffect(function () {
+      var wasInvalidated = Sysbar.SessionManager.checkOnLoad(sb);
+      if (wasInvalidated || !initialUser) { if (wasInvalidated) setUser(null); setChecked(true); return; }
+      Sysbar.Auth.verifySession(sb).then(function (res) {
+        if (res && res.ok && res.user) setUser(res.user);
+        else if (res && !res.hold) { Sysbar.Auth.logout(sb); setUser(null); }
+        setChecked(true);
+      });
+      Sysbar.SessionManager.onLogin(function () { logout(); });
+    }, []);
+    function handleLogin(u) { setUser(u); setChecked(true); Sysbar.SessionManager.onLogin(function () { logout(); }); }
+    function logout() { Sysbar.Auth.logout(sb); setUser(null); }
+
+    if (!user) return h(LoginScreen, { supabaseClient: sb, onLogin: handleLogin });
+    if (!checked) return h('div', { className: 'ch-msg' }, '확인 중...');
+    var preview = Sysbar.chatPreview(user);
+    var body;
+    if (user.role === 'contractor') body = h('div', { className: 'ch-msg' }, LABEL + '는 직원만 이용할 수 있어요.');
+    else if (!Sysbar.chatAccess(user)) body = h('div', { className: 'ch-msg' }, LABEL + '는 준비 중이에요.');
+    else body = h(ChatUI.NoticeGate, { sb: sb, user: user }, h(ChatPage, { user: user }));
+    return h('div', { style: preview ? { '--ch-band': '29px' } : null },
+      h(SysBar, { sb: sb, activeKey: 'chat', user: user, onLogout: logout, onDisabledClick: function () { setDenied(true); } }),
+      h('div', { className: 'sys-page-head ch-title' },
+        h('p', { className: 'en' }, APP_CONFIG.COMPANY_EN),
+        h('p', { className: 'ko' }, LABEL)),
+      preview ? h('div', { className: 'ch-band' }, '공개 전 미리보기(관리자만) — 메뉴·알림은 공개 때 열려요.') : null,
+      denied ? h('div', { className: 'ch-msg', onClick: function () { setDenied(false); } }, '기술지원 계정은 공정관리와 내 정보만 이용할 수 있습니다.') : null,
+      body);
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+})();
+</script>
+</body>
+</html>
