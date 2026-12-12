@@ -35,7 +35,7 @@
     `project_admin`·`leave_approve`·`leave_admin`·`worklog_history`·`notice` = admin 만 /
     `docs_letter`·`docs_photo` = admin + 관리팀 + `app_settings.doc_writer_teams`(= config `DOCS.WRITER_TEAMS`, null 이면 `TEAMS` 전체 — `Sysbar.syncAppSettings` 가 복사) / 나머지 = admin + 관리팀.
   - **역할로 남긴 것(권한 키 아님)**: 연차 팀장 「팀원 결재」(결재 흐름) · 공정관리 PM·참여자 기반 접근(`my_project_ids` 등, 주간보고 입력·
-    프로젝트 수정 버튼) · 본인 데이터 · 관리자 고정 규칙(계정 초기화, 권한 변경, `users`/`teams`/`app_settings` 쓰기 — 연차 팀 관리·직원 관리 탭은
+    프로젝트 수정 버튼 — **참여인원 역할 `'chat'`(대화 참여, 2026-12-12)은 접근을 주지 않는다**: DB `my_project_ids`·`my_project_peer_ids` 에서 빠지고 화면은 `isWorkMember(m)`) · 본인 데이터 · 관리자 고정 규칙(계정 초기화, 권한 변경, `users`/`teams`/`app_settings` 쓰기 — 연차 팀 관리·직원 관리 탭은
     admin + `leave_admin`) · 업무일지 전체 보기의 **보이는 사람 범위**(관리자 = 전체, 그 외 `worklog_all` = 팀장 범위).
   - 키 하나에 화면 기능 하나: 같은 표를 두 화면이 쓰면 `키A OR 키B`(예: `contracts` = `perf` or `project_manage`,
     `users_private_list()` = `staff` · `payroll` · `leave_admin` · `project_admin`).
@@ -250,6 +250,25 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 프로젝트 대화 1차 — 용역마다 대화방 + NAS 파일 링크 (2026-12-12, **3.0.0 에 공개 — 지금은 숨김**, sysbar.js `?v=2026121201`, 작업 브랜치 `claude/beautiful-volta-l4zdje`)
+- **방 = 공정관리 용역 하나**(방 표 없음 — 용역이 있으면 방). 직원 전체 공개(협력업체·비활성 불가). 참여자 = `projects.pm_id` + `project_members`(협력업체 역할 제외).
+  **참여자가 아닌 직원이 글을 쓰면 저장 트리거가 참여인원에 역할 `'chat'`(config `CHAT.MEMBER_ROLE_LABEL` 「대화 참여」)으로 넣는다 — 권한 없음**(위 권한 원칙). 화면에서 참여인원으로 담당·권한을 정할 때는
+  project.html `isWorkMember(m)` / DB `role <> 'chat'`(수금관리 기여율 입력 목록·주간보고 담당자 묶음·주간보고 입력 단추가 이미 그렇게 함). 배정·PM 지정은 'chat' 행의 역할을 바꾼다(`addMemberRow` · `ensurePmMember`).
+  「방 나가기」 = `chat_mutes`(알림만 끔, 참여인원은 그대로).
+- **DB**(저장소 `docs/chat/sql/` 01 스냅샷 · 02 적용 · 03 롤백 · 04 시험 — 운영 41/41, 계정 19개 접근 결과 적용 전후 같음): 표 `chat_messages`(text · file · system, 답장 · 멘션 · 첨부 = NAS 경로만 · 삭제 = 「삭제된 메시지」로 남김) ·
+  `chat_reads` · `chat_mutes` · `chat_prefs`(첫 공지 확인 — 계정에 저장) · `chat_message_logs`(수정·삭제 전 내용, 관리자만). 쓴 사람·이름·시각·멘션 정리는 트리거, 수정·삭제는 함수 `chat_edit`·`chat_delete`(삭제는 관리자도).
+  **안 읽은 수 = `chat_unread_counts()` 하나**(`{total, mentions, rooms:[{p,u,m,n,no,a,b,at,mb}]}` — 왼쪽 메뉴·홈·공정관리 공용), 방 목록 `chat_room_list()`, 읽음 `chat_mark_read`.
+  시스템 소식(회색 한 줄, 알림 없음, **금액 넣지 않음**) = 트리거 6개(projects · project_members · project_events · weekly_reports · change_logs · doc_issue_logs, 끄기 = GUC `kbsys.chat_quiet`) + 예약 `chat-due`(매일 08:07 KST, 준공일 D-7·D-1) + 준공사진은 화면이 `chat_note_photo`.
+  **운영에서 지금부터 쌓인다**(공개 날 타임라인이 있게). Realtime 발행에 `chat_messages`. 설정 `app_settings.chat {enabled, push, preview, due_days}` = config `CHAT` 를 `Sysbar.syncAppSettings` 가 복사.
+- **알림** = 글 저장 → pg_net → Edge Function **`chat-push`**(verify_jwt false, 연차 알림 Vault 토큰·주소 그대로, 대상 `chat_push_targets` = 참여자(나간 사람 제외) + 멘션, 쓴 사람 제외). **`app_settings.chat.push` 가 true 일 때만 — 공개 전 false.** 트레이 = sysbar `_deskTick` → `desk_notify` path `chat.html#p=<id>`(트레이 숫자는 결재만).
+- **화면**: `chat.html`(방 목록 「내 방」·「전체」 + 대화, 휴대폰 목록 → 방, 주소 `#p=<용역 id>`) · **`chat-ui.js`(전역 `ChatUI` — Babel 없는 plain JS, 대화방·공지·실시간 hub·데스크탑 다리. 대화 화면을 새로 만들지 말고 `ChatUI.Room` 을 쓸 것)** ·
+  project.html 상세 「💬 대화」 탭·목록 💬 숫자(`ChatBadge`) · sysbar 메뉴 「프로젝트 대화」 + 숫자(`Sysbar.loadChatUnread` 1분 캐시 · `chatUnread` · `chatRoomBadge` · `chatMarkSeen`, 이벤트 `sys-chat`) · home-data.js 1.1.0 `getChatUnread`·subscribe `'chat'`.
+  **숨김 = config `CHAT.ENABLED: false`**(메뉴·탭·숫자 없음, 대화 함수 호출 0) — 관리자는 `chat.html` 직접 열면 미리보기(띠). 판정은 `Sysbar.chatOn(u)` · `chatPreview(u)` · `chatAccess(u)` 로만.
+- **파일 = 데스크탑 앱만**: `desk_chat_attach` · `desk_chat_open`(+ `desk_config.features` 'chat', `window.__kbDeskDrop` · `__kbChatProgress`) — 규격 **`docs/chat/desktop-contract.md`**(웹은 NAS 경로를 만들지 않음, 앱이 `{nasRoot}\{연도}\{관리번호}_{용역명}\주고받은 파일\{YYYYMMDD}\` 계산·`_v2`, 열기는 nasRoot 아래만·실행 안 함). 예전 앱 = 「업데이트」 안내, 웹·휴대폰 = 「사무실 PC의 관보ERP에서」 · 경로 복사.
+- **공개 순서·되돌리기·승우 확인** = `docs/chat/report.md`(사무실 세션이 `release/3.0.0-home` 에 합치고 `CHAT.ENABLED: true` · APP_VERSION 3.0.0 · 앱 3.0.0 → 관리자 직원관리 열기 = push 켜짐(직원 알림 시작)).
+  대화가 쌓인 뒤 03 롤백은 데이터 삭제 = 멈춤 조건 — 공개 후 끄기는 config + `app_settings.chat` false.
+- 시험: 화면 64/64(`docs/chat/test/run.js` + 가짜 DB `fake-sb.js`, `ui_test_result.md`), DB `db_test_result.md`. 백업 `backup/*_20261212.*`.
 
 ### 공정관리 「전체 용역」 + 공용 프로젝트 상세 창 — 「전체 프로젝트」 탭 삭제 (2026-12-11, v2.39.0, sysbar.js `?v=2026121103`)
 - **프로젝트 상세는 공용 창 하나** — project.html `ProjectDetailModal`(안에 예전 상세 `ProjectDetail` 그대로, `inModal` 이면 「← 목록」 대신 창 머리 ✕). **여는 곳은 App 의 `gp(id)` 하나**(전체 용역 · 주간보고 · 내 프로젝트 · 월간달력 · 날짜 시트 「프로젝트 보기」). 탭은 바뀌지 않음.
