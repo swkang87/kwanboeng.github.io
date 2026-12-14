@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /home.html
+Disallow: /erp.html
 Disallow: /leave.html
 Disallow: /project.html
 Disallow: /worklog.html

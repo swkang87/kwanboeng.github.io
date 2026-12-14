@@ -1,7 +1,10 @@
 /**
- * SYSBAR MODULE v3.32
+ * SYSBAR MODULE v3.33
  * 모든 페이지 공통: 네비게이션 CSS + React 컴포넌트
  *
+ * v3.33 (2026-12-14): APP_VERSION 2.43.0 — 「embed 모드」(관보ERP 앱의 ERP 셸 erp.html 안 iframe 일 때만 — 판정 = 부모 창의 __KB_ERP_SHELL__).
+ *   왼쪽 메뉴·휴대폰 상단 막대·화면 탭 줄 숨김 · 해시·이동·로그아웃·비활동·단축키를 셸에 postMessage(kbErp:1, 같은 출처).
+ *   embed 가 아니면(웹·휴대폰·셸 밖) 동작 그대로. 셸 버전(ERP_SHELL_VERSION 3.x)은 erp.html 맨 위에 따로.
  * v3.32 (2026-12-10): APP_VERSION 2.36.0 — 관리자 「직원 화면으로 보기」(viewAsEmployee · setViewEmployee — 메뉴·탭·버튼 = 내 팀 직원 기준, 실제 권한 그대로).
  * v3.31 (2026-12-10): APP_VERSION 2.35.0 — 홈 대시보드 1차(데이터만, 화면은 다음 작업): 권한 키 home_manage(홈 출장·투표 관리 — 기본 admin + 관리팀).
  *   데이터 = home-data.js(HomeData, 규격 docs/home-data-contract.md), DB home_prefs·staff_status·polls, Edge Function weather.
@@ -108,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.42.0';
+  var APP_VERSION = '2.43.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -132,6 +135,37 @@
   // ── 화면 안 탭 주소(해시) — project.html#weekly 처럼 기존 탭 키를 그대로 쓴다 ──
   //   읽기만 여기서. 그 직급에 없는 탭이면 각 화면이 기본 탭으로 바꾸고, 탭을 바꿀 때 각 화면이 history 에 쓴다.
   function hashTab() { try { return decodeURIComponent((global.location.hash || '').replace(/^#/, '')); } catch(e) { return ''; } }
+
+  // ── ERP 셸(erp.html, 셸 3.0.0 — 2026-12-14) 탭 안 화면 = embed 모드 ──
+  //   셸이 화면을 iframe 으로 열 때(주소에 ?embed=1) — 판정은 「같은 출처의 ERP 셸 창 안 iframe」(셸이 window.__KB_ERP_SHELL__ 를 둔다).
+  //   주소 표시가 빠진 채 이동돼도(가로채지 못한 이동) 셸 안이면 embed 로 본다. 셸 밖(웹 브라우저로 ?embed=1 을 직접 열어도)은 embed 아님.
+  //   embed 일 때만 바뀌는 것: 왼쪽 메뉴·휴대폰 상단 막대·탭 줄 숨김, 다른 화면 이동·로그아웃·비활동·단축키를 셸로 보냄(아래 「embed 모드」).
+  //   embed 가 아니면(웹) 동작은 그대로. 이 판정은 보안 경계가 아니다(화면 모양만) — 데이터 권한은 DB·RLS.
+  var EMBED = (function() {
+    try {
+      if (!global.parent || global.parent === global) return false;
+      return !!global.parent.__KB_ERP_SHELL__;   // 다른 출처면 여기서 예외 → false
+    } catch(e) { return false; }
+  })();
+  // 탭 안 화면 글씨·간격(1차) — 깨지는 화면은 EMBED_PLAIN_FILES 에 파일 이름을 넣으면 촘촘하게 하지 않는다(보고서에 적을 것)
+  var EMBED_ZOOM = 0.94;
+  var EMBED_PLAIN_FILES = [];
+  if (EMBED) {
+    try {
+      var _ef = (global.location.pathname.split('/').pop() || '').toLowerCase();
+      document.documentElement.classList.add('sys-embed');
+      if (EMBED_PLAIN_FILES.indexOf(_ef) >= 0) document.documentElement.classList.add('sys-embed-plain');
+      var _es = document.createElement('style');
+      _es.id = 'sys-embed-css';
+      _es.textContent =
+        'html.sys-embed .sys-side,html.sys-embed .sys-side-tog,html.sys-embed .sys-bar,html.sys-embed .sys-drawer-bg{display:none!important;}' +
+        'html.sys-embed body{padding-left:0!important;--sysbar-h:0px!important;}' +
+        'html.sys-embed .sys-portal-tabs,html.sys-embed .sys-page-tabs{display:none!important;}' +
+        'html.sys-embed:not(.sys-embed-plain) body{zoom:' + EMBED_ZOOM + ';}';
+      (document.head || document.documentElement).appendChild(_es);
+    } catch(e) {}
+  }
+  function isEmbed() { return EMBED; }
 
   // ── 화면 안 탭 정의 — 탭 목록의 유일한 출처 (2026-10-23) ──
   //   왼쪽 메뉴 하위 항목(어느 화면에서든) · 각 화면의 위 탭 줄 · 휴대폰 하단 바 · 주소(#탭키) 검사가 모두 sectionTabs() 를 쓴다.
@@ -437,6 +471,7 @@
       _deskBadge(r.data.total || 0);   // 데스크탑 앱 트레이 숫자(앱 안에서만, 값이 바뀔 때만)
       pwaBadge(r.data.total || 0);     // 휴대폰 앱 아이콘 숫자(앱으로 열었을 때만, 지원하는 기기만)
       try { global.dispatchEvent(new Event('sys-approvals')); } catch(e) {}
+      _embedPost({ type: 'appr' });    // 셸 탭 안: 셸 트리·탭 숫자도 다시 그리게
       return r.data;
     }, function(err) { logError(err, '결재 대기 건수 조회'); return getApprovals(); });
     _apprInflight = { uid: u.id, p: p };
@@ -464,10 +499,16 @@
   var _deskWatch = null;      // { uid, sb, timer, ms, busy, at }
   var _deskRestored = false;  // 데스크탑 앱: 이번 화면을 로그인 사본으로 열었는가 → 서버로 다시 확인
   var _keepRestored = false;  // 설치 휴대폰 앱: 이번 화면을 로그인 사본으로 열었는가 → 서버로 다시 확인
-  function isDesktopApp() {
+  // 앱 판정 = 앱이 넣는 __TAURI__. ERP 셸 탭 안(embed)은 셸 창(같은 출처 부모)의 것을 쓴다 — iframe 에는 앱이 넣어 주지 않을 수 있어서.
+  function _tauriObj() {
     var t = global.__TAURI__;
-    return !!(t && t.core && typeof t.core.invoke === 'function');
+    if (t && t.core && typeof t.core.invoke === 'function') return t;
+    if (EMBED) {
+      try { var pt = global.parent.__TAURI__; if (pt && pt.core && typeof pt.core.invoke === 'function') return pt; } catch(e) {}
+    }
+    return null;
   }
+  function isDesktopApp() { return !!_tauriObj(); }
   // ── 설치한 휴대폰 앱 로그인 유지 (2026-11-18, APP_KEEP_LOGIN) ──
   //   설치 앱(standalone/TWA) 안에서만 직접 로그아웃 전까지 로그인을 유지한다. 데스크탑 앱(Tauri)에는 절대 적용하지 않는다.
   //   TWA 는 referrer 가 android-app:// 로 시작하고 보통 display-mode:standalone 도 참이다 — 둘 중 하나면 설치 앱으로 본다.
@@ -483,7 +524,7 @@
   function _mirrorKey() { return isDesktopApp() ? DESK_SESS_KEY : KEEP_SESS_KEY; }
   function _deskInvoke(cmd, args) {
     try {
-      return Promise.resolve(global.__TAURI__.core.invoke(cmd, args || {}))
+      return Promise.resolve(_tauriObj().core.invoke(cmd, args || {}))
         .then(null, function(err) { logError(err, '데스크탑 앱 ' + cmd); return null; });
     } catch(e) { return Promise.resolve(null); }
   }
@@ -543,6 +584,7 @@
   }
   function startDesktopWatch(sbClient) {
     if (!isDesktopApp() || !sbClient || !sbClient.rpc) return;
+    if (EMBED) return;                                         // 셸 탭 안: 감시·비활동 잠금은 셸(맨 위 창) 하나가 한다
     _lockSb = sbClient;                                        // 화면 잠금 해제(비밀번호 확인)에 같은 클라이언트를 쓴다
     var u = _me();
     if (!u || u.role === 'contractor') return;
@@ -780,6 +822,7 @@
   }
   function _verBusy() {
     if (_verDirty) return true;
+    try { if (global.__kbErpBusy && global.__kbErpBusy()) return true; } catch(e) {}   // ERP 셸: 탭 안 화면에 입력·창이 있으면
     try {   // 열린 창이 있으면(앱 잠금 화면은 빼고 — 다시 불러와도 잠금은 그대로)
       return [].some.call(document.querySelectorAll('.modal-bg, .m-sheet.open, [role="dialog"], [aria-modal="true"]'), function(el) { return !(el.closest && el.closest('#kb-desk-lock')); });
     } catch(e) { return false; }
@@ -796,6 +839,7 @@
     }, function() { return null; });
   }
   function _verArrived(v) {
+    if (EMBED) return;   // 셸 탭 안: 새 버전은 셸이 확인해 셸 전체를 한 번 다시 불러온다(탭마다 따로 다시 부르지 않음)
     var page = global.location.pathname + global.location.search;
     var done = _ssGet(VER_RELOAD_KEY);
     if (!done || done.v !== v) done = { v: v, p: {} };
@@ -1235,7 +1279,7 @@
     try { var v = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); return (v && v.id && v.role) ? v : null; } catch(e) { return null; }
   }
   function _deskNeedsLock() {
-    if (!isDesktopApp()) return false;
+    if (!isDesktopApp() || EMBED) return false;   // 셸 탭 안은 잠그지 않는다 — 셸의 잠금 화면이 탭 전체를 한 번에 가린다
     var u = _sessUser();
     if (!u) return false;
     var f = _ssGet(DESK_UNLOCK_KEY);
@@ -1397,6 +1441,7 @@
   }
   // 앱(Rust) 트레이 「지금 잠그기」
   function lockDesktopNow() {
+    if (EMBED) { try { return !!(global.parent.__kbDeskLock && global.parent.__kbDeskLock()); } catch(e) { return false; } }
     if (!isDesktopApp() || !_sessUser()) return false;
     _ssSet(DESK_UNLOCK_KEY, null);
     _lockShow();
@@ -1434,6 +1479,7 @@
   //   잠겨 있으면 해제한 뒤에 연다(잠금 중에는 파일 창을 열지 않는다 — 2026-11-03 작업지시서).
   var _filesPending = false;
   function openDesktopFiles() {
+    if (EMBED) { try { return !!(global.parent.__kbDeskOpenFiles && global.parent.__kbDeskOpenFiles()); } catch(e) { return false; } }
     if (!isDesktopApp() || !_sessUser()) return false;
     if (_lockEl || _deskNeedsLock()) { _filesPending = true; return false; }
     _deskInvoke('desk_open_files');
@@ -1447,7 +1493,7 @@
 
   // 이 파일이 불릴 때(<head>, 화면 내용보다 먼저) 판정해서 가린다
   (function() {
-    if (!isDesktopApp()) return;
+    if (!isDesktopApp() || EMBED) return;
     global.__kbDeskLock = lockDesktopNow;
     global.__kbDeskOpenFiles = openDesktopFiles;
     if (_deskNeedsLock()) _lockShow();
@@ -1455,6 +1501,7 @@
 
   // 「다른 부서로 보기」 띠 — React 밖(DOM)에 둔다. 권한 없는 화면의 안내 화면에서도 보여야 해서.
   function renderViewBand() {
+    if (EMBED) return;   // 셸 탭 안: 띠는 셸이 한 번만 보인다(「원래대로」가 셸 전체를 다시 불러오게)
     try {
       var v = getViewAs();
       var el = document.getElementById('sys-view-band');
@@ -2162,6 +2209,7 @@
       _ssSet(DESK_UNLOCK_KEY, null);
       recheckFailClear('lock'); recheckFailClear('payslip');
       sessionStorage.removeItem(SESSION_KEY);
+      _embedPost({ type: 'logout' });   // 셸 탭 안에서 로그아웃·만료 → 셸 전체를 로그인 화면으로(탭 하나만 로그인 화면이 되지 않게)
       sessionStorage.removeItem('kwanbo_uid');
       // 레거시 잔재 정리 (구버전 키 / localStorage 흔적)
       localStorage.removeItem(SESSION_KEY);
@@ -2871,6 +2919,7 @@
       }, [sideOff]);
       React.useEffect(function() {
         function onKey(ev) {
+          if (EMBED) return;   // 셸 탭 안: [ 키는 셸 메뉴를 접는다(아래 embed 모드가 셸로 보냄)
           if (ev.key !== '[' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
           var t = ev.target, tg = t && t.tagName;
           if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (t && t.isContentEditable)) return;
@@ -3609,6 +3658,76 @@
   // 'YYYY-MM-DD'(그 시각의 한국 날짜)
   function dtDate(v) { var p = dtParts(v); return p ? p.y + '-' + p.m + '-' + p.d : ''; }
 
+  // ── embed 모드 — ERP 셸(erp.html) 탭 안 화면 (2026-12-14, 셸 3.0.0) ──────────────────────
+  //   셸과의 약속(postMessage, 같은 출처만 — 받는 쪽도 event.origin·event.source 확인). 보내는 글 = { kbErp:1, type, ... }
+  //     탭 → 셸: loc{file, hash, title}(화면을 열었을 때·탭(해시)이 바뀔 때) · open{file, hash}(다른 시스템 화면으로 가는 링크를 가로챔)
+  //              logout(로그아웃·세션 만료 — clearSession) · nosession(세션 없이 열림) · activity(마우스·키 — 5초에 한 번)
+  //              key{key:'['|'close'|'next'|'prev'}(셸 단축키 — iframe 안 입력은 셸 창에 안 잡혀서) · appr(결재 숫자 다시 읽음)
+  //     셸 → 탭: 직접(같은 출처) — iframe.contentWindow.location.hash = 탭키 (화면은 hashchange/popstate 로 탭을 바꾼다)
+  //   가로채지 못한 이동(location.href = … 등)은 셸이 iframe load 에서 알아채 탭 이름·종류를 바꾼다(같은 화면 탭이 있으면 그쪽으로).
+  var _embedLastAct = 0;
+  function _embedPost(msg) {
+    if (!EMBED) return;
+    try { msg.kbErp = 1; global.parent.postMessage(msg, global.location.origin); } catch(e) {}
+  }
+  function _embedFile() { try { return (global.location.pathname.split('/').pop() || '').toLowerCase(); } catch(e) { return ''; } }
+  function _embedLoc() { _embedPost({ type: 'loc', file: _embedFile(), hash: hashTab(), title: document.title || '' }); }
+  (function() {
+    if (!EMBED) return;
+    // 탭(해시) 바뀜 — 화면들은 pushState 로 탭을 바꾸므로(hashchange 가 안 남) history 함수도 감싼다
+    try {
+      ['pushState', 'replaceState'].forEach(function(fn) {
+        var orig = global.history[fn];
+        global.history[fn] = function() { var r = orig.apply(this, arguments); setTimeout(_embedLoc, 0); return r; };
+      });
+    } catch(e) {}
+    global.addEventListener('hashchange', _embedLoc);
+    global.addEventListener('popstate', function() { setTimeout(_embedLoc, 0); });
+    function onReady() {
+      _embedLoc();
+      if (!_sessUser()) _embedPost({ type: 'nosession' });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady); else onReady();
+    // 비활동 감지 — iframe 안 입력은 셸 창에 안 잡힌다 → 셸·앱 잠금 시계가 알 수 있게 전달
+    function act() {
+      var now = Date.now();
+      if (now - _embedLastAct < 5000) return;
+      _embedLastAct = now;
+      _embedPost({ type: 'activity' });
+    }
+    ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function(ev) {
+      try { document.addEventListener(ev, act, { passive: true, capture: true }); } catch(e) {}
+    });
+    // 셸 단축키: [ (메뉴 접기) · Ctrl+W (탭 닫기) · Ctrl+Tab / Ctrl+Shift+Tab (다음·이전 탭)
+    document.addEventListener('keydown', function(ev) {
+      var k = null;
+      if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && (ev.key === 'w' || ev.key === 'W')) k = 'close';
+      else if (ev.ctrlKey && ev.key === 'Tab') k = ev.shiftKey ? 'prev' : 'next';
+      else if (ev.key === '[' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        var t = ev.target, tg = t && t.tagName;
+        if (!(tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (t && t.isContentEditable))) k = '[';
+      }
+      if (!k) return;
+      ev.preventDefault();
+      _embedPost({ type: 'key', key: k });
+    }, true);
+    // 다른 시스템 화면으로 가는 링크(<a href="leave.html#…">) → 이 탭에서 이동하지 않고 셸에 「이 화면 열어 줘」.
+    //   화면이 스스로 처리한 클릭(preventDefault)·새 창·내려받기·다른 출처·같은 화면 안(해시)은 그대로.
+    //   document 의 bubble 단계에서 본다(React 의 onClick 이 먼저 돈 뒤 — 화면이 막은 클릭은 건드리지 않게).
+    document.addEventListener('click', function(ev) {
+      if (ev.defaultPrevented || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+      var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+      if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+      var u; try { u = new URL(a.getAttribute('href'), global.location.href); } catch(e) { return; }
+      if (u.origin !== global.location.origin) return;
+      var file = (u.pathname.split('/').pop() || '').toLowerCase();
+      if (!/\.html$/.test(file) || file === _embedFile()) return;
+      ev.preventDefault();
+      var h = ''; try { h = decodeURIComponent(u.hash.replace(/^#/, '')); } catch(e) {}
+      _embedPost({ type: 'open', file: file, hash: h });
+    }, false);
+  })();
+
   global.Sysbar = {
     dtParts:             dtParts,
     dtText:              dtText,
@@ -3625,6 +3744,7 @@
     loadUsersFull:    loadUsersFull,
     SESSION_KEY: SESSION_KEY,
     SYS_MENUS:   SYS_MENUS,
+    contractorOk: contractorOk,
     hashTab:     hashTab,
     SECTION_TABS:  SECTION_TABS,
     sectionTabs:   sectionTabs,
@@ -3638,6 +3758,10 @@
     approvalBadges:   approvalBadges,
     letterBadge:      letterBadge,
     isDesktopApp:     isDesktopApp,
+    isEmbed:          isEmbed,
+    deskActivity:     function() { _idleTouch(); },   // ERP 셸: 탭 안 입력을 비활동 잠금 시계에 반영
+    verBusy:          _verBusy,
+    renderViewBand:   renderViewBand,
     Pwa:              Pwa,
     openDesktopFiles: openDesktopFiles,
     startDesktopWatch: startDesktopWatch,
