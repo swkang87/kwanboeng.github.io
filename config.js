@@ -478,6 +478,7 @@ var APP_CONFIG = {
     LOAD_PAST_DAYS: 30,                                        // 목록에 읽어 두는 지난 공고(투찰마감 기준 일수)
     NEW_HOURS: 24,                                             // 「새 공고」 = 처음 받은 지 이 시간 안 + 검토 전
     GOLAE_DAYS: 14,                                            // 고래 대조 기본 기간(개찰일 기준 최근 N일)
+    JUDGE_PART_SIZE: 250,                                      // 설정 저장 뒤 다시 판정 — 한 번에 판정할 공고 수(조각 하나 약 1~2초, 서버 제한 8초 안)
     // 공고번호 모양 → 출처 추정(고래 대조 원인 추정용, 위에서부터 첫 일치). source 'manual' = API 없는 기관(label 로 표시)
     NUMBER_PATTERNS: [
       { re: '^R\\d{2}BK', source: 'g2b' }, { re: '^\\d{11}$', source: 'g2b' },

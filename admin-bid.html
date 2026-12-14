@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121402"></script>
+<script src="sysbar.js?v=2026121403"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -1155,9 +1155,17 @@ function SettingsView({ user, data, reload }) {
   var names = st.license_names || {};
   var codes = Object.keys(names);
 
-  // 다시 판정 = 8조각으로 나눠 차례로(한 번에 하면 1만 건이 넘어 서버 제한 8초를 넘김 — 2단계)
+  // 다시 판정 = 조각으로 나눠 차례로(한 번에 하면 1만 건이 넘어 서버 제한 8초를 넘김 — 2단계).
+  // 조각 수 = 서버가 공고 수 ÷ BID.JUDGE_PART_SIZE 로 정함(2026-12-14 tune1 — 8조각이면 조각 하나가 9초로 시간 초과였음)
   function afterChange(text) {
     var parts = 8, total = 0;
+    function start() {
+      setMsg('ℹ ' + text + ' — 다시 판정 준비 중…');
+      sb.rpc('bid_judge_parts', { p_size: BID.JUDGE_PART_SIZE || 250 }).then(function(r) {
+        if (!r.error && r.data > 0) parts = r.data;
+        step(0);
+      });
+    }
     function step(i) {
       if (i >= parts) { setBusy(false); setMsg('✅ ' + text + ' — 최근 공고 ' + total + '건을 다시 판정했습니다.'); reload(); return; }
       setMsg('ℹ ' + text + ' — 다시 판정 중 ' + Math.round(i * 100 / parts) + '%');
@@ -1166,7 +1174,7 @@ function SettingsView({ user, data, reload }) {
         total += r.data || 0; step(i + 1);
       });
     }
-    return step(0);
+    return start();
   }
   function saveSettings() {
     var times = textList(f.notify_times);

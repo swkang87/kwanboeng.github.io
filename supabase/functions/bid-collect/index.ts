@@ -3,6 +3,8 @@
 // 호출자 인증 (verify_jwt = false — 아래에서 직접 확인한다)
 //   · 예약 실행(pg_cron → pg_net, 30분마다): x-hook-token → DB 함수 bid_hook_ok 로 Vault 'bid_hook_token' 과 대조
 //       action 'tick' : 켜진 출처를 마지막 성공 시각부터(빈틈 없게, 1시간 겹침) 받아 넣고 → 알림 시각이면 알림
+//       action 'backfill' {source} : 한 번만 쓰는 「지난 공고 다시 받기」(2026-12-14 tune1) — 처음 수집 시작 전 60일 중 아직 투찰마감 전인 공고만,
+//                                    이미 있는 공고는 건드리지 않음. 커서(cursor_at)는 그대로, 기록 = bid_collect_logs trigger 'backfill60'
 //   · 입찰관리 화면: Authorization: Bearer <로그인 JWT> + has_perm('bid')
 //       action 'collect' {source?}   : 지금 수집(관리자만)
 //       action 'lookup'  {source,no} : 직접 등록 — 공고번호로 그 출처에서 찾아 넣기
@@ -645,6 +647,51 @@ async function collectSource(key: string, deadline: number, trigger: string, ctx
   return { source: key, ok: !err, count, fresh, reached: new Date(cursor).toISOString(), done: cursor >= to, error: err }
 }
 
+// ── 지난 공고 다시 받기(한 번만, 2026-12-14 tune1) ─────────────────
+// 범위 = 지금 − BACKFILL_DAYS ~ 그 출처의 처음 정기 수집 시작 시각(+ 1시간 겹침). 앞 회차가 끝낸 곳(trigger 'backfill60' 의 win_to)부터 이어서.
+// 넣는 것 = 투찰마감이 아직 안 지난 공고(마감 일시를 주지 않는 공고는 넣음) 중 DB 에 없는 것만(있는 줄은 고치지 않음). 커서·잠금은 건드리지 않음.
+const BACKFILL_DAYS = 60
+async function backfillSource(key: string, deadline: number) {
+  const ad = ADAPTERS[key]
+  if (!ad) return { source: key, error: '알 수 없는 출처' }
+  const { data: src } = await admin.from('bid_sources').select('key,enabled,kind').eq('key', key).maybeSingle()
+  if (!src || src.kind !== 'api' || !src.enabled) return { source: key, error: '꺼진 출처는 다시 받지 않습니다' }
+  const { data: first } = await admin.from('bid_collect_logs').select('win_from').eq('source', key).neq('trigger', 'backfill60')
+    .not('win_from', 'is', null).order('win_from').limit(1).maybeSingle()
+  if (!first?.win_from) return { source: key, error: '정기 수집 기록이 없습니다' }
+  const end = new Date(first.win_from).getTime() + OVERLAP_MS
+  const { data: last } = await admin.from('bid_collect_logs').select('win_to').eq('source', key).eq('trigger', 'backfill60')
+    .not('win_to', 'is', null).order('win_to', { ascending: false }).limit(1).maybeSingle()
+  const now = Date.now()
+  const from = last?.win_to ? new Date(last.win_to).getTime() : now - BACKFILL_DAYS * 86400_000
+  if (from >= end) return { source: key, done: true, note: '이미 끝남' }
+  const ctx = await makeCtx()
+  const { data: lg } = await admin.from('bid_collect_logs').insert({ source: key, started_at: new Date(now).toISOString(), win_from: new Date(from).toISOString(), trigger: 'backfill60' }).select('id').maybeSingle()
+  let cursor = from, got = 0, open = 0, fresh = 0, err: string | null = null
+  try {
+    while (cursor < end && Date.now() < deadline) {
+      const e = Math.min(cursor + ad.chunkMs, end)
+      const ns = await ad.fetch(cursor, e, ctx)
+      got += ns.length
+      const live = ns.filter((n) => !n.canceled && (!n.bid_close_at || Date.parse(n.bid_close_at) > Date.now()))
+      open += live.length
+      const add: Notice[] = []
+      for (let i = 0; i < live.length; i += 200) {
+        const part = live.slice(i, i + 200)
+        const { data: have } = await admin.from('bid_notices').select('notice_no,notice_ord').eq('source', key).in('notice_no', [...new Set(part.map((p) => p.notice_no))])
+        const hs = new Set((have || []).map((h: any) => h.notice_no + '|' + h.notice_ord))
+        for (const n of part) if (!hs.has(n.notice_no + '|' + n.notice_ord)) add.push(n)
+      }
+      if (add.length) { const r = await save(add); fresh += r.fresh }
+      cursor = e
+    }
+  } catch (e) {
+    err = hide(String((e as Error)?.message || e)).slice(0, 300)
+  }
+  if (lg?.id) await admin.from('bid_collect_logs').update({ finished_at: new Date().toISOString(), win_to: new Date(cursor).toISOString(), ok: !err, count: fresh, calls: ctx.calls, error: err }).eq('id', lg.id)
+  return { source: key, ok: !err, got, open, fresh, calls: ctx.calls, reached: new Date(cursor).toISOString(), done: cursor >= end, error: err }
+}
+
 async function makeCtx(): Promise<Ctx> {
   const { data: st } = await admin.from('bid_settings').select('private_patterns').eq('id', 1).maybeSingle()
   const { data: ss } = await admin.from('bid_sources').select('key,enabled')
@@ -798,6 +845,10 @@ Deno.serve(async (req) => {
     if (hook) {
       const { data: ok, error } = await admin.rpc('bid_hook_ok', { p_token: hook })
       if (error || ok !== true) return json(401, { error: '인증에 실패했습니다.' })
+      if (action === 'backfill') {
+        if (!KEY) return json(500, { error: '서비스키가 없습니다.' })
+        return json(200, { ok: true, ...(await backfillSource(String(body.source || ''), Date.now() + BUDGET_MS)) })
+      }
       if (action !== 'tick') return json(400, { error: '알 수 없는 action 입니다.' })
       const c = await collectAll(null, 'cron')
       const n = await notifyTick()
