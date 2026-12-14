@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121401"></script>
+<script src="sysbar.js?v=2026121402"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -94,6 +94,15 @@ textarea.fi{resize:vertical;min-height:60px;line-height:1.5;}
 .ent.on{border-color:#7c3aed;background:#f5f3ff;color:#5b21b6;}
 .ent .n{background:#f1f5f9;border-radius:999px;padding:0 6px;font-size:11px;color:#475569;}
 .filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
+.subtabs{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;margin:0 0 10px;border-bottom:2px solid #e2e8f0;}
+.stab{padding:8px 16px;border:1px solid #e2e8f0;border-bottom:none;border-radius:9px 9px 0 0;background:#f8fafc;color:#475569;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:-2px;}
+.stab.on{background:#fff;color:#5b21b6;border-color:#c4b5fd;border-bottom:2px solid #fff;}
+.stab .n{margin-left:6px;background:#f1f5f9;border-radius:999px;padding:0 8px;font-size:12px;color:#475569;font-variant-numeric:tabular-nums;}
+.stab.on .n{background:#ede9fe;color:#5b21b6;}
+.subtabs .hint{flex:1;min-width:200px;padding:0 4px 8px;font-size:12px;color:#64748b;}
+.rec{font-size:12px;color:#d97706;letter-spacing:1px;white-space:nowrap;}
+.rec.rec-low{color:#cbd5e1;}
+.rec .rec-n{letter-spacing:0;color:#64748b;white-space:normal;}
 .ghead{position:sticky;top:calc(var(--sysbar-h,38px) + var(--sys-head-h,45px) + 36px);z-index:5;background:#eef2ff;color:#3730a3;font-size:12.5px;font-weight:800;padding:7px 12px;border-radius:8px;margin:14px 0 6px;}
 .tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;}
 .tbl th{background:#f8fafc;font-size:11px;font-weight:700;color:#475569;padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:nowrap;}
@@ -196,7 +205,7 @@ function dueLong(v) { if (!v) return '—'; return noTime(v) ? kText(v).slice(0,
 function amt(v) { return v == null || Number(v) === 0 ? null : Number(v); }
 function won(n) { return n == null ? '' : Math.round(n).toLocaleString('ko-KR'); }
 // 금액 짧게(5억 · 3,000만 · 1,234원) — 추정가격 상한 거르기 단추 이름
-function capText(n) { n = Number(n); return n % 100000000 === 0 ? (n / 100000000) + '억' : n % 10000 === 0 ? won(n / 10000) + '만' : won(n) + '원'; }
+function capText(n) { n = Number(n); return n < 100000000 && n % 10000000 === 0 ? (n / 10000000) + '천만' : n % 100000000 === 0 ? (n / 100000000) + '억' : n % 10000 === 0 ? won(n / 10000) + '만' : won(n) + '원'; }
 function normNo(s) { return String(s || '').toUpperCase().replace(/\s+/g, '').replace(/-\d{1,3}$/, '').replace(/-/g, ''); }
 function normText(s) { return String(s || '').toLowerCase().replace(/[\s()（）\[\]{}·•,./\-_:;'"`]+/g, ''); }
 function srcLabel(sources, k) { var s = sources.filter(function(x) { return x.key === k; })[0]; return s ? s.label : k; }
@@ -302,6 +311,21 @@ function VBadge({ v }) { return v ? <span className={'bdg v-' + v}>{V_LABEL[v] |
 
 // 판정 묶음 → 보이는 판정(법인 필터가 전체면 가장 좋은 판정)
 // 법인 화면(가능 법인 열 · 법인 단추 · 법인별 판정 · 참여 법인 고르기) = 사용 중인 법인이 2개 이상일 때만(보완4 — 1개면 판정은 그대로, 화면만 숨김)
+// 공고 하위 탭(2026-12-14 region1): local = 법인 지역 공고(제한 지역에 법인 지역이 있거나, 지역 정보가 없는 출처에서 공고명·기관으로 추정) / national = 전국·지역 모름
+const TAB_KEY = (APP_CONFIG.SESSION_PREFIX || 'kwanbo') + '_bid_tab';
+const TAB_FALLBACK = { local: { verdicts: 'active', pq: 'include', price: 'include', min: 'include', sort: 'date' },
+                       national: { verdicts: 'active', pq: 'exclude', price: 'exclude', min: 'exclude', sort: 'rec' } };
+function tabDefaults(st, t) { return Object.assign({}, TAB_FALLBACK[t], ((st && st.tab_defaults) || {})[t] || {}); }
+function tabState(d) { return { fV: d.verdicts, pq: d.pq, pr: d.price, mn: d.min, sortBy: d.sort }; }
+function localRegions(data) { var out = []; (data.entities || []).forEach(function(e) { if (e.active) (e.regions || []).forEach(function(r) { if (out.indexOf(r) < 0) out.push(r); }); }); return out; }
+function localName(data) { var r = localRegions(data); return r.length ? r.join('·') : '관내'; }
+function tabLabel(data, t) { return t === 'national' ? '전국 공고' : localName(data) + ' 공고'; }
+const LEVEL_STAR = { high: ['★★★', '추천 높음'], mid: ['★★☆', '추천 보통'], low: ['★☆☆', '추천 낮음'] };
+function RecStars({ rk }) {
+  if (!rk || !rk.level) return null;
+  var s = LEVEL_STAR[rk.level] || LEVEL_STAR.low;
+  return <span className={'rec rec-' + rk.level} title={s[1] + ' · 점수 ' + rk.score + ' (강점 분야 + 거리 + 금액 적정)'}>{s[0]}{rk.note ? <span className="rec-n"> {rk.note}</span> : null}</span>;
+}
 function multiEnt(data) { return (data.entities || []).filter(function(e) { return e.active; }).length >= 2; }
 function closedAt(v) { return !!v && new Date(v).getTime() <= Date.now(); }
 function verdictOf(js, entityId) {
@@ -315,16 +339,23 @@ function verdictOf(js, entityId) {
 // ════════════════════════════════════════════════════════════════════════
 function NoticesView({ user, data, reload, isNew }) {
   const st = data.settings || {};
+  const [tab, setTab] = useState(function() { try { return localStorage.getItem(TAB_KEY) === 'national' ? 'national' : 'local'; } catch (e) { return 'local'; } });
+  const td0 = tabState(tabDefaults(st, tab));
+  const tabSaved = useRef({});   // 탭을 바꿀 때 지금 탭 거르기를 기억(이 화면에 있는 동안)
+  const [mn, setMn] = useState(td0.mn);         // 전국 탭: 최소 금액(설정 national_min_price) 미만 빼기·포함·만
+  const [sortBy, setSortBy] = useState(td0.sortBy);   // 전국 탭: rec = 추천순 · date = 마감순
+  const minOn = st.national_min_price != null && Number(st.national_min_price) > 0;
+  const [tabCounts, setTabCounts] = useState({});
   const [ent, setEnt] = useState('all');
   const [basis, setBasis] = useState(st.date_basis || 'close');
   const [range, setRange] = useState(isNew ? 'all' : 'all');
   const [day, setDay] = useState('');
-  const [pq, setPq] = useState(st.pq_mode || 'exclude');
-  const [pr, setPr] = useState(st.price_mode || 'exclude');   // 추정가격 상한(설정 price_max) 넘는 공고: 빼기(기본)·포함·만
+  const [pq, setPq] = useState(td0.pq);
+  const [pr, setPr] = useState(td0.pr);   // 추정가격 상한(설정 price_max) 넘는 공고: 빼기(기본)·포함·만
   const capOn = st.price_max != null && Number(st.price_max) > 0;
   const [pv, setPv] = useState(st.private_mode || 'include');
   const [hideAmend, setHideAmend] = useState(false);
-  const [fV, setFV] = useState('active');
+  const [fV, setFV] = useState(td0.fV);
   const [fSrc, setFSrc] = useState('');
   const [fSt, setFSt] = useState('');
   const [fOrg, setFOrg] = useState('');
@@ -352,14 +383,17 @@ function NoticesView({ user, data, reload, isNew }) {
   useEffect(function() { if (q === dq.q && fOrg === dq.org) return; var t = setTimeout(function() { setDq({ q: q, org: fOrg }); }, 350); return function() { clearTimeout(t); }; }, [q, fOrg]);
 
   // 목록·간이달력이 같이 쓰는 거르기(날짜 조건 빼고)
-  function filterParams() {
-    var vs = fV === 'active' ? VERDICTS.slice(0, 3) : fV === 'all' ? null : [fV];
-    return { entity: ent === 'all' ? null : ent, verdicts: vs, no_judgment: fV === 'active',
-      pq: pq, price: capOn ? pr : 'include', private: pv, canceled: showCx, hide_amend: hideAmend, source: fSrc || null, status: fSt || null, org: dq.org, q: dq.q,
+  function curState() { return { tab: tab, fV: fV, pq: pq, pr: pr, mn: mn, sortBy: sortBy }; }
+  function filterParams(o) {
+    o = o || curState();
+    var vs = o.fV === 'active' ? VERDICTS.slice(0, 3) : o.fV === 'all' ? null : [o.fV];
+    return { tab: o.tab, entity: ent === 'all' ? null : ent, verdicts: vs, no_judgment: o.fV === 'active',
+      pq: o.pq, price: capOn ? o.pr : 'include', min: o.tab === 'national' && minOn ? o.mn : 'include', private: pv, canceled: showCx, hide_amend: hideAmend, source: fSrc || null, status: fSt || null, org: dq.org, q: dq.q,
       new_hours: onlyNew ? NEW_HOURS : null, priority: PRIORITY, tz: (APP_CONFIG.TIME_ZONE || 'Asia/Seoul') };
   }
   const effBasis = calPick ? calPick.k : basis;
-  function params(offset) {
+  function params(offset, o) {
+    o = o || curState();
     var from = null, to = null, desc = false;
     if (range === 'yesterday') { from = to = addDays(todayS, -1); desc = true; }
     else if (range === 'today') { from = to = todayS; }
@@ -367,7 +401,7 @@ function NoticesView({ user, data, reload, isNew }) {
     else if (range === 'week') { from = todayS; to = addDays(todayS, 6); }
     else if (range === 'day' && day) { from = to = day; }
     if (calPick) { from = to = calPick.d; desc = false; }
-    return Object.assign(filterParams(), { basis: effBasis, from: from, to: to, desc: desc, limit: PAGE_SIZE, offset: offset || 0 });
+    return Object.assign(filterParams(o), { basis: effBasis, from: from, to: to, desc: desc, sort: o.tab === 'national' ? o.sortBy : 'date', limit: PAGE_SIZE, offset: offset || 0 });
   }
   function fetchList(more) {
     var my = ++reqRef.current;
@@ -380,22 +414,42 @@ function NoticesView({ user, data, reload, isNew }) {
       var d = r.data || {};
       setRows(more ? rows.concat(d.rows || []) : (d.rows || []));
       setTotal(d.total || 0); setEntCounts(d.ent_counts || { all: 0 });
+      setTabCounts(function(c) { var o = Object.assign({}, c); o[tab] = d.total || 0; return o; });
       window.__bidListMs = Math.round(performance.now() - t0);
     });
+    // 다른 탭 숫자(그 탭의 거르기 — 기억한 값 또는 기본값, 날짜·찾기는 같이) — 건수만(1행)
+    if (!more) {
+      var ot = tab === 'local' ? 'national' : 'local';
+      var os = Object.assign({ tab: ot }, tabSaved.current[ot] || tabState(tabDefaults(st, ot)));
+      sb.rpc('bid_list', { p: Object.assign(params(0, os), { limit: 1 }) }).then(function(r) {
+        if (my !== reqRef.current || r.error) return;
+        setTabCounts(function(c) { var o = Object.assign({}, c); o[ot] = (r.data && r.data.total) || 0; return o; });
+      });
+    }
+  }
+  function switchTab(t) {
+    if (t === tab) return;
+    tabSaved.current[tab] = { fV: fV, pq: pq, pr: pr, mn: mn, sortBy: sortBy };
+    var s = tabSaved.current[t] || tabState(tabDefaults(st, t));
+    setFV(s.fV); setPq(s.pq); setPr(s.pr); setMn(s.mn); setSortBy(s.sortBy);
+    setCalPick(null); setSel(null); setTab(t);
+    try { localStorage.setItem(TAB_KEY, t); } catch (e) {}
   }
   function loadSummary() {
     sb.rpc('bid_summary', { p_tz: APP_CONFIG.TIME_ZONE || 'Asia/Seoul' }).then(function(r) { if (!r.error && r.data) setSummary(r.data); });
   }
   function refresh() { fetchList(false); loadSummary(); }
-  useEffect(function() { fetchList(false); }, [ent, basis, range, day, calPick, pq, pr, pv, hideAmend, showCx, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
+  useEffect(function() { fetchList(false); }, [tab, ent, basis, range, day, calPick, pq, pr, mn, sortBy, pv, hideAmend, showCx, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
   useEffect(function() { loadSummary(); }, [data.loadedAt]);
   // 날짜 묶음(서버가 날짜 → 「지역 확인」 뒤로 → 시각 순으로 보냄 — 순서 그대로 묶기)
   function dateOf(n) { return kDate(effBasis === 'open' ? n.open_at : effBasis === 'reg' ? n.reg_close_at : n.bid_close_at); }
+  const recSort = tab === 'national' && sortBy === 'rec';
   const groups = useMemo(function() {
+    if (recSort) return rows.length ? [{ day: '', rec: true, items: rows }] : [];
     var out = [], idx = {};
     rows.forEach(function(n) { var d = dateOf(n) || ''; if (idx[d] == null) { idx[d] = out.length; out.push({ day: d, items: [] }); } out[idx[d]].items.push(n); });
     return out;
-  }, [rows, effBasis]);
+  }, [rows, effBasis, recSort]);
   const lastCollect = data.sources.reduce(function(m, s) { return s.last_success_at && (!m || s.last_success_at > m) ? s.last_success_at : m; }, null);
 
   function collectNow() {
@@ -410,12 +464,21 @@ function NoticesView({ user, data, reload, isNew }) {
   const ents = data.entities.filter(function(e) { return e.active; });
   return (
     <div>
+      <div className="subtabs">
+        {['local', 'national'].map(function(t) {
+          var c = tab === t ? (loading ? null : total) : tabCounts[t];
+          return <button key={t} className={'stab' + (tab === t ? ' on' : '')} onClick={function(){ switchTab(t); }}>{tabLabel(data, t)}<span className="n">{c == null ? '…' : c}</span></button>;
+        })}
+        <span className="hint">{tab === 'local'
+          ? localName(data) + '(으)로 지역제한이 걸린 공고 + 지역 정보를 주지 않는 출처 중 공고명·기관에 ' + localName(data) + '이(가) 있는 공고(「추정」) — 면허상 가능하면 모두'
+          : '지역제한 없는 공고 · 지역 모름 — 강점 분야 · 거리 · 금액으로 ★ 추천' + (minOn ? ' · ' + capText(st.national_min_price) + ' 미만은 기본으로 뺌' : '')}</span>
+      </div>
       <div className="card" style={{padding:'12px 16px'}}>
         <div className="sumline">
           <span>오늘 받은 공고: {data.sources.filter(function(s){ return s.kind === 'api'; }).map(function(s) {
             return <span key={s.key} style={{marginRight:8}}><SrcBadge sources={data.sources} k={s.key}/> <b>{s.today_date === todayS ? (s.today_count || 0) : 0}</b>{!s.enabled && <span className="muted"> (꺼짐)</span>}</span>;
           })}</span>
-          <span>용역 공고 <b>{summary.total}</b>건 중 참가 가능 <b style={{color:'#166534'}}>{summary.ok}</b>건</span>
+          <span>용역 공고 <b>{summary.total}</b>건 중 참가 가능 <b style={{color:'#166534'}}>{summary.ok}</b>건{summary.local != null && <span className="muted"> ({localName(data)} {summary.local} · 전국 추천 {summary.national_rec})</span>}</span>
           <span className="muted">지금 목록 {loading ? '…' : total + '건'}</span>
           <span className="muted">마지막 수집 {lastCollect ? shortDt(lastCollect) : '없음'}</span>
           {user.role === 'admin' && <button className="btn btn-s btn-sm" disabled={busy} onClick={collectNow}>{busy ? '받는 중…' : '↻ 새로 받기'}</button>}
@@ -457,6 +520,16 @@ function NoticesView({ user, data, reload, isNew }) {
               return <button key={x[0]} className={'seg-b' + (pr === x[0] ? ' on' : '')} onClick={function(){ setPr(x[0]); }}>{x[1]}</button>;
             })}
           </div>}
+          {tab === 'national' && minOn && <div className="seg" title={'추정가격(없으면 기초금액 ÷ 1.1)이 ' + won(st.national_min_price) + '원 미만인 전국 공고 · 금액 모름 · 직접 등록 · 검토 「참여」「검토 중」은 늘 보임'}>
+            {[['exclude', capText(st.national_min_price) + ' 미만 빼기'],['include', capText(st.national_min_price) + ' 미만 포함'],['only', capText(st.national_min_price) + ' 미만만']].map(function(x) {
+              return <button key={x[0]} className={'seg-b' + (mn === x[0] ? ' on' : '')} onClick={function(){ setMn(x[0]); }}>{x[1]}</button>;
+            })}
+          </div>}
+          {tab === 'national' && <div className="seg">
+            {[['rec','추천순'],['date','마감순']].map(function(x) {
+              return <button key={x[0]} className={'seg-b' + (sortBy === x[0] ? ' on' : '')} onClick={function(){ setSortBy(x[0]); }}>{x[1]}</button>;
+            })}
+          </div>}
           <div className="seg">
             {[['include','민간 포함'],['exclude','민간 빼기'],['only','민간만']].map(function(x) {
               return <button key={x[0]} className={'seg-b' + (pv === x[0] ? ' on' : '')} onClick={function(){ setPv(x[0]); }}>{x[1]}</button>;
@@ -489,8 +562,8 @@ function NoticesView({ user, data, reload, isNew }) {
       {!loading && !lerr && !rows.length && <div className="card loading">조건에 맞는 공고가 없습니다.{!data.sources.some(function(s){ return s.enabled && s.kind === 'api'; }) && <div style={{marginTop:6}}>켜진 수집 출처가 없습니다 — 「수집 현황」 탭에서 확인하세요.</div>}</div>}
       {groups.map(function(g) {
         return (
-          <div key={g.day || 'none'}>
-            <div className="ghead">{mdw(g.day)} · {BASIS_WORD[effBasis] || '마감'} {g.items.length}건{rows.length < total && g === groups[groups.length - 1] ? '+' : ''}</div>
+          <div key={g.rec ? 'rec' : (g.day || 'none')}>
+            <div className="ghead">{g.rec ? '추천순(점수 → 마감 가까운 순) · ' + total + '건' : mdw(g.day) + ' · ' + (BASIS_WORD[effBasis] || '마감') + ' ' + g.items.length + '건' + (rows.length < total && g === groups[groups.length - 1] ? '+' : '')}</div>
             <table className="tbl bidl">
               <thead><tr><th style={{width:120}}>마감</th><th>공고</th>{multiEnt(data) && <th style={{width:110}}>가능 법인</th>}<th style={{width:130}}>기초금액 · 추정가격</th><th style={{width:110}}>하한율 · 예가</th><th style={{width:150}}>검토</th></tr></thead>
               <tbody>
@@ -566,6 +639,7 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
       <td className="c-t">
         <div className="t1">{n.title || '(공고명 없음)'}</div>
         <div className="t2"><SrcBadge sources={data.sources} k={n.source}/> {n.demand_name || n.org_name || ''}{n.org_name && n.demand_name && n.org_name !== n.demand_name ? ' (' + n.org_name + ')' : ''} · {n.notice_no}{n.notice_ord && n.notice_ord !== '000' ? '-' + n.notice_ord : ''}</div>
+        {n.rank && n.rank.level && <div className="t2"><RecStars rk={n.rank} /></div>}
         <div className="t2 lic">{licText(n, matched, names)}{n.region_raw ? ' · 지역 ' + n.region_raw : (n.regions && n.regions.length ? ' · 지역 ' + n.regions.join('·') : '')}</div>
         <div className="row" style={{gap:4,marginTop:4}}>
           <VBadge v={j && j.verdict} />
@@ -1065,6 +1139,12 @@ function SettingsView({ user, data, reload }) {
     notify_times: listText(st.notify_times), notify_enabled: !!st.notify_enabled, backfill_days: String(st.backfill_days || 14),
     ai_enabled: st.ai_enabled !== false, ai_model: st.ai_model || '', ai_model_retry: st.ai_model_retry || '', ai_daily_max: String(st.ai_daily_max == null ? 60 : st.ai_daily_max),
     ai_month_budget_krw: String(st.ai_month_budget_krw == null ? 30000 : st.ai_month_budget_krw), ai_usd_krw: String(st.ai_usd_krw == null ? 1450 : st.ai_usd_krw),
+    national_min_price: st.national_min_price == null ? '' : String(st.national_min_price),
+    strong_high: listText(st.strong_high), strong_mid: listText(st.strong_mid), strong_licenses: listText(st.strong_licenses),
+    dist_near: listText((st.distance_tiers || {}).near), dist_mid: listText((st.distance_tiers || {}).mid), resident_keywords: listText(st.resident_keywords),
+    rec_price_lo: st.rec_price_lo == null ? '' : String(st.rec_price_lo),
+    rec_level_high: String(st.rec_level_high == null ? 6 : st.rec_level_high), rec_level_mid: String(st.rec_level_mid == null ? 3 : st.rec_level_mid),
+    tab_local: tabDefaults(st, 'local'), tab_national: tabDefaults(st, 'national'),
   });
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1101,6 +1181,13 @@ function SettingsView({ user, data, reload }) {
       ai_enabled: !!f.ai_enabled, ai_model: f.ai_model.trim() || 'claude-haiku-5-5', ai_model_retry: f.ai_model_retry.trim(),
       ai_daily_max: Math.min(1000, Math.max(0, Number(f.ai_daily_max) || 0)), ai_month_budget_krw: Math.min(10000000, Math.max(0, Number(String(f.ai_month_budget_krw).replace(/[^0-9]/g, '')) || 0)),
       ai_usd_krw: Number(f.ai_usd_krw) > 0 ? Number(f.ai_usd_krw) : 1450,
+      national_min_price: String(f.national_min_price).replace(/[^0-9]/g, '') === '' ? null : Number(String(f.national_min_price).replace(/[^0-9]/g, '')),
+      strong_high: textList(f.strong_high), strong_mid: textList(f.strong_mid), strong_licenses: textList(f.strong_licenses),
+      distance_tiers: { near: textList(f.dist_near).map(function(x) { return regionShort(x)[0] || x; }), mid: textList(f.dist_mid).map(function(x) { return regionShort(x)[0] || x; }) },
+      resident_keywords: textList(f.resident_keywords),
+      rec_price_lo: String(f.rec_price_lo).replace(/[^0-9]/g, '') === '' ? null : Number(String(f.rec_price_lo).replace(/[^0-9]/g, '')),
+      rec_level_high: Math.max(1, Number(f.rec_level_high) || 6), rec_level_mid: Math.max(0, Number(f.rec_level_mid) || 3),
+      tab_defaults: { local: f.tab_local, national: f.tab_national },
     };
     setBusy(true); setMsg('');
     sb.from('bid_settings').update(patch).eq('id', 1).select('id').then(function(r) {
@@ -1198,6 +1285,34 @@ function SettingsView({ user, data, reload }) {
           <div><label className="fl" title="추정가격(없으면 기초금액 ÷ 1.1)이 위 「추정가격 최대」를 넘는 공고 — 수집은 그대로, 목록·간이달력·오늘 요약의 기본값">최대 금액 넘는 공고(기본)</label><select className="fi" value={f.price_mode} onChange={function(e){ set('price_mode', e.target.value); }}><option value="exclude">빼기(숨김)</option><option value="include">포함</option><option value="only">넘는 것만</option></select></div>
           <div><label className="fl">민간(기본)</label><select className="fi" value={f.private_mode} onChange={function(e){ set('private_mode', e.target.value); }}><option value="include">민간 포함</option><option value="exclude">민간 빼기</option><option value="only">민간만</option></select></div>
         </div>
+        <div className="dp-st" style={{marginTop:14}}>공고 탭 — {localName(data)} 공고 / 전국 공고</div>
+        <div className="small" style={{marginBottom:8,lineHeight:1.7}}>{localName(data)} 공고 = 지역제한에 법인 지역이 들어 있는 공고(단독·묶음) + 지역 정보를 주지 않는 출처(수자원·가스·국방 공개수의 등) 중 공고명·기관에 법인 지역이 있는 공고(「추정」 배지). 다른 시도로만 제한된 공고는 불가라 기본으로 어느 탭에도 안 보임.
+          전국 공고 ★ 추천 = 강점(높음 +4 · 보통 +2) + 거리(법인 지역 +3 · 가까움 +2 · 중간 +1 · 그 밖 −1 · 모름 0, 상주 감리류는 ×2) + 금액 적정 +1. 판정은 바꾸지 않음(가능·협정·확인 안에서 순서만). 저장하면 최근 공고를 다시 판정·점수 매김.</div>
+        <div className="grid3">
+          <div><label className="fl">전국 공고 최소 금액(원, 추정가격 · 비우면 거르지 않음)</label><input className="fi" inputMode="numeric" value={f.national_min_price} onChange={function(e){ set('national_min_price', e.target.value); }} /></div>
+          <div><label className="fl">금액 적정 아래 끝(원 · 위 끝 = 추정가격 최대)</label><input className="fi" inputMode="numeric" value={f.rec_price_lo} onChange={function(e){ set('rec_price_lo', e.target.value); }} /></div>
+          <div className="row" style={{gap:6}}><div style={{flex:1}}><label className="fl">★★★ 점수 이상</label><input className="fi" inputMode="numeric" value={f.rec_level_high} onChange={function(e){ set('rec_level_high', e.target.value); }} /></div>
+            <div style={{flex:1}}><label className="fl">★★☆ 점수 이상</label><input className="fi" inputMode="numeric" value={f.rec_level_mid} onChange={function(e){ set('rec_level_mid', e.target.value); }} /></div></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">강점 분야 키워드 — 높음(공고명·면허 이름에 있으면 +4)</label><textarea className="fi" value={f.strong_high} onChange={function(e){ set('strong_high', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">강점 분야 키워드 — 보통(+2)</label><textarea className="fi" value={f.strong_mid} onChange={function(e){ set('strong_mid', e.target.value); }} /></div>
+          <div><label className="fl">강점 면허 코드(판정에서 일치하면 높음 · 쉼표)</label><input className="fi" value={f.strong_licenses} placeholder="3588, 4735" onChange={function(e){ set('strong_licenses', e.target.value); }} /></div>
+          <div><label className="fl">거리 — 가까움(시도, 쉼표)</label><input className="fi" value={f.dist_near} onChange={function(e){ set('dist_near', e.target.value); }} /></div>
+          <div><label className="fl">거리 — 중간(시도, 쉼표)</label><input className="fi" value={f.dist_mid} onChange={function(e){ set('dist_mid', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl">거리 점수 2배 키워드(상주 감리·건설사업관리 등 — 공고명)</label><input className="fi" value={f.resident_keywords} onChange={function(e){ set('resident_keywords', e.target.value); }} /></div>
+        </div>
+        <table className="lst" style={{marginTop:8}}><thead><tr><th>탭별 거르기 기본값</th><th>판정</th><th>PQ·협상</th><th>최대 금액 넘는 공고</th><th>최소 금액 미만</th><th>정렬</th></tr></thead>
+          <tbody>{['local', 'national'].map(function(t) {
+            var k = 'tab_' + t, d = f[k];
+            function sv(key, v) { var o = Object.assign({}, d); o[key] = v; set(k, o); }
+            function sel(key, opts) { return <select className="fi" value={d[key]} onChange={function(e){ sv(key, e.target.value); }}>{opts.map(function(x) { return <option key={x[0]} value={x[0]}>{x[1]}</option>; })}</select>; }
+            return <tr key={t}><td><b>{tabLabel(data, t)}</b></td>
+              <td>{sel('verdicts', [['active', '가능·협정·확인']].concat(VERDICTS.map(function(v) { return [v, V_LABEL[v]]; })).concat([['all', '전체']]))}</td>
+              <td>{sel('pq', [['include', '포함'], ['exclude', '빼기'], ['only', '만']])}</td>
+              <td>{sel('price', [['exclude', '빼기'], ['include', '포함'], ['only', '넘는 것만']])}</td>
+              <td>{t === 'national' ? sel('min', [['exclude', '빼기'], ['include', '포함'], ['only', '미만만']]) : <span className="muted small">해당 없음</span>}</td>
+              <td>{t === 'national' ? sel('sort', [['rec', '추천순'], ['date', '마감순']]) : <span className="muted small">마감순</span>}</td></tr>;
+          })}</tbody></table>
+        <div className="small muted" style={{marginTop:4}}>위 「PQ·협상(기본)」·「최대 금액 넘는 공고(기본)」는 오늘 요약·알림 기준으로 남고, 공고 탭은 이 표를 씁니다.</div>
         <div className="dp-st" style={{marginTop:14}}>알림</div>
         <div className="grid3">
           <div><label className="fl">알림 시각(쉼표, 한국시간)</label><input className="fi" value={f.notify_times} placeholder="09:00, 14:00" onChange={function(e){ set('notify_times', e.target.value); }} /></div>
