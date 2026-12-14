@@ -1,11 +1,11 @@
 {
-  "version": "1.4.10",
-  "notes": "ND갈피에서 실행 파일(exe 등)을 확인 뒤 열 수 있게(조직 설정)",
-  "pub_date": "2026-12-04T07:50:11Z",
+  "version": "1.5.0",
+  "notes": "ERP 셸 화면(텍스트 메뉴 · 나의메뉴 · 화면 탭)으로 시작",
+  "pub_date": "2026-12-14T05:48:54Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaW5vUEFKMDVqNDY5ckNGUFJkaHh2WWorak5lSjlVMXFZaHdkRG8yaWpCKzZwZEhMSkJ2aEdSYUMyWWJrOWFqZzVSWUQ3SjJwanJZWm94elFORDQzdW53QUtoNjZTTkFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzcwNjEwCWZpbGU66rSA67O0RVJQXzEuNC4xMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MS40LjEwCnE4T3o2WS8zQml1MTNHaE5yMnZ3ZHdNVXBJS2NXM0RocWxDeW4xZndGYzhCZ1c1QkljMmc2amdWOUQxbHZyZ3psZTZZbUJIQzNpczZIYWxheS9aUkNnPT0K",
-      "url": "https://kwanboeng.com/desktop/1.4.10/kbsys-desktop_1.4.10_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTaW5vUEFKMDVqNDNHbTZKU2NQVUIzL2ZvdzIrUXNkMVBJQTZPSW80bjR3WFJtQ3ZnanVpZ3R6M2d6MGdPOFJhZm1sQnNPVktzWjlNRTErSkFNZU1HM2crd2VuU3A0MHdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjI3MzMzCWZpbGU66rSA67O0RVJQXzEuNS4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjUuMAp5cFlpRjVJVGJma0hTZUdNZDJHenRRUmpYRWVFaFR4eWlSRC9xaE4wRmtkNDZ2bFJSMDU2N3hxSUlpR0hIbFA0cFgycXErUnBIRSt2VHVMTVBPd0tBUT09Cg==",
+      "url": "https://kwanboeng.com/desktop/1.5.0/kbsys-desktop_1.5.0_x64-setup.exe"
     }
   }
 }

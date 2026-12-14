@@ -109,7 +109,12 @@
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
 - **release/3.0.0-home — 홈 대시보드·3.0.0 준비 브랜치. 실장 확인 전 main 병합·푸시 금지** (2026-12-11 — 홈 대시보드 파일·절차는 그 브랜치에만 있다. 직원 납품 반영 `/home-dashboard-import` 도 그 브랜치에서)
+- **두 줄 체계(2026-12-14~)**: **웹 화면 v2.x** = 위 `APP_VERSION`(sysbar.js — 화면 코드), **ERP 셸 v3.x** = `erp.html` 맨 위 `ERP_SHELL_VERSION`(관보ERP 앱이 여는 셸 — 텍스트 트리·나의메뉴·화면 탭).
+  셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
+  ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 셸 3.0.0 · 2026-12-14 · ERP 셸 erp.html 첫 판 — 관보ERP 앱(1.5.0~ 시작 주소) 전용 · 왼쪽 텍스트 트리(전체메뉴/나의메뉴 — SYS_MENUS·sectionTabs·PORTAL_PAGES·can 그대로) · 위 화면 탭(홈 포함 5개, 홈 고정, 전환 때 다시 불러오지 않음, 계정별 복원) · 나의메뉴 = DB user_prefs · 웹 브라우저로 열면 home.html
+  - 2.43.0 · 2026-12-14 · sysbar 「embed 모드」 — ERP 셸 iframe 안일 때만 왼쪽 메뉴·휴대폰 막대·탭 줄 숨김 + 셸에 postMessage(해시·이동·로그아웃·비활동·단축키), 글씨 94% · 웹·휴대폰 화면 변화 없음 · 관보ERP 1.5.0(시작 = erp.html, 알림·트레이 연차관리 = 셸 탭)
   - 2.42.0 · 2026-12-11 · 입찰관리 — 추정가격 상한(설정 price_max, 5억) 넘는 공고 = 공고 목록·간이달력·오늘 요약에서 기본 숨김(bid_settings.price_mode exclude 기본 · include · only, 거르기 단추 「5억 초과 빼기/포함/만」, bid_list·bid_calendar 인자 price) · 수집은 그대로 · 금액 모름·직접 등록·검토 참여/검토 중은 늘 보임
   - 2.41.0 · 2026-12-11 · 입찰관리 2단계-b — 공고문 규칙 판독(비용 0 — Claude API 키는 넣지 않음, bid-ai 의 rule.ts 정규식 · PDF 글자도 꺼냄, 결과 = bid_ai_reads method 'rule', 확정 = 「공고문 기준 — 」, 애매 = 배지 「규칙 판독: 확인 필요」, PQ 통보 = 배지 「PQ 통보 업체만」(PQ 빼기에서 빠짐)) · 업종 이름 사전 = bid_license_alias source 'doc' · 키가 없으면 AI 단계는 건너뜀 · 다른 분야 제외 키워드 「승강기」 → 「승강기 유지」「승강기 운행」
   - 2.40.0 · 2026-12-11 · 입찰관리 2단계 — 공고문 AI 판독(Edge Function bid-ai, Claude 구조화 출력, 표 bid_ai_reads, 확신도 높음이면 판정 「공고문 기준」, 사람 「맞음/틀림」, 하루 건수·월 비용 한도, 키 = Secret ANTHROPIC_API_KEY) · 공고 탭 ±5일 간이달력(bid_calendar) · 다른 분야 키워드를 업종 없는 출처에도 · 설정 저장 다시 판정 = 8조각(bid_judge_part — bid_judge_all 은 8초 제한에 걸렸음)
@@ -250,6 +255,28 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 관보ERP 3.0.0 1단계 — ERP 셸(erp.html) + embed 모드 + 나의메뉴 (2026-12-14, 화면 v2.43.0 · 셸 3.0.0 · 앱 1.5.0, sysbar.js `?v=2026121401`)
+- **원칙: 웹(브라우저·휴대폰)은 v2 화면 그대로.** 셸은 관보ERP 앱 안에서만 — erp.html 은 sysbar 를 읽은 직후 `Sysbar.isDesktopApp()`(= `window.__TAURI__.core`, 앱 창에만 있음)이 아니면 `HOME_URL` 로 보낸다. 앱 판별은 보안 경계가 아니다(모양만 — 권한은 DB·RLS).
+- **셸 구조(erp.html 한 파일)**: 맨 위 `ERP_SHELL_VERSION` · `window.__KB_ERP_SHELL__`(탭 안 sysbar 가 「셸 안」 판정에 씀). 왼쪽 텍스트 트리 = `buildTree(user)` 가 **sysbar 의 SYS_MENUS · sectionTabs · PORTAL_PAGES · can · canPortal · contractorOk 그대로**(셸에 규칙 복제 금지 — 새 메뉴·탭은 sysbar 에만 더하면 셸에도 나온다).
+  항목 id = `메뉴키` / `메뉴키/하위키`, 하위의 file·hash = 여는 화면·화면 안 탭. 앱 전용 메뉴 자리 = `SHELL_EXTRA_MENUS`(appOnly 표시, 지금 비어 있음 — NAS·프로젝트별 대화가 붙을 곳).
+  펼침 = localStorage `SESSION_PREFIX + '_erp_tree_open'`(지금 탭의 메뉴는 늘 펼침, 접으면 그 탭 동안만), 메뉴 숨김 = `'_erp_side_off'`(손잡이 · `[` 키), 전체/나의 = `'_erp_tree_mode'`. 결재 숫자 = `approvalCounts`·`approvalBadges`·`letterBadge`.
+  관리자 「다른 부서로 보기」·「직원 화면으로 보기」는 셸 아래칸(같은 저장 — 바꾸면 셸 전체 다시 불러옴), 띠 = `Sysbar.renderViewBand()`. 「파일」(ND갈피) = 탭 줄 오른쪽 단추(앱 · 협력업체 제외). 퇴사자 = 급여명세서로(지금 화면과 같음).
+- **화면 탭**: 화면(파일)당 탭 하나, **홈 포함 최대 5개**(`MAX_TABS`), 첫 탭 = 홈(협력업체는 project.html) 고정·닫기 없음. 같은 화면을 다시 열면 그 탭 + iframe 해시만 바꿈. 6번째 = 화면 안 확인 창(가장 오래 안 본 탭 이름, 「닫고 열기/취소」).
+  탭 전환 = 숨김/표시만(iframe `src` 는 처음 한 번만 정하고 다시 쓰지 않음 — 다시 불러오기 0회). 닫기 = × · 가운데 클릭 · Ctrl+W, 다음 = Ctrl+Tab. 탭 이름 = 메뉴 이름(+ ` · 화면 안 탭`).
+  복원 = localStorage `SESSION_PREFIX + '_erp_tabs_' + 사용자 id`({tabs:[{file,hash}], active}) — 지금 탭만 불러오고 나머지는 누를 때. **급여 화면(`PAYROLL.SLIP_PAGE` · admin-payroll.html — `SENSITIVE`)은 복원돼도 처음 탭이 되지 않는다**(누를 때 그 화면의 비밀번호 재확인을 그대로 거침).
+- **embed 모드(sysbar.js)**: 판정 = `parent !== self && parent.__KB_ERP_SHELL__`(같은 출처 셸 iframe 안). 셸이 붙이는 `?embed=1` 은 표시일 뿐 — 셸 밖에서 `?embed=1` 로 열어도 embed 아님. `Sysbar.isEmbed()`.
+  embed 면 `html.sys-embed` + 왼쪽 메뉴·손잡이·휴대폰 막대·서랍·`.sys-page-tabs`·`.sys-portal-tabs` 숨김, body 왼쪽 여백 0·`--sysbar-h` 0, 글씨 촘촘(`EMBED_ZOOM` 0.94 — 깨지는 화면은 `EMBED_PLAIN_FILES` 에 파일 이름을 넣으면 zoom 제외, 지금 0개).
+  감시(`startDesktopWatch`)·비활동 잠금·시작 잠금·「다른 부서로 보기」 띠·새 버전 자동 다시 불러오기는 **셸(맨 위 창) 하나만** — 탭 안은 하지 않는다. 잠금 화면은 셸 body 전체(탭 포함)를 가린다. 앱 명령은 부모의 `__TAURI__` 를 씀.
+- **postMessage 약속(탭 → 셸, `{kbErp:1, type, …}`, `location.origin` 으로만 보내고 셸은 origin + 자기 iframe 인지 확인)**: `loc`(file·hash — 화면 안 탭·주소가 바뀔 때, 트리 강조) · `open`(file·hash — 다른 시스템 화면 링크를 가로챔: `<a>` 클릭 중 다른 .html, 같은 출처·새 창 아님) ·
+  `logout` · `nosession`(→ 셸 전체 로그아웃) · `activity`(마우스·키 5초에 한 번 → 셸 `Sysbar.deskActivity()` = 비활동 시계) · `key`(Ctrl+W 'close' · Ctrl+Tab 'next'/'prev' · '[') · `appr`(결재 숫자 다시 읽음).
+  셸 → 탭 = iframe 의 `location.hash` 만 바꾼다. 가로채지 못한 이동(location 이동 등)이면 셸이 그 탭 이름·종류를 새 화면으로 바꾸고, 같은 화면 탭이 이미 있으면 그 탭으로 옮긴 뒤 이 탭을 닫는다(홈 탭은 홈으로 되돌림).
+  셸 전역 = `window.__kbErpOpen('leave.html#탭')`(앱 Rust 가 알림·트레이 「연차관리 열기」 때 부름) · `window.__kbErpBusy()`(탭 안 입력·창 → 새 버전 다시 불러오기 미룸).
+- **나의메뉴 = DB `user_prefs`**(새 표 — `user_id` + `key` 기본 키, `value` jsonb ≤ 16KB, 키 모양 `^[a-z0-9][a-z0-9._-]{0,59}$`, RLS 본인 행만 `is_active_user() and user_id = get_my_user_id()` 보기·넣기·고치기·지우기, 협력업체 포함). 셸 키 = `erp.favorites` = `{items:[항목 id…]}`.
+  **사람별 화면 설정은 앞으로도 여기에 키를 더한다**(홈 카드 배치 등 — `home_prefs` 는 칸 고정이라 따로). 권한이 없어진 메뉴는 나의메뉴에서 숨김만(지우지 않음). DB 저장소 밖 `security-fix/erp_shell/`(01 스냅샷 · 02 적용 · 03 롤백 · 04 시험 28/28, psql 적용이라 MCP 이주 목록에 없음).
+- **새 화면을 만들 때**: SysBar 를 쓰면 셸에 자동으로 들어간다. 다른 시스템 화면으로 갈 때 `<a href>` 또는 sysbar 이동을 쓰면 셸이 탭으로 받는다(`location.href = …` 직접 이동은 「가로채지 못한 이동」 처리). 화면 안 탭 이동은 해시(`#탭키`)로.
+- 시험: 헤드리스(가짜 DB · 앱 흉내) 44/44 `security-fix/erp_shell/ui_test/`(트리 = 웹 왼쪽 메뉴 표 caps/tree_*.md 관리자 37 · 직원 24 · 협력업체 10줄 같음), 웹 회귀 home·project·leave × 관리자·직원 × 1440·390 = DOM 같음(`web_before`·`web_after`), 실제 앱 창(KB시험ERP 1.5.0)에서 erp.html 로그인 화면 확인.
+  백업 `backup/*_20261214.*` · 저장소 밖 `kbsys/backup/desktop_1.4.10/`. 보고서 `security-fix/report_latest.md`.
 
 ### 공정관리 「전체 용역」 + 공용 프로젝트 상세 창 — 「전체 프로젝트」 탭 삭제 (2026-12-11, v2.39.0, sysbar.js `?v=2026121103`)
 - **프로젝트 상세는 공용 창 하나** — project.html `ProjectDetailModal`(안에 예전 상세 `ProjectDetail` 그대로, `inModal` 이면 「← 목록」 대신 창 머리 ✕). **여는 곳은 App 의 `gp(id)` 하나**(전체 용역 · 주간보고 · 내 프로젝트 · 월간달력 · 날짜 시트 「프로젝트 보기」). 탭은 바뀌지 않음.
