@@ -8,7 +8,7 @@
 <script>
 // ── ERP 셸 버전 (2026-12-14~) — 웹 화면 버전(sysbar.js APP_VERSION, v2.x)과 따로 가는 제품 값. 셸 파일 맨 위 이 한 곳.
 //   올리는 규칙은 CLAUDE.md 「버전」(웹 v2.x / ERP 셸 v3.x 두 줄). 회사 값이 아니므로 config.js 에 두지 않는다.
-window.ERP_SHELL_VERSION = '3.0.1';
+window.ERP_SHELL_VERSION = '3.0.2';
 // 탭 안 화면(sysbar.js)이 「ERP 셸 안 iframe」인지 판정하는 표시(embed 모드). 보안 경계 아님 — 화면 모양만.
 window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 </script>
@@ -125,6 +125,10 @@ body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 .ec-b{display:flex;justify-content:flex-end;gap:6px;}
 .ec-b button{padding:7px 14px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#334155;}
 .ec-b button.pri{background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
+.pw-msg{margin:-6px 0 10px;padding:7px 10px;border-radius:7px;background:#fef2f2;color:#b91c1c;font-size:12.5px;}
+.pw-in{width:100%;height:36px;padding:0 12px;margin-bottom:14px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;outline:none;transition:border-color var(--erp-ease),box-shadow var(--erp-ease);}
+.pw-in:focus{border-color:var(--erp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--erp-accent) 20%,transparent);}
+.ec-b button:disabled{opacity:.5;cursor:default;}
 .e-toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:8px 16px;border-radius:8px;font-size:12.5px;z-index:600;}
 </style>
 </head>
@@ -147,7 +151,6 @@ const CFG = window.APP_CONFIG || {};
 const PREFIX = CFG.SESSION_PREFIX || 'kwanbo';
 const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
 const MAX_TABS = 10;                                  // 홈 포함 최대 탭 수
-const PAY_RECHECK_MIN = 10;                           // 비밀번호 재확인 급여 화면 탭이 이 시간(분) 넘게 숨었다가 다시 선택되면 다시 불러와 재확인
 const FRAME_MIN_W = (Number(CFG.MOBILE_MAX_WIDTH) || 768) + 1;   // 탭 안 화면 최소 폭(px) — 이보다 좁으면 휴대폰 모양이 되므로
 const FAV_KEY = 'erp.favorites';                      // user_prefs.key
 const OPEN_KEY = PREFIX + '_erp_tree_open';           // 펼친 상위 메뉴 키 배열
@@ -156,9 +159,14 @@ const MODE_KEY = PREFIX + '_erp_tree_mode';           // all | fav
 const TABS_KEY = uid => PREFIX + '_erp_tabs_' + uid;  // 계정별 탭 목록 {tabs:[{file,hash}], active}
 const SLIP_PAGE = (CFG.PAYROLL && CFG.PAYROLL.SLIP_PAGE) || 'payslip.html';
 // 급여 관련 화면(비밀번호 재확인·급여 데이터) — 복원돼도 처음 선택 탭이 되지 않는다(열 때 그 화면의 재확인을 다시 거침)
-const SENSITIVE = [SLIP_PAGE.toLowerCase(), 'admin-payroll.html'];
-// 그중 비밀번호 재확인이 걸린 화면(열 때마다 재확인 — 다시 불러오면 기존 재확인 흐름이 그대로 다시 묻는다)
-const RECHECK_FILES = [SLIP_PAGE.toLowerCase()];
+// 「급여 탭」의 유일한 출처(3.0.2~): 탭을 처음 열 때 비밀번호를 묻고, 그 탭이 열려 있는 동안은 다시 묻지 않는다(닫았다 다시 열면 다시 묻는다).
+//   복원돼도 처음 선택 탭이 되지 않는다(누를 때 묻는다).
+const RECHECK_FILES = [SLIP_PAGE.toLowerCase(), 'admin-payroll.html'];
+// 그중 화면이 스스로 비밀번호를 묻는 것(급여명세서 — 서버 본인 확인) — 셸 문지기는 건너뛴다(두 번 묻지 않게).
+//   iframe 을 탭이 열려 있는 동안 다시 불러오지 않으므로 화면의 확인도 「탭을 열 때 한 번」이 된다.
+const SELF_CHECK_FILES = [SLIP_PAGE.toLowerCase()];
+const PW_MAX_FAILS = 5, PW_BLOCK_SEC = 60;           // 셸 비밀번호 창: 연속 5번 틀리면 1분 막기
+function shellGated(file) { return RECHECK_FILES.indexOf(file) >= 0 && SELF_CHECK_FILES.indexOf(file) < 0; }
 // 앱 전용 메뉴 자리(appOnly: true 면 트리에 「앱」 표시). 형식 = { key, label, file?, appOnly:true } — 다음 단계(NAS · 대화)에서 채운다
 const SHELL_EXTRA_MENUS = [];
 const FILE_RE = /^[a-z0-9_-]+\.html$/;
@@ -217,6 +225,59 @@ function menuKeyOf(tree, file) {
 
 const LoginScreen = Sysbar.createLoginComponent(React, { blockedRoles: [] });
 
+// 급여 탭 비밀번호 창 — 확인 창과 같은 모양. 연속 PW_MAX_FAILS 번 틀리면 PW_BLOCK_SEC 초 막기(틀린 횟수 = 이 창 sessionStorage, Sysbar.Auth.recheckFail*)
+const PW_SCOPE = 'erp_pay';
+let _pwBlockUntil = 0;
+function PwGate({ name, onPass, onCancel, onLogout }) {
+  const [v, setV] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [, tick] = useState(0);
+  const inRef = useRef(null);
+  useEffect(() => {
+    const f = e => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } };
+    document.addEventListener('keydown', f, true);
+    setTimeout(() => { if (inRef.current) inRef.current.focus(); }, 0);
+    const iv = setInterval(() => tick(x => x + 1), 1000);
+    return () => { document.removeEventListener('keydown', f, true); clearInterval(iv); };
+  }, []);
+  const left = Math.ceil((_pwBlockUntil - Date.now()) / 1000);
+  function submit(e) {
+    e.preventDefault();
+    if (busy || left > 0) return;
+    if (!v) { setMsg('비밀번호를 입력하세요.'); return; }
+    setBusy(true); setMsg('');
+    Sysbar.Auth.recheckPassword(sb, v).then(r => {
+      setV(''); setBusy(false);
+      if (r.ok) { Sysbar.Auth.recheckFailClear(PW_SCOPE); onPass(); return; }
+      if (r.wrong) {
+        const n = Sysbar.Auth.recheckFailAdd(PW_SCOPE);
+        if (n >= PW_MAX_FAILS) { Sysbar.Auth.recheckFailClear(PW_SCOPE); _pwBlockUntil = Date.now() + PW_BLOCK_SEC * 1000; setMsg('비밀번호를 ' + PW_MAX_FAILS + '번 틀렸어요. 잠시 뒤 다시 시도하세요.'); return; }
+        setMsg('비밀번호가 맞지 않아요. (' + n + '/' + PW_MAX_FAILS + ')');
+        if (inRef.current) inRef.current.focus();
+        return;
+      }
+      if (r.noSession) { setMsg(r.reason); setTimeout(onLogout, 1200); return; }
+      setMsg(r.reason || '확인하지 못했어요.');
+    });
+  }
+  return (
+    <div className="ec-bg" role="dialog" aria-modal="true" aria-labelledby="pw-t" onMouseDown={e => { if (e.target === e.currentTarget) onCancel(); }}>
+      <form className="ec" onSubmit={submit} autoComplete="off">
+        <h3 id="pw-t">🔒 비밀번호 확인</h3>
+        <p>「{name}」 화면을 열려면 계정 비밀번호를 다시 입력하세요. 이 탭이 열려 있는 동안은 다시 묻지 않아요.</p>
+        {(msg || left > 0) && <div className="pw-msg" role="alert">{left > 0 ? '비밀번호를 ' + PW_MAX_FAILS + '번 틀렸어요. ' + left + '초 뒤에 다시 시도하세요.' : msg}</div>}
+        <input ref={inRef} className="pw-in" type="password" autoComplete="current-password" placeholder="비밀번호" aria-label="비밀번호"
+          value={v} onChange={e => setV(e.target.value)} disabled={busy || left > 0}/>
+        <div className="ec-b">
+          <button type="button" onClick={onCancel}>취소</button>
+          <button type="submit" className="pri" disabled={busy || left > 0 || !v}>{busy ? '확인 중…' : '확인'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function Confirm({ title, text, okText, onOk, onCancel }) {
   const okRef = useRef(null);
   useEffect(() => {
@@ -267,6 +328,7 @@ function Shell({ user, onLogout }) {
   const allowedFiles = {};
   flat.forEach(n => { if (n.file && !n.disabled) allowedFiles[n.file] = true; });
   allowedFiles[homeFile] = true;
+  const allowedRef = useRef(allowedFiles); allowedRef.current = allowedFiles;
   const treeRef = useRef(tree); treeRef.current = tree;
 
   function flash(t) { setToast(t); setTimeout(() => setToast(''), 2600); }
@@ -323,7 +385,7 @@ function Shell({ user, onLogout }) {
       list.push({ id: newId(), file: t.file, hash: typeof t.hash === 'string' ? t.hash : '', loaded: false, seen: 0 });
     });
     let act = list.some(x => x.file === saved.active) ? saved.active : homeFile;
-    if (SENSITIVE.indexOf(act) >= 0) act = homeFile;
+    if (RECHECK_FILES.indexOf(act) >= 0) act = homeFile;
     list.forEach(x => { if (x.file === act) { x.loaded = true; x.seen = Date.now(); if (!x.src) x.src = srcOf(x.file, x.hash); } });
     setTabs(list); setActive(act);
   }, [permsLoaded]);
@@ -339,23 +401,21 @@ function Shell({ user, onLogout }) {
     if (!fr || !hash) return;
     try { if (decodeURIComponent((fr.contentWindow.location.hash || '').replace(/^#/, '')) !== hash) fr.contentWindow.location.hash = hash; } catch (e) {}
   }
-  // 급여 재확인: 탭이 숨은 시각(파일 → ms). 다시 선택될 때 PAY_RECHECK_MIN 이 지났으면 그 화면을 다시 불러온다
-  //   (급여명세서는 열 때마다 비밀번호를 묻고, 떠날 때(pagehide) 서버 통과 기록을 끝낸다 — 새 화면 없이 기존 흐름 그대로)
-  const hiddenAt = useRef({});
-  const prevActive = useRef(active);
-  useEffect(() => {
-    if (prevActive.current && prevActive.current !== active) hiddenAt.current[prevActive.current] = Date.now();
-    prevActive.current = active;
-  }, [active]);
-  function recheckIfStale(file) {
-    const h = hiddenAt.current[file];
-    if (RECHECK_FILES.indexOf(file) < 0 || !h || Date.now() - h <= PAY_RECHECK_MIN * 60000) return;
-    delete hiddenAt.current[file];
-    const fr = frameOf(file);
-    try { if (fr) fr.contentWindow.location.reload(); } catch (e) {}
+  // ── 급여 탭 문지기(셸 비밀번호 창) — 탭을 불러오기 전에 묻고, 통과해야 iframe 을 만든다 ──
+  //   확인 = Sysbar.Auth.recheckPassword(급여명세서·잠금 해제와 같은 서버 확인 — 로그인 이메일 + 비밀번호). 비밀번호는 셸에 남기지 않는다.
+  const [pwGate, setPwGate] = useState(null);   // { file, name, onPass, onCancel }
+  function gateThen(file, hash, onPass, onCancel) {
+    setPwGate({ file, name: titleOf(treeRef.current, file, hash) || file, onPass, onCancel: onCancel || (() => {}) });
   }
   function activate(file) {
-    if (file !== activeRef.current) recheckIfStale(file);
+    const tt = tabsRef.current.filter(x => x.file === file)[0];
+    if (tt && !tt.loaded && shellGated(file)) {   // 복원된 급여 탭을 처음 누름
+      gateThen(file, tt.hash, () => activate2(file), () => closeTab(file, true));
+      return;
+    }
+    activate2(file);
+  }
+  function activate2(file) {
     setActive(file);
     setTabs(ts => ts.map(t => t.file === file ? Object.assign({}, t, { loaded: true, seen: Date.now(), src: t.src || srcOf(t.file, t.hash) }) : t));
   }
@@ -364,17 +424,19 @@ function Shell({ user, onLogout }) {
     if (!FILE_RE.test(file)) return;
     const ts = tabsRef.current;
     const ex = ts.filter(t => t.file === file)[0];
+    if (RECHECK_FILES.indexOf(file) >= 0 && !allowedRef.current[file]) { flash('이 화면을 볼 권한이 없어요.'); return; }   // 권한이 비밀번호보다 먼저
     if (ex) {
-      if (file !== activeRef.current) recheckIfStale(file);
+      if (!ex.loaded && shellGated(file)) { gateThen(file, hash || ex.hash, () => { setTabs(cur => cur.map(t => t.file === file ? Object.assign({}, t, { hash: hash || t.hash }) : t)); activate2(file); }, () => closeTab(file, true)); return; }
       if (hash && ex.loaded) setFrameHash(file, hash);
       setTabs(cur => cur.map(t => t.file === file ? Object.assign({}, t, { hash: hash || t.hash, loaded: true, seen: Date.now(), src: t.loaded ? t.src : srcOf(file, hash || t.hash) }) : t));
       setActive(file);
       return;
     }
-    const add = () => {
+    const add0 = () => {
       setTabs(cur => cur.concat([{ id: newId(), file, hash, loaded: true, seen: Date.now(), src: srcOf(file, hash) }]));
       setActive(file);
     };
+    const add = () => { if (shellGated(file)) gateThen(file, hash, add0); else add0(); };
     if (ts.length >= MAX_TABS) {
       // 가장 오래 안 본 탭(홈 · 지금 탭 제외)
       const cand = ts.filter(t => t.file !== homeFile && t.file !== activeRef.current).sort((a, b) => (a.seen || 0) - (b.seen || 0))[0]
@@ -445,7 +507,7 @@ function Shell({ user, onLogout }) {
         // 가로채지 못한 이동: 탭 안 화면이 다른 화면으로 바뀜
         if (f === 'erp.html') return;
         const ts = tabsRef.current;
-        if (tabFile === homeFile || ts.some(t => t.file === f)) {
+        if (tabFile === homeFile || ts.some(t => t.file === f) || shellGated(f)) {   // 급여 탭은 늘 문지기를 거쳐 연다
           // 홈 탭은 홈으로 되돌리고, 같은 화면 탭이 있으면 그 탭으로 옮긴 뒤 이 탭은 닫는다
           if (tabFile === homeFile) { const fr = frameOf(homeFile); try { fr.contentWindow.location.replace(srcOf(homeFile, '')); } catch (e) {} }
           else h.closeTab(tabFile, true);
@@ -678,6 +740,10 @@ function Shell({ user, onLogout }) {
         </div>
       </main>
       {confirm && <Confirm {...confirm} onCancel={() => setConfirm(null)}/>}
+      {pwGate && <PwGate name={pwGate.name}
+        onPass={() => { const g = pwGate; setPwGate(null); g.onPass(); }}
+        onCancel={() => { const g = pwGate; setPwGate(null); g.onCancel(); }}
+        onLogout={() => { setPwGate(null); onLogout(); }}/>}
       {toast && <div className="e-toast" role="status">{toast}</div>}
     </div>
   );
