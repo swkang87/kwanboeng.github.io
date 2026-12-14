@@ -8,7 +8,7 @@
 <script>
 // ── ERP 셸 버전 (2026-12-14~) — 웹 화면 버전(sysbar.js APP_VERSION, v2.x)과 따로 가는 제품 값. 셸 파일 맨 위 이 한 곳.
 //   올리는 규칙은 CLAUDE.md 「버전」(웹 v2.x / ERP 셸 v3.x 두 줄). 회사 값이 아니므로 config.js 에 두지 않는다.
-window.ERP_SHELL_VERSION = '3.0.2';
+window.ERP_SHELL_VERSION = '3.0.3';
 // 탭 안 화면(sysbar.js)이 「ERP 셸 안 iframe」인지 판정하는 표시(embed 모드). 보안 경계 아님 — 화면 모양만.
 window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 </script>
@@ -31,7 +31,9 @@ if (!(window.Sysbar && Sysbar.isDesktopApp())) location.replace((window.APP_CONF
 *{box-sizing:border-box;margin:0;padding:0;}
 /* 셸 색 — 한 곳. --erp-brand = config COLOR_PRIMARY2(Shell 이 style 로 넣음), 나머지는 거기서 섞어 만든다(화이트라벨) */
 :root{--erp-brand:#1b3a6b;--erp-accent:color-mix(in srgb,var(--erp-brand) 45%,#5b8def);--erp-line:color-mix(in srgb,var(--erp-accent) 40%,#e2e8f0);
-  --erp-panel:color-mix(in srgb,var(--erp-accent) 4%,#fff);--erp-soft:#eef2f7;--erp-soft-h:#e2e8f0;--erp-ease:.15s ease;}
+  --erp-panel:color-mix(in srgb,var(--erp-accent) 4%,#fff);--erp-soft:#eef2f7;--erp-soft-h:#e2e8f0;--erp-ease:.15s ease;
+  /* 화면 탭 크기(3.0.3~): 기본 폭 · 최소 폭 · 오른쪽 여백 · 닫기(×) 누르는 칸 */
+  --erp-tab-w:120px;--erp-tab-min:62px;--erp-tab-pad-r:6px;--erp-tab-x:18px;}
 html,body{height:100%;overflow:hidden;}
 body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 #root{height:100%;}
@@ -95,10 +97,9 @@ body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 .eb-tabs{display:flex;align-items:flex-end;gap:3px;flex:1 1 auto;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
 .eb-tabs::-webkit-scrollbar{display:none;}
 /* 탭 폭: 넉넉하면 180px, 많으면 줄어들다가 최소 폭(이름 말줄임) — 그래도 넘치면 탭 줄 가로 스크롤 + 「▾」 열린 탭 목록 */
-.ebt{display:flex;align-items:center;gap:6px;flex:0 1 180px;height:28px;min-width:92px;padding:0 6px 0 11px;border:1px solid #d5dde7;border-bottom:none;border-radius:8px 8px 0 0;background:var(--erp-soft);color:#64748b;font-size:12px;cursor:pointer;white-space:nowrap;transition:background var(--erp-ease),color var(--erp-ease);}
+.ebt{display:flex;align-items:center;gap:4px;flex:0 1 var(--erp-tab-w);height:28px;min-width:var(--erp-tab-min);padding:0 var(--erp-tab-pad-r) 0 10px;border:1px solid #d5dde7;border-bottom:none;border-radius:8px 8px 0 0;background:var(--erp-soft);color:#64748b;font-size:12px;cursor:pointer;white-space:nowrap;transition:background var(--erp-ease),color var(--erp-ease);}
 .ebt:hover{background:var(--erp-soft-h);color:#334155;}
 .ebt.on{background:#fff;color:#0f172a;font-weight:700;height:30px;margin-bottom:-1px;border-color:var(--erp-line);border-top:2px solid var(--erp-accent);box-shadow:0 -1px 3px rgba(15,23,42,.06);}
-.ebt.home{flex:0 0 auto;min-width:0;}
 .eb-more{align-self:center;flex-shrink:0;height:24px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:12px;color:#334155;cursor:pointer;}
 .eb-more:hover{border-color:var(--erp-accent);}
 .eb-list{position:absolute;right:6px;top:33px;z-index:300;min-width:220px;max-width:340px;max-height:60vh;overflow-y:auto;background:#fff;border:1px solid var(--erp-line);border-radius:8px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:4px 0;}
@@ -106,10 +107,11 @@ body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 .eb-list button:hover{background:color-mix(in srgb,var(--erp-accent) 10%,#fff);}
 .eb-list button.on{font-weight:700;color:color-mix(in srgb,var(--erp-accent) 70%,#0f172a);}
 .eb-list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.ebt-t{overflow:hidden;text-overflow:ellipsis;}
+/* 이름 = 왼쪽(줄어들며 말줄임) → 배지 = 이름 바로 뒤 → × = 오른쪽 끝(margin-left:auto, 누르는 칸 = --erp-tab-x 정사각형만) */
+.ebt-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 .ebt-b{background:#ef4444;color:#fff;border-radius:8px;padding:0 5px;font-size:10px;font-weight:700;line-height:15px;flex-shrink:0;}
-.ebt-x{width:16px;height:16px;border:none;border-radius:4px;background:transparent;color:#94a3b8;font-size:12px;line-height:16px;cursor:pointer;padding:0;flex-shrink:0;}
-.ebt-x:hover{background:#cbd5e1;color:#0f172a;}
+.ebt-x{margin-left:auto;width:var(--erp-tab-x);height:var(--erp-tab-x);border:none;border-radius:50%;background:transparent;color:#a8b3c2;font-size:13px;font-weight:400;line-height:var(--erp-tab-x);text-align:center;cursor:pointer;padding:0;flex-shrink:0;transition:background var(--erp-ease),color var(--erp-ease);}
+.ebt-x:hover{background:#e2e8f0;color:#0f172a;}
 .eb-btn{align-self:center;flex-shrink:0;white-space:nowrap;padding:3px 10px;border:1px solid #94a3b8;border-radius:5px;background:#fff;font-size:12px;color:#334155;cursor:pointer;}
 .eb-btn:hover{border-color:#334155;}
 .ef{flex:1;min-height:0;position:relative;background:#fff;overflow-x:auto;overflow-y:hidden;}
