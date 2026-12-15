@@ -106,4 +106,4 @@ v1 표본 표와 지금 표본 표는 저장소 밖 대화 기록에 있고, 같
 - Edge Function `bid-result` v5(verify_jwt false, 예약 = vault `bid_hook_token`), 소스 `supabase/functions/bid-result/index.ts`.
 - 파일: `01_snapshot.sql` · `02_apply.sql` · `03_rollback.sql` · `04_test.sql`(시험 12/12, 끝에 되돌림) · `05_view.sql` · `06_analysis.sql`(Q1~Q8) · `07_backtest.sql`(백테스트 입력) · `08_fields_v2.sql`(분야 규칙 v2~v3-1) · `09_figs.py`(그림) · `10_backtest.py`(Q6·Q7) · `11_report.py`(분야별 보고서).
 - **되돌리기** = `03_rollback.sql`(예약 해제 + 수집 끄기). 표는 연구 자료라 지우지 않는다(실제 표 DROP 금지). 함수 삭제는 대시보드에서.
-- 버전은 올리지 않음(화면 변경 없음).
+- 버전은 올리지 않음(화면 변경 없음). 커밋 3c786da.
