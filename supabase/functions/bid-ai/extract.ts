@@ -5,6 +5,7 @@
 //          배포용·암호 문서는 글자를 못 뽑음 → 「공고문 직접 확인」
 import JSZip from 'npm:jszip@3.10.1'
 import CFB from 'npm:cfb@1.2.2'
+import { inflateSync } from 'npm:fflate@0.8.2'
 import { getDocumentProxy, extractText } from 'npm:unpdf@0.12.1'
 
 export type Att = { url: string; name: string }
@@ -70,7 +71,7 @@ function decodeXml(s: string): string {
 }
 export function tidy(t: string): string {
   // NUL 등 제어 문자는 지움(Postgres jsonb 가 \u0000 을 받지 않음 — 저장 실패 원인이었음)
-  return t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\r/g, '').replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  return t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').replace(/\r/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 export async function hwpxText(b: Uint8Array): Promise<string> {
@@ -89,6 +90,9 @@ export async function hwpxText(b: Uint8Array): Promise<string> {
 
 // HWP 본문 스트림은 압축 끝 뒤에 남는 바이트가 있어 DecompressionStream 이 끝에서 오류를 냄 → 받은 데까지 씀
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
+  // tune3: HWP 본문 압축 끝에 남는 바이트가 있으면 Deno DecompressionStream 이 글자를 내기 전에
+  //   「failed to write whole buffer」로 멈춤(HWP 9개 전부 실패) → fflate(끝 바이트 무시) 먼저, 안 되면 예전 방법
+  try { return inflateSync(data) } catch (_) { /* 아래 */ }
   const reader = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
   const parts: Uint8Array[] = []
   let n = 0
@@ -167,6 +171,40 @@ export async function toDoc(bytes: Uint8Array, needText = false): Promise<Doc> {
   if (text.replace(/\s/g, '').length < 200) throw new Error(kind.toUpperCase() + ' 글자가 거의 없음(' + text.length + '자)')
   const truncated = text.length > MAX_CHARS
   return { kind, bytes, text: truncated ? text.slice(0, MAX_CHARS) : text, truncated }
+}
+
+// ── 본문 보기(tune3, 2026-12-15) ─────────────────────────────
+// 화면 상세 창 「공고문」 칸용: pdf·hwpx·hwp 로 보이는 첨부 전부(과업지시서 포함). 이름에 확장자가 없으면 「공고」가 든 것만.
+// 같은 주소는 한 번(나라장터 「표준 공고서」 = 첫 첨부와 같은 주소 → 확장자 있는 이름을 남김). 순서 = 공고문 먼저 → 나머지는 첨부 순서.
+export function pickAllTextFiles(atts: Att[]): Att[] {
+  const extOf = (n: string) => (n.toLowerCase().match(/\.([a-z0-9]{2,5})$/) || [])[1] || ''
+  const named = new Map<string, Att>()
+  for (const a of atts || []) if (a && a.url && extOf(String(a.name || '').trim()) && !named.has(a.url)) named.set(a.url, a)
+  const seen = new Set<string>()
+  const out: (Att & { k: number; i: number })[] = []
+  ;(atts || []).forEach((a0, i) => {
+    if (!a0 || !a0.url || seen.has(a0.url)) return
+    const a = named.get(a0.url) || a0
+    const name = String(a.name || '').trim()
+    const ext = extOf(name)
+    if (ext && !['pdf', 'hwpx', 'hwp'].includes(ext)) return
+    if (!ext && !/공고/.test(name)) return
+    seen.add(a.url)
+    out.push({ url: a.url, name, k: /공고/.test(name) && !/과업|내역|서식|양식/.test(name) ? 0 : 1, i })
+  })
+  return out.sort((x, y) => x.k - y.k || x.i - y.i).map((x) => ({ url: x.url, name: x.name }))
+}
+// 글자만(글자 수 하한 없음 — 저장·보기용). 형식은 앞 바이트로.
+export async function toText(bytes: Uint8Array): Promise<{ kind: 'pdf' | 'hwpx' | 'hwp'; text: string; truncated: boolean }> {
+  const k = sniff(bytes)
+  let text = ''
+  let kind: 'pdf' | 'hwpx' | 'hwp'
+  if (k === 'pdf') { kind = 'pdf'; text = await pdfText(bytes) }
+  else if (k === 'zip') { kind = 'hwpx'; text = await hwpxText(bytes) }
+  else if (k === 'cfb') { kind = 'hwp'; text = await hwpText(bytes) }
+  else throw new Error('pdf·hwpx·hwp 가 아닌 파일')
+  const truncated = text.length > MAX_CHARS
+  return { kind, text: truncated ? text.slice(0, MAX_CHARS) : text, truncated }
 }
 
 export async function sha256(b: Uint8Array): Promise<string> {

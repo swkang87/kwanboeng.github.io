@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121503"></script>
+<script src="sysbar.js?v=2026121504"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -122,6 +122,25 @@ textarea.fi{resize:vertical;min-height:60px;line-height:1.5;}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap;}
 .amt-est{color:#94a3b8;}
 .memo{font-size:11.5px;color:#475569;margin-top:3px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* tune3: 안 할 공고 숨기기 · 되돌리기 알림 */
+.hide-b{display:inline-block;margin-top:5px;padding:2px 8px;font-size:11px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#64748b;cursor:pointer;white-space:nowrap;}
+.hide-b:hover{border-color:#fca5a5;color:#b91c1c;background:#fef2f2;}
+.hide-b.rs:hover{border-color:#86efac;color:#166534;background:#f0fdf4;}
+.toast-u{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:500;display:flex;gap:14px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 24px);}
+.toast-u .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.toast-u button{background:none;border:none;color:#93c5fd;font-weight:800;cursor:pointer;font-size:13px;white-space:nowrap;}
+/* tune3: 공고문 본문 */
+.ntx-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;}
+.ntx-tab{border:1px solid #e2e8f0;background:#f8fafc;border-radius:6px;padding:3px 8px;font-size:11.5px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;}
+.ntx-tab.on{background:#ede9fe;border-color:#c4b5fd;color:#5b21b6;font-weight:700;}
+.ntx-tab .nx{color:#b45309;font-weight:700;}
+.ntx-find{display:flex;gap:6px;align-items:center;margin-bottom:6px;}
+.ntx-body{border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;max-height:440px;overflow:auto;font-size:12.5px;line-height:1.7;color:#1e293b;background:#fff;}
+.ntx-body p{margin:0 0 5px;white-space:pre-wrap;overflow-wrap:anywhere;}
+.ntx-body p.h{font-weight:800;color:#0f172a;margin-top:8px;}
+.ntx-body p.key{background:#fef9c3;border-left:3px solid #eab308;padding:2px 6px;font-weight:800;color:#713f12;margin-top:10px;}
+.ntx-body mark{background:#fde68a;padding:0 1px;border-radius:2px;}
+.ntx-body mark.cur{background:#f97316;color:#fff;}
 /* 상세 패널 */
 .dp-back{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:400;}
 .dp{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#fff;z-index:401;box-shadow:-8px 0 30px rgba(0,0,0,.15);display:flex;flex-direction:column;}
@@ -262,7 +281,7 @@ function loadHolidays(years) {
 const CAL_ROWS = [['reg', '참가마감'], ['close', '투찰마감'], ['open', '개찰']];
 const BASIS_WORD = { reg: '참가마감', close: '마감', open: '개찰' };
 // ±5일 간이달력: 지금 목록 조건 그대로 날짜별 참가마감·투찰마감·개찰 건수(서버 함수 bid_calendar 한 번)
-function BidCal({ fp, pick, onPick }) {
+function BidCal({ fp, rev, pick, onPick }) {
   const [center, setCenter] = useState(today());
   const [cal, setCal] = useState(null);
   const [hol, setHol] = useState({});
@@ -276,7 +295,7 @@ function BidCal({ fp, pick, onPick }) {
       if (r.error) { setErr('달력을 불러오지 못했습니다: ' + r.error.message); return; }
       setErr(''); setCal(r.data); window.__bidCalMs = Math.round(performance.now() - t0);
     });
-  }, [center, key]);
+  }, [center, key, rev]);
   useEffect(function() { var y = +center.slice(0, 4); loadHolidays([y - 1, y, y + 1]).then(setHol); }, [center.slice(0, 4)]);
   var days = (cal && cal.days) || [];
   var todayS = today();
@@ -365,8 +384,12 @@ function NoticesView({ user, data, reload, isNew }) {
   const [calPick, setCalPick] = useState(null);   // 간이달력에서 고른 날짜·기준 {d, k: reg|close|open}
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [showHidden, setShowHidden] = useState(false);   // tune3: 숨긴(불참) 공고만 보기
+  const [toast, setToast] = useState(null);             // {text, undo}
+  const [calRev, setCalRev] = useState(0);              // 숨김·되살리기 뒤 간이달력 다시 읽기
 
   useEffect(function() { setOnlyNew(!!isNew); }, [isNew]);
+  useEffect(function() { if (!toast) return; var t = setTimeout(function() { setToast(null); }, 5000); return function() { clearTimeout(t); }; }, [toast]);
 
   const todayS = today();
   // 공고는 서버가 거른 것만 페이지로 받음(2026-12-11 보완2 — 예전엔 1만 3천 건을 전부 받아 30초 넘게 걸렸음)
@@ -389,6 +412,7 @@ function NoticesView({ user, data, reload, isNew }) {
     var vs = o.fV === 'active' ? VERDICTS.slice(0, 3) : o.fV === 'all' ? null : [o.fV];
     return { tab: o.tab, entity: ent === 'all' ? null : ent, verdicts: vs, no_judgment: o.fV === 'active',
       pq: o.pq, price: capOn ? o.pr : 'include', min: o.tab === 'national' && minOn ? o.mn : 'include', private: pv, canceled: showCx, hide_amend: hideAmend, source: fSrc || null, status: fSt || null, org: dq.org, q: dq.q,
+      hidden: showHidden ? 'only' : null,   // tune3: 기본 = 숨긴(불참) 공고 빼기(서버), 「검토: 불참」을 고르면 서버가 포함
       new_hours: onlyNew ? NEW_HOURS : null, priority: PRIORITY, tz: (APP_CONFIG.TIME_ZONE || 'Asia/Seoul') };
   }
   const effBasis = calPick ? calPick.k : basis;
@@ -439,7 +463,48 @@ function NoticesView({ user, data, reload, isNew }) {
     sb.rpc('bid_summary', { p_tz: APP_CONFIG.TIME_ZONE || 'Asia/Seoul' }).then(function(r) { if (!r.error && r.data) setSummary(r.data); });
   }
   function refresh() { fetchList(false); loadSummary(); }
-  useEffect(function() { fetchList(false); }, [tab, ent, basis, range, day, calPick, pq, pr, mn, sortBy, pv, hideAmend, showCx, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
+  useEffect(function() { fetchList(false); }, [tab, ent, basis, range, day, calPick, pq, pr, mn, sortBy, pv, hideAmend, showCx, showHidden, fV, fSrc, fSt, dq, onlyNew, data.loadedAt]);
+  // ── 안 할 공고 숨기기(tune3) — 숨김 = 검토 상태 「불참」(회사 전체가 같이 씀, 바꾼 사람·시각은 검토 기록 트리거) ──
+  function setReviewStatus(n, status) {
+    var rv = n.review;
+    var p = rv ? sb.from('bid_reviews').update({ status: status }).eq('id', rv.id).select('*')
+               : sb.from('bid_reviews').insert({ source: n.source, notice_no: n.notice_no, status: status }).select('*');
+    return p.then(function(r) {
+      // 다른 사람이 방금 검토 줄을 만들었으면(같은 공고번호) 그 줄을 고침
+      if (r.error && r.error.code === '23505') return sb.from('bid_reviews').update({ status: status }).eq('source', n.source).eq('notice_no', n.notice_no).select('*');
+      return r;
+    }).then(function(r) {
+      if (r.error || !r.data || !r.data.length) throw new Error(r.error ? r.error.message : '권한이 없습니다');
+      return r.data[0];
+    });
+  }
+  function dropRow(n) {
+    setRows(function(rs) { return rs.filter(function(x) { return x.id !== n.id; }); });
+    setTotal(function(t) { return Math.max(0, t - 1); });
+    if (sel && sel.id === n.id) setSel(null);
+  }
+  function afterReview() { setCalRev(function(v) { return v + 1; }); loadSummary(); }
+  function hideNotice(n) {
+    var prev = n.review ? n.review.status : 'new';
+    dropRow(n); setMsg('');
+    setReviewStatus(n, 'skip').then(function(row) {
+      afterReview();
+      setToast({ text: '숨겼습니다 — ' + (n.title || n.notice_no), undo: function() {
+        setToast(null);
+        setReviewStatus(Object.assign({}, n, { review: row }), prev).then(function() { afterReview(); fetchList(false); }, function(e) { setMsg('❌ 되돌리지 못했습니다: ' + errText(e)); });
+      } });
+    }, function(e) { setMsg('❌ 숨기지 못했습니다: ' + errText(e)); fetchList(false); });
+  }
+  function restoreNotice(n) {
+    dropRow(n); setMsg('');
+    setReviewStatus(n, 'new').then(function(row) {
+      afterReview();
+      setToast({ text: '되살렸습니다 — ' + (n.title || n.notice_no), undo: function() {
+        setToast(null);
+        setReviewStatus(Object.assign({}, n, { review: row }), 'skip').then(function() { afterReview(); fetchList(false); }, function(e) { setMsg('❌ 되돌리지 못했습니다: ' + errText(e)); });
+      } });
+    }, function(e) { setMsg('❌ 되살리지 못했습니다: ' + errText(e)); fetchList(false); });
+  }
   useEffect(function() { loadSummary(); }, [data.loadedAt]);
   // 날짜 묶음(서버가 날짜 → 「지역 확인」 뒤로 → 시각 순으로 보냄 — 순서 그대로 묶기)
   function dateOf(n) { return kDate(effBasis === 'open' ? n.open_at : effBasis === 'reg' ? n.reg_close_at : n.bid_close_at); }
@@ -486,7 +551,7 @@ function NoticesView({ user, data, reload, isNew }) {
         {msg && <div className="al al-i" style={{margin:'8px 0 0'}}>{msg}</div>}
       </div>
       <div className="card" style={{padding:'10px 16px'}}>
-        <BidCal fp={filterParams()} pick={calPick} onPick={setCalPick} />
+        <BidCal fp={filterParams()} rev={calRev} pick={calPick} onPick={setCalPick} />
       </div>
 
       <div className="card" style={{padding:'12px 16px'}}>
@@ -537,6 +602,7 @@ function NoticesView({ user, data, reload, isNew }) {
           </div>
           <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={hideAmend} onChange={function(e){ setHideAmend(e.target.checked); }}/> 정정 공고 숨기기</label>
           <label className="small" style={{display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={showCx} onChange={function(e){ setShowCx(e.target.checked); }}/> 취소 공고도 보기</label>
+          <label className="small" style={{display:'flex',gap:5,alignItems:'center'}} title="「✕ 안 함」으로 숨긴(검토 상태 불참) 공고만 봅니다 — 「↺ 되살리기」로 목록에 다시"><input type="checkbox" checked={showHidden} onChange={function(e){ setShowHidden(e.target.checked); setSel(null); }}/> 숨긴 공고 보기</label>
         </div>
         <div className="filters">
           <select className="fi" value={fV} onChange={function(e){ setFV(e.target.value); }}>
@@ -563,12 +629,14 @@ function NoticesView({ user, data, reload, isNew }) {
       {groups.map(function(g) {
         return (
           <div key={g.rec ? 'rec' : (g.day || 'none')}>
-            <div className="ghead">{g.rec ? '추천순(점수 → 마감 가까운 순) · ' + total + '건' : mdw(g.day) + ' · ' + (BASIS_WORD[effBasis] || '마감') + ' ' + g.items.length + '건' + (rows.length < total && g === groups[groups.length - 1] ? '+' : '')}</div>
+            <div className="ghead">{showHidden ? '숨긴 공고 · ' : ''}{g.rec ? '추천순(점수 → 마감 가까운 순) · ' + total + '건' : mdw(g.day) + ' · ' + (BASIS_WORD[effBasis] || '마감') + ' ' + g.items.length + '건' + (rows.length < total && g === groups[groups.length - 1] ? '+' : '')}</div>
             <table className="tbl bidl">
               <thead><tr><th style={{width:120}}>마감</th><th>공고</th>{multiEnt(data) && <th style={{width:110}}>가능 법인</th>}<th style={{width:130}}>기초금액 · 추정가격</th><th style={{width:110}}>하한율 · 예가</th><th style={{width:150}}>검토</th></tr></thead>
               <tbody>
                 {g.items.map(function(n) {
-                  return <NoticeRow key={n.id} n={n} data={data} ent={ent} sel={sel && sel.id === n.id} onOpen={function(){ setSel(n); }} />;
+                  var hid = n.review && n.review.status === 'skip';
+                  return <NoticeRow key={n.id} n={n} data={data} ent={ent} sel={sel && sel.id === n.id} onOpen={function(){ setSel(n); }}
+                    onHide={hid ? null : hideNotice} onRestore={hid ? restoreNotice : null} />;
                 })}
               </tbody>
             </table>
@@ -580,6 +648,7 @@ function NoticesView({ user, data, reload, isNew }) {
         {rows.length < total && <button className="btn btn-s btn-sm" disabled={loading} onClick={function(){ fetchList(true); }}>{loading ? '불러오는 중…' : '더 보기'}</button>}
       </div>}
       {sel && <Detail n={sel} data={data} user={user} onClose={function(){ setSel(null); }} reload={refresh} />}
+      {toast && <div className="toast-u" role="status"><span className="tt">{toast.text}</span><button onClick={toast.undo}>되돌리기</button></div>}
     </div>
   );
 }
@@ -620,7 +689,7 @@ function licText(n, matched, names) {
     return <span key={'a' + k}>{ai > 0 && <span className="muted"> ‖ 또는 조합 </span>}〔{byAlt[k].map(rowEl)}〕</span>;
   });
 }
-function NoticeRow({ n, data, ent, sel, onOpen }) {
+function NoticeRow({ n, data, ent, sel, onOpen, onHide, onRestore }) {
   var js = n.judg || [];
   var j = verdictOf(js, ent);
   var rv = n.review;
@@ -651,6 +720,7 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
           {n.canceled && <span className="bdg b-cx">취소</span>}
           {!n.canceled && n.notice_kind && /정정|변경/.test(n.notice_kind) && <span className="bdg b-gray">정정</span>}
           {rv && rv.doc_checked && <span className="bdg b-ok">공고문 확인 ✓</span>}
+          {rv && rv.amended_at && <span className="bdg b-warn" title="숨긴 공고에 금액·지역·면허가 바뀐 정정 공고가 들어와 다시 보입니다">정정됨 — 다시 확인</span>}
         </div>
       </td>
       {multiEnt(data) && <td className="c-e">{okEnts.length ? okEnts.map(function(e) { return <span key={e.id} className="chip" style={{background:(e.color || '#64748b') + '1a',color:e.color || '#334155',marginRight:3}}>{e.name}</span>; }) : <span className="muted">—</span>}</td>}
@@ -659,6 +729,8 @@ function NoticeRow({ n, data, ent, sel, onOpen }) {
       <td className="c-r">
         <span className={'bdg ' + (rv && rv.status === 'join' ? 'b-ok' : rv && rv.status === 'skip' ? 'b-gray' : rv && rv.status === 'reviewing' ? 'v-확인' : 'b-warn')}>{ST_LABEL[rv ? rv.status : 'new']}</span>
         {rv && rv.memo && <div className="memo" title={rv.memo}>{rv.memo}</div>}
+        {onHide && <div><button className="hide-b" onClick={function(e){ e.stopPropagation(); onHide(n); }} title="이 공고를 「불참」으로 바꿔 목록에서 숨깁니다(회사 전체 — 「숨긴 공고 보기」에서 되살림)">✕ 안 함</button></div>}
+        {onRestore && <div><button className="hide-b rs" onClick={function(e){ e.stopPropagation(); onRestore(n); }} title="상태를 「새 공고」로 되돌려 목록에 다시 보이게 합니다">↺ 되살리기</button></div>}
       </td>
     </tr>
   );
@@ -785,6 +857,142 @@ function AiCard({ n, data, user, onChanged }) {
   );
 }
 
+// ── 공고문 본문(tune3) — bid-ai 가 첨부(pdf·hwpx·hwp)에서 뽑아 bid_notice_texts 에 저장한 글자 ───────────
+// 문단 제목 강조 낱말(일반 입찰 용어 — 회사 값 아님, config BID.TEXT_KEY_WORDS 로 바꿀 수 있음)
+const NTX_KEYS = new RegExp('(' + (BID.TEXT_KEY_WORDS || ['참가\\s*자격', '공동\\s*(도급|수급|계약)', '지역\\s*(제한|업체)', '주된\\s*영업소', '(제출|구비)\\s*서류', '평가', '하한율', '예정\\s*가격', '낙찰자\\s*결정']).join('|') + ')');
+const NTX_HEAD = /^\s*(\d{1,2}\s*[.)]|[가-하]\s*[.)]|[IVX]{1,4}\s*[.)]|[□■◆◇▣◈▶►○●◎]|제\s*\d+\s*[장조절]|<\s*[^>]{1,20}>|【|\[)/;
+function ntxParas(text) {
+  var out = [];
+  String(text || '').split('\n').forEach(function(l) {
+    // HWPX 표 칸 구분(「 | 」)이 겹친 줄 정리
+    var t = l.replace(/^(\s*\|\s*)+/, '').replace(/(\s*\|\s*)+$/, '').replace(/(\s*\|\s*){2,}/g, ' | ').trim();
+    if (!t) return;
+    var short = t.replace(/\s/g, '').length <= 40;
+    var head = short && NTX_HEAD.test(t);
+    // 강조 = 번호·기호로 시작하는 짧은 제목 줄, 또는 번호 없이 제목만 있는 아주 짧은 줄(문장 끝맺음 없음)
+    var bare = t.replace(/\s/g, '').length <= 14 && !/(다|음|함|됨|자|것)\.?$/.test(t);
+    out.push({ t: t, c: (head || bare) && NTX_KEYS.test(t) ? 'key' : head ? 'h' : '' });
+  });
+  return out;
+}
+// 본문을 뽑을 첨부 수 — bid-ai pickAllTextFiles 와 같은 규칙(pdf·hwpx·hwp, 확장자 없으면 이름에 「공고」, 같은 주소 한 번, 최대 6개)
+function ntxWanted(atts) {
+  var extOf = function(nm) { return ((String(nm || '').trim().toLowerCase().match(/\.([a-z0-9]{2,5})$/) || [])[1]) || ''; };
+  var named = {}, seen = {}, k = 0;
+  (atts || []).forEach(function(a) { if (a && a.url && extOf(a.name) && !named[a.url]) named[a.url] = a; });
+  (atts || []).forEach(function(a0) {
+    if (!a0 || !a0.url || seen[a0.url]) return;
+    var a = named[a0.url] || a0, e = extOf(a.name);
+    if (e && ['pdf', 'hwpx', 'hwp'].indexOf(e) < 0) return;
+    if (!e && !/공고/.test(a.name || '')) return;
+    seen[a0.url] = 1; k++;
+  });
+  return Math.min(k, 6);
+}
+function ntxOrder(a, b) {
+  function k(x) { var nm = x.file_name || ''; return /공고/.test(nm) && !/과업|내역|서식|양식/.test(nm) ? 0 : 1; }
+  return k(a) - k(b) || String(a.file_name || '').localeCompare(String(b.file_name || ''), 'ko');
+}
+function NoticeText({ n, onChanged }) {
+  const [files, setFiles] = useState(undefined);    // 메타(글자 빼고)
+  const [cur, setCur] = useState(null);             // 고른 파일 id
+  const [txt, setTxt] = useState({});               // id → 글자
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [q, setQ] = useState('');
+  const [hit, setHit] = useState(0);
+  const bodyRef = useRef(null);
+  function load() {
+    sb.from('bid_notice_texts').select('id,file_name,file_url,file_type,status,chars,truncated,error,notice_ord,extracted_at').eq('notice_id', n.id).then(function(r) {
+      var a = r.error ? [] : (r.data || []).slice().sort(ntxOrder);
+      setFiles(a);
+      setCur(function(c) { return c && a.some(function(x) { return x.id === c; }) ? c : (a.filter(function(x) { return x.status === 'ok'; })[0] || a[0] || {}).id || null; });
+    });
+  }
+  useEffect(function() { setFiles(undefined); setTxt({}); setCur(null); setQ(''); load(); }, [n.id]);
+  useEffect(function() {
+    if (!cur || txt[cur] != null) return;
+    var f = (files || []).filter(function(x) { return x.id === cur; })[0];
+    if (!f || f.status !== 'ok') return;
+    sb.from('bid_notice_texts').select('id,text').eq('id', cur).maybeSingle().then(function(r) {
+      setTxt(function(o) { var c = Object.assign({}, o); c[cur] = (r.data && r.data.text) || ''; return c; });
+    });
+  }, [cur, files]);
+  function readNow() {
+    setBusy(true); setMsg('ℹ 첨부 공고문을 내려받아 글자를 뽑는 중… (파일이 많으면 1분쯤)');
+    callAi({ action: 'text_read', notice_id: n.id }).then(function(r) {
+      setBusy(false);
+      var t = (r && r.texts) || null;
+      setMsg(t ? (t.files ? '✅ 읽었습니다 — 파일 ' + t.files + '개 중 글자 ' + (t.ok + t.skipped) + '개' + (t.notext ? ' · 글자 없음 ' + t.notext : '') + (t.failed ? ' · 받기 실패 ' + t.failed : '') + (t.late ? ' · 시간이 모자라 ' + t.late + '개는 다음에' : '') + '.' : '⚠ 본문을 볼 수 있는 첨부(pdf·hwpx·hwp)가 없습니다.') : '⚠ ' + ((r && r.error) || '읽지 못했습니다.'));
+      load(); onChanged && onChanged();
+    }, function(e) { setBusy(false); setMsg('❌ ' + errText(e)); });
+  }
+  var f = (files || []).filter(function(x) { return x.id === cur; })[0];
+  var text = f && txt[f.id];
+  var paras = useMemo(function() { return text ? ntxParas(text) : []; }, [text]);
+  var ql = q.trim().toLowerCase();
+  var total = 0;
+  if (ql) paras.forEach(function(p) { var s = p.t.toLowerCase(), i = s.indexOf(ql); while (i >= 0) { total++; i = s.indexOf(ql, i + ql.length); } });
+  useEffect(function() { setHit(0); }, [ql, cur]);
+  useEffect(function() {
+    if (!ql || !bodyRef.current) return;
+    var m = bodyRef.current.querySelector('mark[data-i="' + hit + '"]');
+    if (m) m.scrollIntoView({ block: 'center' });
+  }, [hit, ql, text]);
+  var gi = 0;
+  function marked(t) {
+    if (!ql) return t;
+    var s = t.toLowerCase(), out = [], from = 0, i = s.indexOf(ql);
+    while (i >= 0) {
+      if (i > from) out.push(t.slice(from, i));
+      var k = gi++;
+      out.push(<mark key={'m' + k} data-i={k} className={k === hit ? 'cur' : ''}>{t.slice(i, i + ql.length)}</mark>);
+      from = i + ql.length; i = s.indexOf(ql, from);
+    }
+    if (from < t.length) out.push(t.slice(from));
+    return out;
+  }
+  var want = ntxWanted(n.attachments);
+  var none = files && !files.length;
+  var retry = files && files.some(function(x) { return x.status === 'failed'; });
+  var more = files && files.length > 0 && files.length < want;   // 예약 판독은 공고문 한 개만 저장 — 과업지시서 등은 누를 때
+  return (
+    <div className="dp-sec">
+      <div className="row" style={{gap:6,marginBottom:6}}><div className="dp-st" style={{margin:0}}>공고문</div>
+        {files && files.length > 0 && <span className="small muted">첨부 {files.length}개 · 글자 {files.filter(function(x) { return x.status === 'ok'; }).length}개</span>}</div>
+      {files === undefined && <div className="small muted">불러오는 중…</div>}
+      {none && (want ? <div className="small muted" style={{marginBottom:6}}>아직 읽지 않았습니다. 「지금 읽기」를 누르면 첨부 {want}개(pdf·hwpx·hwp)의 글자를 뽑아 여기 보여 줍니다(비용 없음).</div>
+        : <div className="small muted" style={{marginBottom:6}}>본문을 볼 수 있는 첨부(pdf·hwpx·hwp)가 없습니다 — 원문 공고에서 확인해 주세요.</div>)}
+      {files && files.length > 0 && <div className="ntx-tabs">{files.map(function(x) {
+        return <button key={x.id} className={'ntx-tab' + (x.id === cur ? ' on' : '')} title={x.file_name + (x.notice_ord ? ' · 차수 ' + x.notice_ord : '')} onClick={function(){ setCur(x.id); }}>
+          {(x.file_type || '').toUpperCase() ? '[' + (x.file_type || '').toUpperCase() + '] ' : ''}{x.file_name}{x.status !== 'ok' && <span className="nx"> · {x.status === 'notext' ? '글자 없음' : '읽기 실패'}</span>}</button>;
+      })}</div>}
+      {f && f.status === 'ok' && <div>
+        <div className="ntx-find">
+          <input className="fi" style={{flex:1,minWidth:100}} placeholder="공고문 안 찾기(예: 공동, 지역, 하한율)" value={q} onChange={function(e){ setQ(e.target.value); }}
+            onKeyDown={function(e){ if (e.key === 'Enter' && total) { e.preventDefault(); setHit((hit + (e.shiftKey ? total - 1 : 1)) % total); } }} />
+          {ql && <span className="small muted num">{total ? (hit + 1) + ' / ' + total : '없음'}</span>}
+          {ql && total > 0 && <button className="btn btn-s btn-sm" onClick={function(){ setHit((hit + total - 1) % total); }} aria-label="앞 찾기">▲</button>}
+          {ql && total > 0 && <button className="btn btn-s btn-sm" onClick={function(){ setHit((hit + 1) % total); }} aria-label="다음 찾기">▼</button>}
+        </div>
+        <div className="ntx-body" ref={bodyRef}>
+          {text == null ? <span className="small muted">글자를 불러오는 중…</span> : paras.map(function(p, i) { return <p key={i} className={p.c}>{marked(p.t)}</p>; })}
+        </div>
+        <div className="small muted" style={{marginTop:4,overflowWrap:'anywhere'}}>
+          {(f.file_type || '').toUpperCase()} · {Number(f.chars || 0).toLocaleString('ko-KR')}자{f.truncated ? ' · 길어서 앞부분만' : ''} · 뽑은 시각 {shortDt(f.extracted_at)} · 표·그림 배치는 원문과 다를 수 있어요 — <a href={f.file_url} target="_blank" rel="noopener noreferrer">원본 내려받기 ↗</a>
+        </div>
+      </div>}
+      {f && f.status !== 'ok' && <div className="al al-w" style={{margin:0,overflowWrap:'anywhere'}}>
+        {f.status === 'notext' ? '글자를 뽑을 수 없는 파일 — 내려받아 보세요' : '파일을 받지 못했습니다 — 내려받아 보세요'}{' '}
+        <a href={f.file_url} target="_blank" rel="noopener noreferrer">📎 {f.file_name} ↗</a>
+        {f.error && <div className="small" style={{marginTop:2}}>{f.error}</div>}
+      </div>}
+      {((none && want > 0) || retry || more) && <div className="row" style={{marginTop:8}}><button className="btn btn-s btn-sm" disabled={busy} onClick={readNow}>{busy ? '읽는 중…' : none ? '지금 읽기' : more ? '나머지 첨부 읽기 (' + (want - files.length) + '개)' : '↻ 다시 읽기'}</button><span className="small muted">비용 없음 · 규칙 판독도 함께</span></div>}
+      {msg && <div className={'al ' + (msg.indexOf('✅') === 0 ? 'al-s' : msg.indexOf('ℹ') === 0 ? 'al-i' : msg.indexOf('⚠') === 0 ? 'al-w' : 'al-e')} style={{marginTop:6}}>{msg}</div>}
+    </div>
+  );
+}
+
 // ── 상세 ─────────────────────────────────────────────────────────────────
 function Detail({ n, data, user, onClose, reload }) {
   var rv0 = n.review || null;
@@ -815,7 +1023,6 @@ function Detail({ n, data, user, onClose, reload }) {
     var row = Object.assign({ source: n.source, notice_no: n.notice_no, status: status, entity_ids: ents, skip_reason: skip || null,
       assignee: assignee || null, memo: memo || null, doc_checked: doc }, patch || {});
     if (row.status === 'join' && !row.entity_ids.length) { setMsg('참여할 법인을 골라 주세요.'); return; }
-    if (row.status === 'skip' && !row.skip_reason) { setMsg('불참 사유를 골라 주세요.'); return; }
     if (row.status !== 'skip') row.skip_reason = null;
     setSaving(true); setMsg('');
     var p = rvId
@@ -853,6 +1060,7 @@ function Detail({ n, data, user, onClose, reload }) {
             })}
           </div>
           <AiCard n={n} data={data} user={user} onChanged={reload} />
+          <NoticeText n={n} onChanged={reload} />
           <div className="dp-sec">
             <div className="dp-st">공고 정보</div>
             <div className="kv">
@@ -901,7 +1109,7 @@ function Detail({ n, data, user, onClose, reload }) {
               var on = ents.indexOf(e.id) >= 0;
               return <label key={e.id} className="small" style={{display:'flex',gap:4,alignItems:'center'}}><input type="checkbox" checked={on} onChange={function(){ setEnts(on ? ents.filter(function(x){ return x !== e.id; }) : ents.concat([e.id])); }}/> {e.name}</label>;
             })}</div>}
-            <label className="fl">불참 사유</label>
+            <label className="fl">불참 사유 <span className="muted" style={{fontWeight:400}}>(선택 — 비워 둬도 됨)</span></label>
             <select className="fi" style={{marginBottom:8}} value={skip} onChange={function(e){ setSkip(e.target.value); }}><option value="">—</option>{SKIP_REASONS.map(function(r) { return <option key={r} value={r}>{r}</option>; })}</select>
             <label className="fl">메모</label>
             <textarea className="fi" value={memo} onChange={function(e){ setMemo(e.target.value); }} maxLength={1000} />
