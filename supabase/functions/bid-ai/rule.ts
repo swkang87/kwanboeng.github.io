@@ -4,10 +4,10 @@
 //   원칙: 애매하면 확정하지 않는다(ok = false → 판정 그대로 + 「규칙 판독: 확인 필요」). 틀리게 확정하는 것보다 보류가 낫다.
 //   회사 값 없음 — 보유 면허(ourCodes)·법인 지역(regions)·업종 사전(dict = bid_license_alias)은 호출하는 쪽이 DB 에서 읽어 넘긴다.
 
-export const RULE_VER = 'rule-v4'
+export const RULE_VER = 'rule-v6'   // v5(rule2) = 법정 등록 자격(quals) 추가 · v6 = 「…하거나」·「경우도 가능」·엔지니어링사업자와 함께 나온 자격은 확인용
 
 export type DictRow = { norm: string; code: string; name: string }
-export type RuleCtx = { ourCodes: Set<string>; regions: string[]; dict: DictRow[]; names: Record<string, string> }
+export type RuleCtx = { ourCodes: Set<string>; regions: string[]; dict: DictRow[]; names: Record<string, string>; quals?: QualRow[] }
 export type NoticeMeta = { title?: string | null; contract_method?: string | null; award_method?: string | null }
 type Ev = { k: string; v: string; ev: string }
 type Tok = { s: number; e: number; code: string; name: string; src: 'code' | 'name' }
@@ -288,6 +288,9 @@ export function ruleRead(text: string, ctx: RuleCtx, meta: NoticeMeta = {}): { r
   else if (reg.limited === false) items.push({ k: '지역', v: reg.text === '전국' ? '전국' : '지역 제한 문장 없음', ev: reg.evidence })
   // 공동수급 · 실적 · 그 밖
   const joint = readJoint(text)
+  // 법정 등록 자격(rule2)
+  const quals = readQuals(body, sec.found, ctx.quals)
+  for (const q of quals) items.push({ k: '요구 자격', v: q.label + (q.certain ? '' : ' (확인 필요 — ' + q.why + ')'), ev: q.evidence })
   if (joint.allowed !== '모름' || joint.method) items.push({ k: '공동수급', v: joint.allowed + (joint.method ? ' · ' + joint.method : ''), ev: joint.evidence })
   const perfEv = firstLine(body, /(용역\s*)?(수행\s*)?실적[^\n]{0,40}(있는\s*자|이상인\s*자|보유|있는\s*업체|이상\s*수행)/)
   if (perfEv) items.push({ k: '실적 제한', v: '있음', ev: perfEv })
@@ -318,6 +321,7 @@ export function ruleRead(text: string, ctx: RuleCtx, meta: NoticeMeta = {}): { r
     joint,
     performance_limit: { required: !!perfEv, text: perfEv ? '실적 제한 있음' : '', evidence: perfEv },
     deadlines: { participation: regEv, documents: '', site_briefing: siteEv },
+    quals,
     items,
     verdict: low ? '확인' : vd.v,
     verdict_reason: low ? low : vd.r,
@@ -325,4 +329,79 @@ export function ruleRead(text: string, ctx: RuleCtx, meta: NoticeMeta = {}): { r
     low_reason: low,
   }
   return { result, ok: !low }
+}
+
+// ── 7. 법정 등록 자격(rule2, rule-v5) ─────────────────────────────────────────
+//   업종코드가 없거나 API 가 주지 않는 등록 자격(안전진단전문기관[수리] · 건축사사무소 등)을 참가자격 문단에서 찾는다.
+//   사전 = DB bid_qual_dict(호출하는 쪽이 넘김 — 회사 값 없음). 판정은 DB bid_judge_notice 가 회사 보유 자격(bid_settings.held_quals)과 비교.
+//   원칙: 확실할 때만 certain — 줄에 「또는」(괄호 안 분야 제외)·앞뒤 줄 「중 하나」·실적·인력·제출서류·구성원 같은 말이 있으면 확인용으로만 남김.
+export type QualRow = { qual: string; aliases: string[]; fields: { name: string; aliases: string[]; code: string | null }[]; code: string | null }
+type QualHit = { s: number; e: number; row: QualRow }
+const Q_VERB = /(등록|신고|지정|인가|허가|면허|갖춘|보유)/
+const Q_SKIP = /(실적|기술자|기술인|인력|하도급|구성원|제출|사본|등록증|첨부|확인서|증명서|가\s*점|감\s*점|평가\s*(기준|항목)|제외|우대|감리원|책임자|협력|분담)/
+const Q_OR = /(또는|[가-힣]거나|혹은|\/|중\s*(하나|1)|어느\s*하나|택\s*1|택일|하나\s*이상|도\s*(가능|참가|인정))/
+const Q_ALT = /엔지니어링/   // 기술사사무소·건축사사무소는 흔히 「엔지니어링사업자로 신고하거나」의 대안 — 같은 줄·앞 2줄에 있으면 확인용
+const Q_LEAD = /(중\s*(하나|1\s*(개|가지)?)|어느\s*하나|택\s*1|택일|하나\s*이상|1\s*(개|가지)\s*이상)/
+export function readQuals(body: string, found: boolean, quals: QualRow[] | undefined): any[] {
+  if (!found || !quals || !quals.length) return []
+  const { n, map } = normMap(body)
+  const hits: QualHit[] = []
+  for (const row of quals) {
+    const names = [row.qual, ...(row.aliases || [])].map(norm).filter((x) => x.length >= 3).sort((a, b) => b.length - a.length)
+    for (const a of names) {
+      let from = 0
+      for (;;) {
+        const k = n.indexOf(a, from)
+        if (k < 0) break
+        from = k + a.length
+        const s = map[k], e = map[k + a.length - 1] + 1
+        if (hits.some((h) => s < h.e && e > h.s)) continue
+        hits.push({ s, e, row })
+      }
+    }
+  }
+  if (!hits.length) return []
+  hits.sort((a, b) => a.s - b.s)
+  const lines = body.split('\n')
+  const starts: number[] = []
+  let p = 0
+  for (const l of lines) { starts.push(p); p += l.length + 1 }
+  const lineOf = (pos: number) => { let i = 0; while (i + 1 < starts.length && starts[i + 1] <= pos) i++; return i }
+  const out: any[] = []
+  const seen = new Set<string>()
+  hits.forEach((h, hi) => {
+    const li = lineOf(h.s)
+    const line = lines[li]
+    const ls = starts[li]
+    // 법 이름(「…」) 안의 글자는 자격이 아님
+    const before = body.slice(ls, h.s)
+    if ((before.match(/「/g) || []).length > (before.match(/」/g) || []).length) return
+    // 법 이름(「」)과 짧은 괄호(분야 목록 「[수리 또는 종합 분야]」)만 지움 — 긴 괄호 안 「…신고하거나 …」는 남김
+    const stripped = line.replace(/「[^」]*」|『[^』]*』|｢[^｣]*｣/g, ' ').replace(/\[[^\]]{0,20}\]|\([^)]{0,20}\)|（[^）]{0,20}）|<[^>]{0,20}>/g, ' ')
+    const prev = lines.slice(Math.max(0, li - 3), li).join(' ')
+    const next = lines[li + 1] || ''
+    let why = ''
+    if (!Q_VERB.test(line)) why = '등록·신고 문장이 아님'
+    else if (Q_SKIP.test(line)) why = '실적·인력·서류·구성원 문장'
+    else if (Q_OR.test(stripped)) why = '「또는」으로 다른 자격과 함께 나옴'
+    else if (Q_ALT.test(line) || Q_ALT.test(lines.slice(Math.max(0, li - 2), li).join(' '))) why = '엔지니어링사업자 신고와 함께 나옴(대안일 수 있음)'
+    else if (Q_LEAD.test(prev) || /(또는|혹은|[가-힣]거나)\s*$/.test(lines[li - 1] || '') || /^\s*(또는|혹은|이거나)/.test(next) || /^\s*[-·•]?\s*(또는|혹은|이거나)/.test(line)) why = '앞뒤 줄이 「중 하나」·「또는」'
+    // 분야: 이 자격 글자 앞 20자 ~ 뒤 40자(다른 자격 글자 전까지)
+    const ws = Math.max(hi > 0 ? hits[hi - 1].e : 0, h.s - 20, ls)
+    const we = Math.min(hi + 1 < hits.length ? hits[hi + 1].s : body.length, h.e + 40, ls + line.length)
+    const wn = norm(body.slice(ws, we))
+    const fields = (h.row.fields || []).filter((f) => [f.name, ...(f.aliases || [])].map(norm).some((a) => a && wn.includes(a)))
+    const any_of = fields.length ? fields.map((f) => ({ qual: h.row.qual, field: f.name, code: f.code || null })) : [{ qual: h.row.qual, field: null, code: h.row.code || null }]
+    const label = h.row.qual + (fields.length ? '[' + fields.map((f) => f.name).join('·') + ']' : '')
+    // 같은 줄이 「또는」이면 그 줄의 자격을 한 묶음(하나라도 보유하면 통과)으로 — 확인용
+    const og = why === '「또는」으로 다른 자격과 함께 나옴' ? out.find((o) => o.line === li && o.why === why) : null
+    if (og) { og.any_of = og.any_of.concat(any_of); og.label += ' 또는 ' + label; return }
+    const key = label + '|' + (why ? 0 : 1)
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push({ label, any_of, certain: !why, why: why || null, evidence: clip(line, 200), line: li })
+  })
+  out.forEach((o) => { delete o.line })
+  // 같은 자격(분야 무관)이 확실한 줄에 한 번이라도 나오면 확인용 줄은 뺌
+  return out.filter((g) => g.certain || !out.some((o) => o.certain && o.any_of[0].qual === g.any_of[0].qual))
 }

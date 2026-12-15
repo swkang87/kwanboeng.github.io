@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121505"></script>
+<script src="sysbar.js?v=2026121506"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -1345,6 +1345,8 @@ function SettingsView({ user, data, reload }) {
   const st = data.settings || {};
   const [aiKey, setAiKey] = useState(null);   // Claude API 키가 서버에 있는지(값은 안 받음)
   useEffect(function() { callAi({ action: 'status' }).then(function(r) { setAiKey(!!(r && r.key)); }, function() { setAiKey(null); }); }, []);
+  const [qdict, setQdict] = useState(null);   // rule2: 요구 자격 사전(보기만)
+  useEffect(function() { sb.from('bid_qual_dict').select('qual,fields').eq('active', true).order('sort').then(function(r) { setQdict(r.error ? [] : (r.data || [])); }); }, []);
   const [f, setF] = useState({
     price_min: st.price_min == null ? '' : String(st.price_min), price_max: st.price_max == null ? '' : String(st.price_max),
     exclude_keywords: listText(st.exclude_keywords), work_keywords: listText(st.work_keywords), private_patterns: listText(st.private_patterns),
@@ -1352,6 +1354,7 @@ function SettingsView({ user, data, reload }) {
     notice_only_keywords: listText(st.notice_only_keywords), closed_status_patterns: listText(st.closed_status_patterns),
     no_close_days: String(st.no_close_days == null ? 30 : st.no_close_days),
     text_keep_days: String(st.text_keep_days == null ? 90 : st.text_keep_days),
+    held_quals: listText(st.held_quals),
     default_lwlt_rate: st.default_lwlt_rate == null ? '' : String(st.default_lwlt_rate), default_range_pct: st.default_range_pct == null ? '' : String(st.default_range_pct),
     pq_mode: st.pq_mode || 'exclude', price_mode: st.price_mode || 'exclude', private_mode: st.private_mode || 'include', date_basis: st.date_basis || 'close',
     notify_times: listText(st.notify_times), notify_enabled: !!st.notify_enabled, backfill_days: String(st.backfill_days || 14),
@@ -1418,6 +1421,7 @@ function SettingsView({ user, data, reload }) {
       rec_level_high: Math.max(1, Number(f.rec_level_high) || 6), rec_level_mid: Math.max(0, Number(f.rec_level_mid) || 3),
       tab_defaults: { local: f.tab_local, national: f.tab_national },
     };
+    if ('held_quals' in st) patch.held_quals = textList(f.held_quals);   // rule2: 회사 보유 자격
     setBusy(true); setMsg('');
     sb.from('bid_settings').update(patch).eq('id', 1).select('id').then(function(r) {
       if (r.error || !r.data || !r.data.length) { setBusy(false); setMsg('❌ 저장 실패: ' + (r.error ? r.error.message : '권한 없음')); return; }
@@ -1510,6 +1514,8 @@ function SettingsView({ user, data, reload }) {
           <div style={{gridColumn:'span 2'}}><label className="fl">입찰이 끝난 진행 상태(투찰마감·개찰일을 주지 않는 출처의 상태 글자 — 있으면 「마감 지남」 · 예: 입찰완료, 결과발표)</label><input className="fi" value={f.closed_status_patterns} onChange={function(e){ set('closed_status_patterns', e.target.value); }} /></div>
           <div><label className="fl">마감을 모를 때 공고일 + 며칠을 마감으로 볼지(일)</label><input className="fi" inputMode="numeric" value={f.no_close_days} onChange={function(e){ set('no_close_days', e.target.value); }} /></div>
           <div><label className="fl" title="마감(투찰마감 · 없으면 마감 추정)이 이 일수보다 오래 지난 공고의 공고문 본문을 매일 새벽 비웁니다(파일 목록·판독 결과는 남음, 「다시 읽기」로 다시 받음). 참여·검토 중 공고는 비우지 않음.">공고문 보관 일수(마감 뒤 · 0 = 정리 안 함)</label><input className="fi" inputMode="numeric" value={f.text_keep_days} onChange={function(e){ set('text_keep_days', e.target.value); }} /></div>
+          <div style={{gridColumn:'span 3'}}><label className="fl" title="공고문 참가자격에 이 목록에 없는 법정 등록 자격(예: 안전진단전문기관[수리])이 요구되면 판정이 「불가(공고문: ○○ 요구)」(공동도급 허용이면 「협정」)가 됩니다. 사전에 업종코드가 있는 자격은 회사 면허로도 통과합니다.">회사 보유 자격(공고문 요구 자격과 비교 · 쉼표 또는 줄로 나눔 · 「자격/분야」 또는 분야 없이 「자격」 = 모든 분야)</label><textarea className="fi" value={f.held_quals} onChange={function(e){ set('held_quals', e.target.value); }} />
+            {qdict && qdict.length > 0 && <div className="small muted" style={{marginTop:2,overflowWrap:'anywhere'}}>요구 자격 사전: {qdict.map(function(q){ var fs = (q.fields || []).map(function(x){ return x.name; }); return q.qual + (fs.length ? '(' + fs.join('·') + ')' : ''); }).join(' · ')}</div>}</div>
           <div style={{gridColumn:'span 3'}}><label className="fl">민간 판정 글자(수요기관 이름에 있으면 「민간」)</label><input className="fi" value={f.private_patterns} onChange={function(e){ set('private_patterns', e.target.value); }} /></div>
           <div><label className="fl">하한율 가정값(%)</label><input className="fi" inputMode="decimal" value={f.default_lwlt_rate} onChange={function(e){ set('default_lwlt_rate', e.target.value); }} /></div>
           <div><label className="fl">예가범위 가정값(±%)</label><input className="fi" inputMode="decimal" value={f.default_range_pct} onChange={function(e){ set('default_range_pct', e.target.value); }} /></div>

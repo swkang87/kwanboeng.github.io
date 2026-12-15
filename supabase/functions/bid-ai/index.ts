@@ -109,7 +109,11 @@ async function fetchDoc(atts: any[]): Promise<Picked> {
 async function makeRuleCtx(ctx: Ctx): Promise<RuleCtx> {
   const { data: al } = await admin.from('bid_license_alias').select('alias,alias_norm,code,source').in('source', ['doc', '*'])
   const dict = (al || []).filter((a: any) => a.alias_norm && a.code).map((a: any) => ({ norm: String(a.alias_norm), code: String(a.code), name: String(a.alias) }))
-  return { ourCodes: ctx.ourCodes, regions: ctx.regions, dict, names: (ctx.st.license_names || {}) as Record<string, string> }
+  // rule2: 법정 등록 자격 사전(bid_qual_dict)
+  const { data: qd } = await admin.from('bid_qual_dict').select('qual,aliases,fields,code').eq('active', true)
+  const quals = ((qd || []) as any[]).map((q) => ({ qual: String(q.qual), aliases: (q.aliases || []).map(String), code: q.code || null,
+    fields: (Array.isArray(q.fields) ? q.fields : []).map((f: any) => ({ name: String(f.name), aliases: (f.aliases || []).map(String), code: f.code || null })) }))
+  return { ourCodes: ctx.ourCodes, regions: ctx.regions, dict, names: (ctx.st.license_names || {}) as Record<string, string>, quals }
 }
 type TPicked = { doc: Doc; name: string; url: string } | { error: string; network: boolean }
 async function fetchText(atts: any[]): Promise<TPicked> {
@@ -382,6 +386,25 @@ Deno.serve(async (req) => {
         if (!/^[0-9a-f-]{36}$/i.test(id)) return json(400, { error: '공고 id 가 필요합니다.' })
         const ctx = await makeCtx()
         return json(200, await readRule(id, ctx, await makeRuleCtx(ctx), { trigger: 'cron', force: !!body.force, textUntil: t0 + 40_000, textOnlyMain: true }))
+      }
+      if (action === 'rule_batch') {
+        // rule2: 정한 공고들을 규칙 판독(저장) — 규칙 판이 바뀐 뒤 열린 공고를 다시 읽힐 때(hook 전용, 25건까지, 2개씩 동시)
+        const ids = (Array.isArray(body.notice_ids) ? body.notice_ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, RULE_PER_TICK)
+        const self = URL_ + '/functions/v1/bid-ai'
+        const res: any[] = []
+        let i = 0
+        async function w() {
+          while (i < ids.length && Date.now() - t0 < RULE_BUDGET_MS - 25_000) {
+            const id = ids[i++]
+            try {
+              const r = await fetch(self, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-hook-token': hook! }, body: JSON.stringify({ action: 'rule_one', notice_id: id, force: !!body.force }), signal: AbortSignal.timeout(60_000) })
+              const j = await r.json().catch(() => ({}))
+              res.push({ id, status: r.ok ? j.status : 'failed', error: r.ok ? (j.error || undefined) : 'HTTP ' + r.status })
+            } catch (e) { res.push({ id, status: 'failed', error: String((e as Error)?.message || e).slice(0, 120) }) }
+          }
+        }
+        await Promise.all([w(), w()])
+        return json(200, { ok: true, asked: ids.length, done: res.length, results: res })
       }
       if (action === 'rule') {
         // 시험용(hook 토큰 — DB 안에서만): 규칙 판독 결과만 돌려줌(저장 안 함), 4건까지 · text_max 면 글자 앞부분도
