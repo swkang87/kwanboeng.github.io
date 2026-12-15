@@ -11,7 +11,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121504"></script>
+<script src="sysbar.js?v=2026121505"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -954,7 +954,7 @@ function NoticeText({ n, onChanged }) {
   }
   var want = ntxWanted(n.attachments);
   var none = files && !files.length;
-  var retry = files && files.some(function(x) { return x.status === 'failed'; });
+  var retry = files && files.some(function(x) { return x.status === 'failed' || x.status === 'expired'; });
   var more = files && files.length > 0 && files.length < want;   // 예약 판독은 공고문 한 개만 저장 — 과업지시서 등은 누를 때
   return (
     <div className="dp-sec">
@@ -965,7 +965,7 @@ function NoticeText({ n, onChanged }) {
         : <div className="small muted" style={{marginBottom:6}}>본문을 볼 수 있는 첨부(pdf·hwpx·hwp)가 없습니다 — 원문 공고에서 확인해 주세요.</div>)}
       {files && files.length > 0 && <div className="ntx-tabs">{files.map(function(x) {
         return <button key={x.id} className={'ntx-tab' + (x.id === cur ? ' on' : '')} title={x.file_name + (x.notice_ord ? ' · 차수 ' + x.notice_ord : '')} onClick={function(){ setCur(x.id); }}>
-          {(x.file_type || '').toUpperCase() ? '[' + (x.file_type || '').toUpperCase() + '] ' : ''}{x.file_name}{x.status !== 'ok' && <span className="nx"> · {x.status === 'notext' ? '글자 없음' : '읽기 실패'}</span>}</button>;
+          {(x.file_type || '').toUpperCase() ? '[' + (x.file_type || '').toUpperCase() + '] ' : ''}{x.file_name}{x.status !== 'ok' && <span className="nx"> · {x.status === 'notext' ? '글자 없음' : x.status === 'expired' ? '보관 기간 지남' : '읽기 실패'}</span>}</button>;
       })}</div>}
       {f && f.status === 'ok' && <div>
         <div className="ntx-find">
@@ -982,7 +982,11 @@ function NoticeText({ n, onChanged }) {
           {(f.file_type || '').toUpperCase()} · {Number(f.chars || 0).toLocaleString('ko-KR')}자{f.truncated ? ' · 길어서 앞부분만' : ''} · 뽑은 시각 {shortDt(f.extracted_at)} · 표·그림 배치는 원문과 다를 수 있어요 — <a href={f.file_url} target="_blank" rel="noopener noreferrer">원본 내려받기 ↗</a>
         </div>
       </div>}
-      {f && f.status !== 'ok' && <div className="al al-w" style={{margin:0,overflowWrap:'anywhere'}}>
+      {f && f.status === 'expired' && <div className="al al-i" style={{margin:0,overflowWrap:'anywhere'}}>
+        보관 기간이 지나 본문을 비웠습니다 — 아래 「↻ 다시 읽기」를 누르면 다시 받아 옵니다{f.chars ? '(' + Number(f.chars).toLocaleString('ko-KR') + '자)' : ''}.{' '}
+        <a href={f.file_url} target="_blank" rel="noopener noreferrer">📎 {f.file_name} ↗</a>
+      </div>}
+      {f && f.status !== 'ok' && f.status !== 'expired' && <div className="al al-w" style={{margin:0,overflowWrap:'anywhere'}}>
         {f.status === 'notext' ? '글자를 뽑을 수 없는 파일 — 내려받아 보세요' : '파일을 받지 못했습니다 — 내려받아 보세요'}{' '}
         <a href={f.file_url} target="_blank" rel="noopener noreferrer">📎 {f.file_name} ↗</a>
         {f.error && <div className="small" style={{marginTop:2}}>{f.error}</div>}
@@ -1347,6 +1351,7 @@ function SettingsView({ user, data, reload }) {
     other_field_keywords: listText(st.other_field_keywords), sole_negot_patterns: listText(st.sole_negot_patterns),
     notice_only_keywords: listText(st.notice_only_keywords), closed_status_patterns: listText(st.closed_status_patterns),
     no_close_days: String(st.no_close_days == null ? 30 : st.no_close_days),
+    text_keep_days: String(st.text_keep_days == null ? 90 : st.text_keep_days),
     default_lwlt_rate: st.default_lwlt_rate == null ? '' : String(st.default_lwlt_rate), default_range_pct: st.default_range_pct == null ? '' : String(st.default_range_pct),
     pq_mode: st.pq_mode || 'exclude', price_mode: st.price_mode || 'exclude', private_mode: st.private_mode || 'include', date_basis: st.date_basis || 'close',
     notify_times: listText(st.notify_times), notify_enabled: !!st.notify_enabled, backfill_days: String(st.backfill_days || 14),
@@ -1398,6 +1403,7 @@ function SettingsView({ user, data, reload }) {
       other_field_keywords: textList(f.other_field_keywords), sole_negot_patterns: textList(f.sole_negot_patterns),
       notice_only_keywords: textList(f.notice_only_keywords), closed_status_patterns: textList(f.closed_status_patterns),
       no_close_days: Math.min(365, Math.max(1, Number(f.no_close_days) || 30)),
+      text_keep_days: f.text_keep_days.trim() === '' ? 90 : Math.min(3650, Math.max(0, Math.round(Number(f.text_keep_days)) || 0)),
       default_lwlt_rate: f.default_lwlt_rate === '' ? null : Number(f.default_lwlt_rate), default_range_pct: f.default_range_pct === '' ? null : Number(f.default_range_pct),
       pq_mode: f.pq_mode, price_mode: f.price_mode, private_mode: f.private_mode, date_basis: f.date_basis, notify_times: times, notify_enabled: !!f.notify_enabled,
       backfill_days: Math.min(60, Math.max(1, Number(f.backfill_days) || 14)),
@@ -1503,6 +1509,7 @@ function SettingsView({ user, data, reload }) {
           <div style={{gridColumn:'span 3'}}><label className="fl">안내 공고 키워드(공고명에 있으면 입찰 참여 대상이 아닌 공고로 보고 「불가(안내 공고)」 · 띄어쓰기 무시 · 실제 입찰 공고가 걸리는 넓은 말(안내, 모집 등)은 넣지 말 것 · 예: 심사위원 변경, 사전규격 공개)</label><textarea className="fi" value={f.notice_only_keywords} onChange={function(e){ set('notice_only_keywords', e.target.value); }} /></div>
           <div style={{gridColumn:'span 2'}}><label className="fl">입찰이 끝난 진행 상태(투찰마감·개찰일을 주지 않는 출처의 상태 글자 — 있으면 「마감 지남」 · 예: 입찰완료, 결과발표)</label><input className="fi" value={f.closed_status_patterns} onChange={function(e){ set('closed_status_patterns', e.target.value); }} /></div>
           <div><label className="fl">마감을 모를 때 공고일 + 며칠을 마감으로 볼지(일)</label><input className="fi" inputMode="numeric" value={f.no_close_days} onChange={function(e){ set('no_close_days', e.target.value); }} /></div>
+          <div><label className="fl" title="마감(투찰마감 · 없으면 마감 추정)이 이 일수보다 오래 지난 공고의 공고문 본문을 매일 새벽 비웁니다(파일 목록·판독 결과는 남음, 「다시 읽기」로 다시 받음). 참여·검토 중 공고는 비우지 않음.">공고문 보관 일수(마감 뒤 · 0 = 정리 안 함)</label><input className="fi" inputMode="numeric" value={f.text_keep_days} onChange={function(e){ set('text_keep_days', e.target.value); }} /></div>
           <div style={{gridColumn:'span 3'}}><label className="fl">민간 판정 글자(수요기관 이름에 있으면 「민간」)</label><input className="fi" value={f.private_patterns} onChange={function(e){ set('private_patterns', e.target.value); }} /></div>
           <div><label className="fl">하한율 가정값(%)</label><input className="fi" inputMode="decimal" value={f.default_lwlt_rate} onChange={function(e){ set('default_lwlt_rate', e.target.value); }} /></div>
           <div><label className="fl">예가범위 가정값(±%)</label><input className="fi" inputMode="decimal" value={f.default_range_pct} onChange={function(e){ set('default_range_pct', e.target.value); }} /></div>

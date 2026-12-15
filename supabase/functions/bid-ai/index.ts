@@ -143,10 +143,11 @@ async function saveTexts(n: any, opts: { via: string; force?: boolean; have?: { 
   for (const f of files) {
     const prev = done.get(f.url)
     // 저장한 파일은 다시 받지 않음(받기 실패는 다시 시도, 끊긴 파일은 force 일 때만)
-    if (prev && !opts.force && (prev.status !== 'failed' || String(prev.error || '').startsWith(CUT_MARK))) { sum.skipped++; continue }
+    // tune4: 보관 기간이 지나 본문을 비운 파일(expired)은 다시 받음
+    if (prev && !opts.force && prev.status !== 'expired' && (prev.status !== 'failed' || String(prev.error || '').startsWith(CUT_MARK))) { sum.skipped++; continue }
     if (opts.until && Date.now() > opts.until) { sum.late++; continue }
     const row: any = { notice_id: n.id, source: n.source, notice_no: n.notice_no, notice_ord: n.notice_ord, file_url: f.url, file_name: f.name, via: opts.via,
-      extracted_at: new Date().toISOString(), text: null, chars: 0, truncated: false, error: null }
+      extracted_at: new Date().toISOString(), text: null, chars: 0, truncated: false, error: null, expired_at: null }
     let bytes: Uint8Array
     try { bytes = opts.have && opts.have.url === f.url ? opts.have.bytes : await download(f.url) }
     catch (e) {
