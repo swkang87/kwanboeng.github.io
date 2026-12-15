@@ -8,7 +8,7 @@
 <script>
 // ── ERP 셸 버전 (2026-12-14~) — 웹 화면 버전(sysbar.js APP_VERSION, v2.x)과 따로 가는 제품 값. 셸 파일 맨 위 이 한 곳.
 //   올리는 규칙은 CLAUDE.md 「버전」(웹 v2.x / ERP 셸 v3.x 두 줄). 회사 값이 아니므로 config.js 에 두지 않는다.
-window.ERP_SHELL_VERSION = '3.0.4';
+window.ERP_SHELL_VERSION = '3.0.5';
 // 탭 안 화면(sysbar.js)이 「ERP 셸 안 iframe」인지 판정하는 표시(embed 모드). 보안 경계 아님 — 화면 모양만.
 window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 </script>
@@ -18,7 +18,7 @@ window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 html, body, #root, button, input, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121502"></script>
+<script src="sysbar.js?v=2026121503"></script>
 <script>
 // ERP 셸은 관보ERP 앱 안에서만 쓴다. 웹 브라우저로 들어오면 지금 화면(v2)으로 — 웹 사용자 화면은 바뀌지 않는다.
 if (!(window.Sysbar && Sysbar.isDesktopApp())) location.replace((window.APP_CONFIG && APP_CONFIG.HOME_URL) || 'home.html');
@@ -36,21 +36,39 @@ if (window.APP_CONFIG && APP_CONFIG.COLOR_BAND_LINE) document.documentElement.st
   --erp-panel:color-mix(in srgb,var(--erp-accent) 4%,#fff);--erp-soft:#eef2f7;--erp-soft-h:#e2e8f0;--erp-ease:.15s ease;
   /* 화면 탭 크기(3.0.3~): 기본 폭 · 최소 폭 · 오른쪽 여백 · 닫기(×) 누르는 칸 */
   --erp-tab-w:120px;--erp-tab-min:62px;--erp-tab-pad-r:6px;--erp-tab-x:18px;
-  /* 띠 높이(3.0.4~) — 위 화면 탭 줄 높이 · 탭 안 화면 제목 띠 높이(선 포함) · 띠 아래 여백 · 아래 선. 탭 안 sysbar 가 이 값을 읽어 모든 화면 띠를 같은 높이로(셸 화면 px).
-     왼쪽 회사명 띠 = 탭 줄 + 화면 띠 → 두 띠 아래 끝이 같은 줄. 선 색 --erp-band-line 은 config COLOR_BAND_LINE(위 스크립트가 넣음). */
-  --erp-tabbar-h:34px;--erp-page-band-h:42px;--erp-page-band-pad-b:8px;--erp-band-line-w:2px;--erp-band-line:#1d4ed8;}
+  /* 화면 틀(3.0.5~) — 위부터 ① 화면 탭 줄(전체 폭, 연한 바탕 — 왼쪽 메뉴 위 칸도 같은 바탕) ② 검은 띠 한 줄(셸이 그림, 전체 폭 · 아래 선 한 줄)
+     ③ 왼쪽 메뉴 + 탭 안 화면. 띠 왼쪽 구간 = 버전 · 회사명(config), 오른쪽 = 지금 탭 화면이 보낸 영문 줄 · 제목(band 메시지). 회사명 줄과 제목 줄은 같은 글자 크기·줄 높이 = 같은 기준선.
+     선 색 --erp-band-line 은 config COLOR_BAND_LINE(위 스크립트가 넣음). */
+  --erp-side-w:212px;--erp-tabbar-h:34px;--erp-band-h:42px;--erp-band-pad-b:8px;--erp-band-pad-l:12px;--erp-band-pad-r-l:17px;
+  --erp-band-en-size:8.5px;--erp-band-en-lh:10px;--erp-band-sub-size:10px;--erp-band-sub-lh:13px;--erp-band-title-size:13px;--erp-band-title-lh:17px;
+  --erp-band-line-w:2px;--erp-band-line:#1d4ed8;}
 html,body{height:100%;overflow:hidden;}
 body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 #root{height:100%;}
-.erp{display:flex;height:100%;}
+.erp{display:flex;flex-direction:column;height:100%;}
+/* ① 탭 줄 칸 — 왼쪽 메뉴 위 칸(비움)은 탭 줄과 같은 연한 바탕 */
+.eh{display:flex;flex-shrink:0;height:var(--erp-tabbar-h);}
+.eh-l{width:var(--erp-side-w);flex-shrink:0;background:#e9eef4;border-bottom:1px solid var(--erp-line);}
+.erp.off .eh-l{display:none;}
+/* ② 검은 띠 한 줄 */
+.eband{display:flex;flex-shrink:0;height:var(--erp-band-h);background:var(--theme,#0f172a);border-bottom:var(--erp-band-line-w) solid var(--erp-band-line);overflow:hidden;}
+.eband-l,.eband-r{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;padding-bottom:var(--erp-band-pad-b);}
+.eband-l{width:var(--erp-side-w);flex-shrink:0;padding-left:var(--erp-band-pad-l);padding-right:8px;}
+.eband-r{flex:1;padding-left:var(--erp-band-pad-r-l);padding-right:12px;}
+.eband b{display:block;font-size:var(--erp-band-title-size);line-height:var(--erp-band-title-lh);font-weight:800;color:#fff;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.eband span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.eband-l span{font-size:var(--erp-band-sub-size);line-height:var(--erp-band-sub-lh);color:#94a3b8;}
+.eband-r span{font-size:var(--erp-band-en-size);line-height:var(--erp-band-en-lh);color:#475569;letter-spacing:1px;text-transform:uppercase;font-weight:600;}
+/* 메뉴를 접으면 왼쪽 구간 = 회사명만 작게(제목 줄과 같은 줄), 오른쪽 구간이 나머지 전체 */
+.erp.off .eband-l{width:auto;padding-right:0;}
+.erp.off .eband-l span{display:none;}
+.erp.off .eband-l b{font-size:11px;font-weight:700;color:#94a3b8;letter-spacing:0;}
+.erp.off .eband-r{padding-left:12px;}
+/* ③ 왼쪽 메뉴 + 화면 */
+.ebody{flex:1;min-height:0;display:flex;}
 /* 왼쪽 텍스트 트리 */
-.et{width:212px;flex-shrink:0;display:flex;flex-direction:column;background:#f8fafc;border-right:1px solid #e2e8f0;min-height:0;}
+.et{width:var(--erp-side-w);flex-shrink:0;display:flex;flex-direction:column;background:#f8fafc;border-right:1px solid #e2e8f0;min-height:0;}
 .erp.off .et{display:none;}
-.et-brand{flex-shrink:0;display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--erp-tabbar-h) + var(--erp-page-band-h));padding:0 12px var(--erp-page-band-pad-b);overflow:hidden;
-  background:var(--theme,#0f172a);color:#fff;border-bottom:var(--erp-band-line-w) solid var(--erp-band-line);}
-/* 글자 = 아래 정렬 — 회사명 줄이 화면 띠 제목 줄과 같은 높이(제목 14px × 0.94 · 줄 높이 1.3) */
-.et-brand b{display:block;font-size:13px;line-height:17px;font-weight:800;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.et-brand span{display:block;font-size:10px;line-height:13px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .et-mode{display:flex;gap:3px;padding:7px 8px 0;background:#f8fafc;}
 .et-mode button{flex:1;height:28px;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;background:var(--erp-soft);font-size:12px;font-weight:500;color:#64748b;cursor:pointer;transition:background var(--erp-ease),color var(--erp-ease),box-shadow var(--erp-ease);}
 .et-mode button:hover{background:var(--erp-soft-h);color:#334155;}
@@ -100,7 +118,7 @@ body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 .et-tog:hover{color:#0f172a;}
 /* 오른쪽: 탭 줄 + 화면 */
 .em{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;}
-.eb{position:relative;display:flex;align-items:flex-end;height:var(--erp-tabbar-h);flex-shrink:0;background:#e9eef4;border-bottom:1px solid var(--erp-line);padding:0 6px 0 14px;gap:4px;}
+.eb{position:relative;display:flex;align-items:flex-end;height:var(--erp-tabbar-h);flex:1 1 auto;min-width:0;background:#e9eef4;border-bottom:1px solid var(--erp-line);padding:0 6px 0 14px;gap:4px;}
 .eb-tabs{display:flex;align-items:flex-end;gap:3px;flex:1 1 auto;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
 .eb-tabs::-webkit-scrollbar{display:none;}
 /* 탭 폭: 넉넉하면 180px, 많으면 줄어들다가 최소 폭(이름 말줄임) — 그래도 넘치면 탭 줄 가로 스크롤 + 「▾」 열린 탭 목록 */
@@ -322,6 +340,7 @@ function Shell({ user, onLogout }) {
   const [favLoaded, setFavLoaded] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [toast, setToast] = useState('');
+  const [bands, setBands] = useState({});   // 탭(파일)별 제목 띠 문구 {en, title} — 화면이 band 메시지로 보냄(3.0.5~)
   const homeFile = homeFileFor(user);
   // 탭: { id, file, hash, loaded, seen, src } — id 는 고정(React key · iframe 짝). src 는 처음 불러올 때 한 번 정하고 바꾸지 않는다
   //   (해시가 바뀌거나 탭 안에서 다른 화면으로 이동해도 iframe 주소 속성을 다시 쓰지 않음 = 다시 불러오기 0회)
@@ -467,6 +486,7 @@ function Shell({ user, onLogout }) {
     const i = ts.findIndex(t => t.file === file);
     if (i < 0) return;
     delete frames.current[ts[i].id];
+    setBands(b => { const n = Object.assign({}, b); delete n[file]; return n; });
     const rest = ts.filter(t => t.file !== file);
     setTabs(rest);
     if (activeRef.current === file && !silent) {
@@ -499,6 +519,7 @@ function Shell({ user, onLogout }) {
       if (!tabFile) return;
       const d = ev.data, h = handlers.current;
       if (d.type === 'activity') { Sysbar.deskActivity(); return; }
+      if (d.type === 'band') { const v = { en: String(d.en || '').slice(0, 120), title: String(d.title || '').slice(0, 120) }; setBands(b => Object.assign({}, b, { [tabFile]: v })); return; }
       if (d.type === 'appr') { setAppr(Sysbar.approvalCounts()); return; }
       if (d.type === 'logout' || d.type === 'nosession') { h.onLogout(); return; }
       if (d.type === 'key') {
@@ -555,6 +576,8 @@ function Shell({ user, onLogout }) {
 
   // ── 트리 ──
   const activeTab = tabs.filter(t => t.file === active)[0] || null;
+  // 띠 문구 = 지금 탭 화면이 보낸 것, 아직 못 받았으면(불러오는 중) 탭 이름
+  const bandNow = (active && bands[active] && bands[active].title) ? bands[active] : { en: CFG.COMPANY_EN || '', title: activeTab ? tabTitle(activeTab) : '' };
   const curMenu = activeTab ? menuKeyOf(tree, activeTab.file) : null;
   useEffect(() => { setCurClosed(null); }, [curMenu]);
   function toggleOpen(key) {
@@ -679,37 +702,9 @@ function Shell({ user, onLogout }) {
     return () => { document.removeEventListener('click', off); document.removeEventListener('keydown', esc); };
   }, [listOpen]);
 
-  return (
-    <div className={'erp' + (sideOff ? ' off' : '')} style={{ '--erp-brand': CFG.COLOR_PRIMARY2 || CFG.COLOR_PRIMARY || '#1b3a6b' }}>
-      <aside className="et" aria-label="메뉴">
-        <div className="et-brand"><span>ERP v{window.ERP_SHELL_VERSION} · 화면 v{Sysbar.APP_VERSION}</span><b>{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}</b></div>
-        <div className="et-mode" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'all'} className={mode === 'all' ? 'on' : ''} onClick={() => { setMode('all'); lsSet(MODE_KEY, null); }}>전체메뉴</button>
-          <button type="button" role="tab" aria-selected={mode === 'fav'} className={mode === 'fav' ? 'on' : ''} onClick={() => { setMode('fav'); lsSet(MODE_KEY, 'fav'); }}>나의메뉴</button>
-        </div>
-        <nav className="et-nav" role="tree">{mode === 'all' ? allTree() : favTree()}</nav>
-        <div className="et-foot">
-          {isRealAdmin && (
-            <div className={'et-view' + (viewAs ? ' on' : '')}>
-              <label htmlFor="et-view-sel">다른 부서로 보기</label>
-              <select id="et-view-sel" value={(viewAs && !viewAs.as_employee) ? viewAs.team_id : ''}
-                onChange={e => { const t = teams.filter(x => x.id === e.target.value)[0] || null; Sysbar.setViewAs(sb, t).then(ok => { if (ok) location.reload(); }); }}>
-                <option value="">관리자 (원래)</option>
-                {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-              <button type="button" className={'et-btn et-emp' + (empView ? ' on' : '')} aria-pressed={empView ? 'true' : 'false'}
-                onClick={() => Sysbar.setViewEmployee(sb, !empView).then(ok => { if (ok) location.reload(); })}>{empView ? '관리자 화면으로 돌아가기' : '직원 화면으로 보기'}</button>
-            </div>
-          )}
-          <div className="et-who"><b>{user.name} 님</b>{teamName && <span>{teamName}</span>}</div>
-          <div className="et-btns">
-            <button type="button" className="et-btn" onClick={() => Sysbar.lockDesktopNow()}>잠그기</button>
-            <button type="button" className="et-btn" onClick={() => onLogout()}>로그아웃</button>
-          </div>
-        </div>
-      </aside>
-      <main className="em">
-        <button type="button" className="et-tog" style={{ left: 0 }} onClick={toggleSide} title={sideOff ? '메뉴 펴기 ( [ 키 )' : '메뉴 접기 ( [ 키 )'} aria-label={sideOff ? '메뉴 펴기' : '메뉴 접기'}>{sideOff ? '▶' : '◀'}</button>
+  // ① 탭 줄 — 3.0.5 부터 맨 위 전체 폭 줄(.eh) 안
+  function tabBar() {
+    return (
         <div className="eb">
           <div className="eb-tabs" role="tablist" aria-label="열린 화면" ref={tabsBarRef}>
           {tabs.map(t => {
@@ -739,6 +734,48 @@ function Shell({ user, onLogout }) {
           )}
           {desk && <button type="button" className="eb-btn" title="파일 탐색기 열기(앱)" onClick={() => Sysbar.openDesktopFiles()}>파일</button>}
         </div>
+    );
+  }
+
+  return (
+    <div className={'erp' + (sideOff ? ' off' : '')} style={{ '--erp-brand': CFG.COLOR_PRIMARY2 || CFG.COLOR_PRIMARY || '#1b3a6b' }}>
+      <div className="eh">
+        <div className="eh-l"></div>
+        {tabBar()}
+      </div>
+      <div className="eband">
+        <div className="eband-l"><span>ERP v{window.ERP_SHELL_VERSION} · 화면 v{Sysbar.APP_VERSION}</span><b>{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}</b></div>
+        <div className="eband-r" data-file={active}><span>{bandNow.en}</span><b title={bandNow.title}>{bandNow.title}</b></div>
+      </div>
+      <div className="ebody">
+      <aside className="et" aria-label="메뉴">
+        <div className="et-mode" role="tablist">
+          <button type="button" role="tab" aria-selected={mode === 'all'} className={mode === 'all' ? 'on' : ''} onClick={() => { setMode('all'); lsSet(MODE_KEY, null); }}>전체메뉴</button>
+          <button type="button" role="tab" aria-selected={mode === 'fav'} className={mode === 'fav' ? 'on' : ''} onClick={() => { setMode('fav'); lsSet(MODE_KEY, 'fav'); }}>나의메뉴</button>
+        </div>
+        <nav className="et-nav" role="tree">{mode === 'all' ? allTree() : favTree()}</nav>
+        <div className="et-foot">
+          {isRealAdmin && (
+            <div className={'et-view' + (viewAs ? ' on' : '')}>
+              <label htmlFor="et-view-sel">다른 부서로 보기</label>
+              <select id="et-view-sel" value={(viewAs && !viewAs.as_employee) ? viewAs.team_id : ''}
+                onChange={e => { const t = teams.filter(x => x.id === e.target.value)[0] || null; Sysbar.setViewAs(sb, t).then(ok => { if (ok) location.reload(); }); }}>
+                <option value="">관리자 (원래)</option>
+                {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+              <button type="button" className={'et-btn et-emp' + (empView ? ' on' : '')} aria-pressed={empView ? 'true' : 'false'}
+                onClick={() => Sysbar.setViewEmployee(sb, !empView).then(ok => { if (ok) location.reload(); })}>{empView ? '관리자 화면으로 돌아가기' : '직원 화면으로 보기'}</button>
+            </div>
+          )}
+          <div className="et-who"><b>{user.name} 님</b>{teamName && <span>{teamName}</span>}</div>
+          <div className="et-btns">
+            <button type="button" className="et-btn" onClick={() => Sysbar.lockDesktopNow()}>잠그기</button>
+            <button type="button" className="et-btn" onClick={() => onLogout()}>로그아웃</button>
+          </div>
+        </div>
+      </aside>
+      <main className="em">
+        <button type="button" className="et-tog" style={{ left: 0 }} onClick={toggleSide} title={sideOff ? '메뉴 펴기 ( [ 키 )' : '메뉴 접기 ( [ 키 )'} aria-label={sideOff ? '메뉴 펴기' : '메뉴 접기'}>{sideOff ? '▶' : '◀'}</button>
         <div className="ef">
           {tabs.map(t => t.loaded ? (
             <iframe key={t.id} title={tabTitle(t)} className={t.file === active ? '' : 'hide'} style={{ minWidth: FRAME_MIN_W + 'px' }}
@@ -748,6 +785,7 @@ function Shell({ user, onLogout }) {
           {activeTab && !activeTab.loaded && <div className="ef-wait">불러오는 중…</div>}
         </div>
       </main>
+      </div>
       {confirm && <Confirm {...confirm} onCancel={() => setConfirm(null)}/>}
       {pwGate && <PwGate name={pwGate.name}
         onPass={() => { const g = pwGate; setPwGate(null); g.onPass(); }}

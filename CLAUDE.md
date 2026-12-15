@@ -114,6 +114,7 @@
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
   - 2.46.0 · 2026-12-15 · 입찰관리 tune2 — 마감을 모르는 공고의 「마감 지남」 = 실제로 쓸 마감(투찰마감 → 개찰일 → 진행 상태가 입찰 끝 → 공고일 + N일, bid_notice_rank.close_eff·close_basis, 판정 때 채움) · 배지 「마감 추정(…)」 · 기본 거르기·마감 기준 기간·추천순이 그 값 · 안내 공고 키워드(bid_settings.notice_only_keywords — 심사위원 변경·사전규격 공개 등 → 「불가(안내 공고)」) · 설정 칸 3개
+  - 셸 3.0.5 · 2.46.1 · 2026-12-15 · 검은 띠를 셸 한 줄로(전체 폭 요소 하나 · 아래 선 한 줄 — 왼쪽 = 버전·회사명, 오른쪽 = 지금 탭 화면이 보낸 영문 줄·제목) · 맨 위 = 전체 폭 연한 탭 줄(메뉴 위 칸 포함) · 탭 안 화면 띠 숨김 + band 메시지 · 3.0.4 의 탭 안 띠 높이 맞추기·급여명세서 자동 띠 삭제(Windows 배율에서 1~2px 어긋났음)
   - 셸 3.0.4 · 2.45.1 · 2026-12-15 · 셸 왼쪽 회사명 띠 = 탭 줄 + 화면 제목 띠 높이(두 띠 아래 끝 같은 줄, 아래 선 이어짐 · 글자 아래 정렬) · 셸 안 모든 화면 제목 띠 같은 높이(sysbar embed CSS, 값 = 셸 CSS 변수) · 띠 없는 급여명세서는 셸 안에서만 sysbar 가 띠를 만듦 · 관리포털 아래 sticky 가 숨긴 탭 줄 36px 를 더하던 것(수금관리 탭 줄 · 입찰관리 묶음 머리) 셸 안 0 · config COLOR_BAND_LINE
   - 셸 3.0.3 · 2026-12-14 · 화면 탭 폭 2/3(기본 120px · 최소 62px) · 닫기(×) = 탭 오른쪽 끝 18px 동그란 칸만(이름 쪽을 눌러 닫히던 실수 방지) · 배지 = 이름 바로 뒤
   - 셸 3.0.2 · 2026-12-14 · 급여 탭 비밀번호 = 탭을 처음 열 때만(급여관리 = 셸 비밀번호 창이 iframe 을 만들기 전에 묻기, 급여명세서 = 화면 자체 확인 한 번), 열려 있는 동안 다시 안 물음, 닫았다 열면 다시 · 3.0.1 의 10분 뒤 재확인 없앰 · 5번 틀리면 1분 막기
@@ -282,10 +283,11 @@
   셸 색 = CSS 변수 한 곳(`:root` `--erp-brand` = config `COLOR_PRIMARY2`, `--erp-accent`·`--erp-line`·`--erp-panel` 은 거기서 color-mix) — 셸에 회사 색을 하드코딩하지 말 것. 「전체메뉴/나의메뉴」 = 위 모서리 8px 탭(높이 28, 선택 = accent 채움·흰 글씨), 아래 메뉴 영역 = 이어지는 테두리 + 아래 모서리 8px. 화면 탭 줄도 같은 계열(위 모서리 8px, 선택 = 흰 바탕 + accent 윗선).
   탭 전환 = 숨김/표시만(iframe `src` 는 처음 한 번만 정하고 다시 쓰지 않음 — 다시 불러오기 0회). 닫기 = × · 가운데 클릭 · Ctrl+W, 다음 = Ctrl+Tab. 탭 이름 = 메뉴 이름(+ ` · 화면 안 탭`).
   복원 = localStorage `SESSION_PREFIX + '_erp_tabs_' + 사용자 id`({tabs:[{file,hash}], active}) — 지금 탭만 불러오고 나머지는 누를 때. **급여 화면(`PAYROLL.SLIP_PAGE` · admin-payroll.html — `RECHECK_FILES`)은 복원돼도 처음 탭이 되지 않는다**(누를 때 그 화면의 비밀번호 재확인을 그대로 거침).
-- **embed 제목 띠 높이 규칙(3.0.4~)**: 값의 유일한 출처 = erp.html `:root` 변수 `--erp-tabbar-h`(34 — 화면 탭 줄) · `--erp-page-band-h`(42 — 화면 제목 띠, 아래 선 포함) · `--erp-page-band-pad-b`(8) · `--erp-band-line-w`(2) · `--erp-band-line`(= config **`COLOR_BAND_LINE`**, 셸 첫 스크립트가 넣음). 모두 **셸 화면 px**.
-  왼쪽 회사명 띠 `.et-brand` 높이 = `calc(--erp-tabbar-h + --erp-page-band-h)`, 바탕 `--theme`, 아래 선 같은 색·두께, 글자 아래 정렬(버전 줄 위 · 회사명 줄 아래 = 화면 띠 제목 줄과 같은 높이) → **두 띠 아래 끝이 같은 줄**(헤드리스 15개 화면 오차 0).
-  탭 안은 sysbar `embedBandCss(zoom)` 가 부모(셸)의 이 변수를 읽어 **모든 `.sys-page-head` 를 같은 높이**(값 ÷ zoom CSS px · 글자 아래 정렬 · 넘치면 말줄임 · 선 = 셸 선 — 관리포털의 보라 선도 셸 안에서는 이 색) + `--sys-head-h` 를 같은 값으로(아래 sticky 가 띠 바로 아래) · `--sys-portal-tabs-h` 0(숨긴 관리포털 탭 줄 — 그 아래 sticky 는 `+ var(--sys-portal-tabs-h,36px)` 로 쓸 것).
-  **띠가 없는 화면**(지금 급여명세서)은 셸 안에서만 SysBar 가 같은 모양 띠 `.sys-embed-band`(영문 회사명 + 「메뉴 · 하위」, `embedTitle` prop 으로 바꿀 수 있음)를 body 맨 앞에 만든다 — 화면이 자기 띠를 그리면 뺀다. 그 화면의 sticky 는 `var(--sys-embed-band-h,0px)` 를 더한다(웹 = 0). **새 화면도 제목 띠는 `.sys-page-head` 로** — 높이·글자 모양은 셸이 맞춘다.
+- **embed 제목 띠 = 셸이 그림(3.0.5~, 3.0.4 의 「띠 높이 맞추기」 대체)**: 셸 틀 = 위부터 ① 화면 탭 줄 `.eh`(전체 폭 연한 바탕 — 왼쪽 메뉴 위 칸 `.eh-l` 도 같은 바탕, 비움) ② **검은 띠 한 줄 `.eband`**(셸 요소 하나, 전체 폭, 아래 선 한 줄 = config **`COLOR_BAND_LINE`**) ③ `.ebody` = 왼쪽 메뉴 + 탭 안 화면.
+  띠 왼쪽 구간(메뉴 폭) = 「ERP v셸 · 화면 v웹」 + 회사명(config), 오른쪽 = **지금 탭 화면이 보낸 문구**(영문 줄 · 제목, 아직 못 받았으면 탭 이름). 회사명 줄 · 제목 줄 = 같은 글자 크기·줄 높이 → 같은 기준선. 메뉴를 접으면 왼쪽 구간 = 회사명만 작게.
+  크기·여백·글자 = erp.html `:root` 변수 한 곳(`--erp-side-w` · `--erp-tabbar-h` · `--erp-band-h` · `--erp-band-pad-*` · `--erp-band-*-size/lh` · `--erp-band-line-w`/`--erp-band-line`).
+  탭 안(sysbar embed)은 **`.sys-page-head` 를 숨기고**(`EMBED_BAND_CSS` — `--sys-head-h` 0, 숨긴 관리포털 탭 줄 `--sys-portal-tabs-h` 0 → 그 아래 sticky 는 탭 안 맨 위), SysBar 가 띠의 마지막 `<p>` = 제목 · 첫 `<p>` = 영문 줄을 **`band{en, title}`** 메시지로 보낸다(3초마다 보고 바뀌면 다시). 띠가 없는 화면(급여명세서)은 「메뉴 · 하위」(`embedTitle` prop).
+  **새 화면도 제목 띠는 `.sys-page-head` 안 `<p>`(영문 줄) + `<p>`(제목)** — 웹에서는 그대로 보이고, 셸에서는 셸 띠에 이 문구가 나온다. 관리포털 아래 sticky 는 `+ var(--sys-portal-tabs-h,36px)`.
 - **embed 모드(sysbar.js)**: 판정 = `parent !== self && parent.__KB_ERP_SHELL__`(같은 출처 셸 iframe 안). 셸이 붙이는 `?embed=1` 은 표시일 뿐 — 셸 밖에서 `?embed=1` 로 열어도 embed 아님. `Sysbar.isEmbed()`.
   embed 면 `html.sys-embed` + 왼쪽 메뉴·손잡이·휴대폰 막대·서랍·`.sys-page-tabs`·`.sys-portal-tabs` 숨김, body 왼쪽 여백 0·`--sysbar-h` 0, 글씨 촘촘(`EMBED_ZOOM` 0.94 — 깨지는 화면은 `EMBED_PLAIN_FILES` 에 파일 이름을 넣으면 zoom 제외, 지금 0개).
   감시(`startDesktopWatch`)·비활동 잠금·시작 잠금·「다른 부서로 보기」 띠·새 버전 자동 다시 불러오기는 **셸(맨 위 창) 하나만** — 탭 안은 하지 않는다. 잠금 화면은 셸 body 전체(탭 포함)를 가린다. 앱 명령은 부모의 `__TAURI__` 를 씀.

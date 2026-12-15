@@ -41,7 +41,7 @@ var APP_CONFIG = {
   COLOR_PRIMARY2: '#1b3a6b',   // 서브 네이비
   COLOR_ACCENT:   '#c41e1e',   // 레드 포인트
   COLOR_GOLD:     '#b8902a',   // 골드 포인트
-  COLOR_BAND_LINE:'#1d4ed8',   // ERP 셸(관보ERP 앱) 안 제목 띠 아래 선 — 셸 왼쪽 회사명 띠와 탭 안 화면 띠가 같이 씀(셸 3.0.4~)
+  COLOR_BAND_LINE:'#1d4ed8',   // ERP 셸(관보ERP 앱) 안 제목 띠 아래 선 — 셸이 그리는 검은 띠 한 줄의 아래 선(셸 3.0.4~ · 3.0.5 셸 한 줄)
 
   // ── Supabase ─────────────────────────────────────────────────
   SUPABASE_URL:   'https://pxtddjilxwomzfsjhmvn.supabase.co',
