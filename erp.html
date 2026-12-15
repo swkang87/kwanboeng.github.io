@@ -8,7 +8,7 @@
 <script>
 // ── ERP 셸 버전 (2026-12-14~) — 웹 화면 버전(sysbar.js APP_VERSION, v2.x)과 따로 가는 제품 값. 셸 파일 맨 위 이 한 곳.
 //   올리는 규칙은 CLAUDE.md 「버전」(웹 v2.x / ERP 셸 v3.x 두 줄). 회사 값이 아니므로 config.js 에 두지 않는다.
-window.ERP_SHELL_VERSION = '3.0.5';
+window.ERP_SHELL_VERSION = '3.0.6';
 // 탭 안 화면(sysbar.js)이 「ERP 셸 안 iframe」인지 판정하는 표시(embed 모드). 보안 경계 아님 — 화면 모양만.
 window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 </script>
@@ -36,89 +36,85 @@ if (window.APP_CONFIG && APP_CONFIG.COLOR_BAND_LINE) document.documentElement.st
   --erp-panel:color-mix(in srgb,var(--erp-accent) 4%,#fff);--erp-soft:#eef2f7;--erp-soft-h:#e2e8f0;--erp-ease:.15s ease;
   /* 화면 탭 크기(3.0.3~): 기본 폭 · 최소 폭 · 오른쪽 여백 · 닫기(×) 누르는 칸 */
   --erp-tab-w:120px;--erp-tab-min:62px;--erp-tab-pad-r:6px;--erp-tab-x:18px;
-  /* 화면 틀(3.0.5~) — 위부터 ① 화면 탭 줄(전체 폭, 연한 바탕 — 왼쪽 메뉴 위 칸도 같은 바탕) ② 검은 띠 한 줄(셸이 그림, 전체 폭 · 아래 선 한 줄)
-     ③ 왼쪽 메뉴 + 탭 안 화면. 띠 왼쪽 구간 = 버전 · 회사명(config), 오른쪽 = 지금 탭 화면이 보낸 영문 줄 · 제목(band 메시지). 회사명 줄과 제목 줄은 같은 글자 크기·줄 높이 = 같은 기준선.
-     선 색 --erp-band-line 은 config COLOR_BAND_LINE(위 스크립트가 넣음). */
-  --erp-side-w:212px;--erp-tabbar-h:34px;--erp-band-h:42px;--erp-band-pad-b:8px;--erp-band-pad-l:12px;--erp-band-pad-r-l:17px;
-  --erp-band-en-size:8.5px;--erp-band-en-lh:10px;--erp-band-sub-size:10px;--erp-band-sub-lh:13px;--erp-band-title-size:13px;--erp-band-title-lh:17px;
-  --erp-band-line-w:2px;--erp-band-line:#1d4ed8;}
+  /* 화면 틀(3.0.6~, A안) — grid 2행 2열: 1행 = 왼쪽 회사명 칸 · 화면 탭 줄(같은 행 = 높이가 구조적으로 같음, 아래 파란 선 한 줄로 이어짐),
+     2행 = 왼쪽 남색 메뉴 · 탭 안 화면. 선 색 --erp-band-line 은 config COLOR_BAND_LINE(위 스크립트가 넣음), 남색 = config COLOR_PRIMARY(--theme). */
+  --erp-side-w:212px;--erp-tabbar-h:34px;--erp-band-line-w:2px;--erp-band-line:#1d4ed8;
+  /* 남색 메뉴 색 — 글자 대비 4.5:1 이상(보고서 표). 바탕 = --theme */
+  --erp-nav-bg:var(--theme,#0f172a);--erp-nav-panel:color-mix(in srgb,var(--erp-nav-bg) 93%,#fff);--erp-nav-foot:color-mix(in srgb,var(--erp-nav-bg) 96%,#fff);
+  --erp-nav-line:rgba(255,255,255,.12);--erp-nav-top:#ffffff;--erp-nav-sub:#cbd5e1;--erp-nav-dim:#94a3b8;--erp-nav-dis:#7c8aa0;
+  --erp-nav-hover:rgba(255,255,255,.07);--erp-nav-on-bg:color-mix(in srgb,var(--erp-nav-bg) 78%,#3b82f6);--erp-nav-on-fg:#93c5fd;--erp-nav-on-bar:#3b82f6;
+  --erp-nav-tab-on:#2563eb;--erp-nav-tab-off:rgba(255,255,255,.08);--erp-nav-tab-off-h:rgba(255,255,255,.14);--erp-nav-pm:#a7b4c6;
+  --erp-brand-name-size:13px;--erp-brand-ver-size:9.5px;}
 html,body{height:100%;overflow:hidden;}
 body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 #root{height:100%;}
-.erp{display:flex;flex-direction:column;height:100%;}
-/* ① 탭 줄 칸 — 왼쪽 메뉴 위 칸(비움)은 탭 줄과 같은 연한 바탕 */
-.eh{display:flex;flex-shrink:0;height:var(--erp-tabbar-h);}
-.eh-l{width:var(--erp-side-w);flex-shrink:0;background:#e9eef4;border-bottom:1px solid var(--erp-line);}
-.erp.off .eh-l{display:none;}
-/* ② 검은 띠 한 줄 */
-.eband{display:flex;flex-shrink:0;height:var(--erp-band-h);background:var(--theme,#0f172a);border-bottom:var(--erp-band-line-w) solid var(--erp-band-line);overflow:hidden;}
-.eband-l,.eband-r{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;padding-bottom:var(--erp-band-pad-b);}
-.eband-l{width:var(--erp-side-w);flex-shrink:0;padding-left:var(--erp-band-pad-l);padding-right:8px;}
-.eband-r{flex:1;padding-left:var(--erp-band-pad-r-l);padding-right:12px;}
-.eband b{display:block;font-size:var(--erp-band-title-size);line-height:var(--erp-band-title-lh);font-weight:800;color:#fff;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.eband span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.eband-l span{font-size:var(--erp-band-sub-size);line-height:var(--erp-band-sub-lh);color:#94a3b8;}
-.eband-r span{font-size:var(--erp-band-en-size);line-height:var(--erp-band-en-lh);color:#475569;letter-spacing:1px;text-transform:uppercase;font-weight:600;}
-/* 메뉴를 접으면 왼쪽 구간 = 회사명만 작게(제목 줄과 같은 줄), 오른쪽 구간이 나머지 전체 */
-.erp.off .eband-l{width:auto;padding-right:0;}
-.erp.off .eband-l span{display:none;}
-.erp.off .eband-l b{font-size:11px;font-weight:700;color:#94a3b8;letter-spacing:0;}
-.erp.off .eband-r{padding-left:12px;}
-/* ③ 왼쪽 메뉴 + 화면 */
-.ebody{flex:1;min-height:0;display:flex;}
-/* 왼쪽 텍스트 트리 */
-.et{width:var(--erp-side-w);flex-shrink:0;display:flex;flex-direction:column;background:#f8fafc;border-right:1px solid #e2e8f0;min-height:0;}
+.erp{display:grid;grid-template-columns:var(--erp-side-w) minmax(0,1fr);grid-template-rows:var(--erp-tabbar-h) minmax(0,1fr);height:100%;}
+.erp.off{grid-template-columns:0 minmax(0,1fr);}
+/* 1행 왼쪽: 회사명 칸(남색) — 아래 선 = 탭 줄 아래 선과 같은 줄 */
+.ebrand{grid-area:1/1;display:flex;flex-direction:column;justify-content:center;padding:0 12px;min-width:0;overflow:hidden;background:var(--erp-nav-bg);border-bottom:var(--erp-band-line-w) solid var(--erp-band-line);}
+.ebrand b{display:block;font-size:var(--erp-brand-name-size);line-height:16px;font-weight:800;color:#fff;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ebrand span{display:block;font-size:var(--erp-brand-ver-size);line-height:12px;color:var(--erp-nav-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.erp.off .ebrand{display:none;}
+/* 왼쪽 텍스트 트리(남색) */
+.et{grid-area:2/1;display:flex;flex-direction:column;background:var(--erp-nav-bg);min-height:0;min-width:0;}
 .erp.off .et{display:none;}
-.et-mode{display:flex;gap:3px;padding:7px 8px 0;background:#f8fafc;}
-.et-mode button{flex:1;height:28px;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;background:var(--erp-soft);font-size:12px;font-weight:500;color:#64748b;cursor:pointer;transition:background var(--erp-ease),color var(--erp-ease),box-shadow var(--erp-ease);}
-.et-mode button:hover{background:var(--erp-soft-h);color:#334155;}
-.et-mode button.on{background:var(--erp-accent);color:#fff;font-weight:700;box-shadow:0 -1px 3px rgba(15,23,42,.08);}
-.et-nav{flex:1;min-height:0;overflow-y:auto;margin:0 8px 8px;padding:4px 0 8px;border:1px solid var(--erp-line);border-top:2px solid var(--erp-accent);border-radius:0 0 8px 8px;background:var(--erp-panel);scrollbar-width:thin;}
-.et-row{position:relative;display:flex;align-items:center;height:24px;padding:0 6px 0 6px;font-size:12.5px;color:#1e293b;cursor:pointer;white-space:nowrap;user-select:none;}
-.et-row:hover{background:color-mix(in srgb,var(--erp-accent) 10%,#fff);}
-.et-row.top{font-weight:700;color:#0f172a;}
-.et-row.sub{padding-left:26px;color:#334155;font-size:12px;font-weight:400;}
-.et-row.fsub{color:#334155;font-size:12px;font-weight:400;}
-.et-row.on{background:color-mix(in srgb,var(--erp-accent) 16%,#fff);color:color-mix(in srgb,var(--erp-accent) 70%,#0f172a);font-weight:700;}
-.et-row.dis{color:#94a3b8;cursor:default;}
+.et-mode{display:flex;gap:3px;padding:8px 8px 0;}
+.et-mode button{flex:1;height:28px;border:none;border-radius:8px 8px 0 0;background:var(--erp-nav-tab-off);font-size:12px;font-weight:500;color:var(--erp-nav-sub);cursor:pointer;transition:background var(--erp-ease),color var(--erp-ease);}
+.et-mode button:hover{background:var(--erp-nav-tab-off-h);color:#fff;}
+.et-mode button.on{background:var(--erp-nav-tab-on);color:#fff;font-weight:700;}
+.et-nav{flex:1;min-height:0;overflow-y:auto;margin:0 8px 8px;padding:4px 0 8px;border:1px solid var(--erp-nav-line);border-top:2px solid var(--erp-nav-tab-on);border-radius:0 0 8px 8px;background:var(--erp-nav-panel);
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent;}
+.et-nav::-webkit-scrollbar{width:6px;}
+.et-nav::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px;}
+.et-row{position:relative;display:flex;align-items:center;height:24px;padding:0 6px 0 6px;font-size:12.5px;color:var(--erp-nav-sub);cursor:pointer;white-space:nowrap;user-select:none;}
+.et-row:hover{background:var(--erp-nav-hover);}
+.et-row.top{font-weight:700;color:var(--erp-nav-top);}
+.et-row.sub{padding-left:26px;color:var(--erp-nav-sub);font-size:12px;font-weight:400;}
+.et-row.fsub{color:var(--erp-nav-sub);font-size:12px;font-weight:400;}
+.et-row.on{background:var(--erp-nav-on-bg);color:var(--erp-nav-on-fg);font-weight:700;box-shadow:inset 3px 0 0 var(--erp-nav-on-bar);}
+.et-row.dis{color:var(--erp-nav-dis);cursor:default;}
 .et-row.dis:hover{background:transparent;}
 .et-chev{display:inline-block;width:20px;flex-shrink:0;}
 /* +/− 상자 — 글꼴 문자 대신 선으로 그림(글꼴마다 크기가 달라서) */
 /*   테두리는 inset 그림자로(1.5px 테두리는 배율 100% 화면에서 1px 로 깎인다) */
-.et-pm{position:relative;display:inline-block;width:14px;height:14px;margin:0 6px 0 0;flex-shrink:0;border-radius:3px;background:#fff;box-shadow:inset 0 0 0 1.5px #64748b;}
-.et-pm::before,.et-pm::after{content:'';position:absolute;left:50%;top:50%;background:#475569;transform:translate(-50%,-50%);}
+.et-pm{position:relative;display:inline-block;width:14px;height:14px;margin:0 6px 0 0;flex-shrink:0;border-radius:3px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--erp-nav-pm);}
+.et-pm::before,.et-pm::after{content:'';position:absolute;left:50%;top:50%;background:var(--erp-nav-pm);transform:translate(-50%,-50%);}
 .et-pm::before{width:7px;height:1.5px;}
 .et-pm::after{width:1.5px;height:7px;}
 .et-pm.open::after{display:none;}
-.et-row:hover .et-pm{box-shadow:inset 0 0 0 1.5px var(--erp-accent);}
+.et-row:hover .et-pm{box-shadow:inset 0 0 0 1.5px #fff;}
+.et-row:hover .et-pm::before,.et-row:hover .et-pm::after{background:#fff;}
 .et-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
 .et-badge{margin-left:4px;background:#ef4444;color:#fff;border-radius:8px;padding:0 5px;font-size:10px;font-weight:700;line-height:15px;}
-.et-star{margin-left:4px;width:16px;height:16px;border:none;background:transparent;color:#94a3b8;font-size:12px;line-height:16px;cursor:pointer;visibility:hidden;padding:0;}
+.et-star{margin-left:4px;width:16px;height:16px;border:none;background:transparent;color:var(--erp-nav-dim);font-size:12px;line-height:16px;cursor:pointer;visibility:hidden;padding:0;}
 .et-row:hover .et-star,.et-star.fav{visibility:visible;}
-.et-star.fav{color:#f59e0b;}
-.et-mv{width:16px;height:16px;border:none;background:transparent;color:#64748b;font-size:10px;cursor:pointer;padding:0;visibility:hidden;}
+.et-star.fav{color:#fbbf24;}
+.et-mv{width:16px;height:16px;border:none;background:transparent;color:var(--erp-nav-dim);font-size:10px;cursor:pointer;padding:0;visibility:hidden;}
 .et-row:hover .et-mv{visibility:visible;}
 .et-mv:disabled{opacity:.25;cursor:default;}
-.et-empty{padding:14px 12px;font-size:11.5px;color:#64748b;line-height:1.6;}
-.et-wait{padding:4px 24px;font-size:11px;color:#94a3b8;}
-.et-foot{border-top:1px solid #e2e8f0;padding:8px 10px;background:#fff;font-size:11.5px;}
+.et-empty{padding:14px 12px;font-size:11.5px;color:var(--erp-nav-dim);line-height:1.6;}
+.et-wait{padding:4px 24px;font-size:11px;color:var(--erp-nav-dim);}
+.et-foot{border-top:1px solid var(--erp-nav-line);padding:8px 10px;background:var(--erp-nav-foot);font-size:11.5px;color:var(--erp-nav-sub);}
 .et-who{display:flex;align-items:baseline;gap:6px;margin-bottom:6px;}
-.et-who b{font-size:12px;}
-.et-who span{color:#64748b;font-size:11px;}
+.et-who b{font-size:12px;color:#fff;}
+.et-who span{color:var(--erp-nav-dim);font-size:11px;}
 .et-btns{display:flex;gap:4px;}
-.et-btn{flex:1;padding:4px 6px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;font-size:11.5px;color:#334155;cursor:pointer;}
-.et-btn:hover{border-color:#64748b;}
+.et-btn{flex:1;padding:4px 6px;border:1px solid rgba(255,255,255,.22);border-radius:5px;background:rgba(255,255,255,.06);font-size:11.5px;color:#e2e8f0;cursor:pointer;}
+.et-btn:hover{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.1);}
 .et-view{margin-bottom:6px;}
-.et-view label{display:block;font-size:10.5px;color:#64748b;margin-bottom:2px;}
-.et-view select{width:100%;padding:3px 4px;font-size:11.5px;border:1px solid #cbd5e1;border-radius:4px;}
-.et-view.on select{border-color:#f59e0b;color:#b45309;}
+.et-view label{display:block;font-size:10.5px;color:var(--erp-nav-dim);margin-bottom:2px;}
+.et-view select{width:100%;padding:3px 4px;font-size:11.5px;border:1px solid rgba(255,255,255,.22);border-radius:4px;background:var(--erp-nav-panel);color:#e2e8f0;}
+.et-view.on select{border-color:#f59e0b;color:#fbbf24;}
 .et-emp{width:100%;margin-top:4px;}
 .et-emp.on{background:#f59e0b;border-color:#f59e0b;color:#1c1917;}
-.et-tog{position:absolute;top:50%;margin-top:-20px;width:12px;height:40px;border:1px solid #cbd5e1;border-left:none;border-radius:0 6px 6px 0;background:#f8fafc;color:#64748b;font-size:9px;cursor:pointer;padding:0;z-index:5;}
-.et-tog:hover{color:#0f172a;}
+.et-tog{position:absolute;top:50%;margin-top:-20px;width:12px;height:40px;border:none;border-radius:0 6px 6px 0;background:var(--erp-nav-bg);color:var(--erp-nav-sub);font-size:9px;cursor:pointer;padding:0;z-index:5;opacity:.85;}
+.et-tog:hover{color:#fff;opacity:1;}
+/* 메뉴를 접으면: 탭 줄 왼쪽 끝 = 작은 회사명(누르면 메뉴 펴기) */
+.eb-co{flex-shrink:0;align-self:center;margin-right:6px;padding:3px 8px;border:none;border-radius:5px;background:var(--erp-nav-bg);color:#e2e8f0;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.eb-co:hover{color:#fff;}
 /* 오른쪽: 탭 줄 + 화면 */
-.em{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;}
-.eb{position:relative;display:flex;align-items:flex-end;height:var(--erp-tabbar-h);flex:1 1 auto;min-width:0;background:#e9eef4;border-bottom:1px solid var(--erp-line);padding:0 6px 0 14px;gap:4px;}
+.em{grid-area:2/2;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative;}
+.eb{grid-area:1/2;position:relative;display:flex;align-items:flex-end;height:var(--erp-tabbar-h);min-width:0;background:#e9eef4;border-bottom:var(--erp-band-line-w) solid var(--erp-band-line);padding:0 6px 0 14px;gap:4px;}
 .eb-tabs{display:flex;align-items:flex-end;gap:3px;flex:1 1 auto;min-width:0;height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
 .eb-tabs::-webkit-scrollbar{display:none;}
 /* 탭 폭: 넉넉하면 180px, 많으면 줄어들다가 최소 폭(이름 말줄임) — 그래도 넘치면 탭 줄 가로 스크롤 + 「▾」 열린 탭 목록 */
@@ -576,8 +572,8 @@ function Shell({ user, onLogout }) {
 
   // ── 트리 ──
   const activeTab = tabs.filter(t => t.file === active)[0] || null;
-  // 띠 문구 = 지금 탭 화면이 보낸 것, 아직 못 받았으면(불러오는 중) 탭 이름
-  const bandNow = (active && bands[active] && bands[active].title) ? bands[active] : { en: CFG.COMPANY_EN || '', title: activeTab ? tabTitle(activeTab) : '' };
+  // 탭 이름에 마우스 = 탭 이름 + 그 화면 제목(화면이 band 메시지로 보낸 것, 3.0.6~ — 셸에 띠는 없음)
+  const tabTip = t => { const b = bands[t.file], n = tabTitle(t); return (b && b.title && b.title !== n) ? n + '\n' + b.title : n; };
   const curMenu = activeTab ? menuKeyOf(tree, activeTab.file) : null;
   useEffect(() => { setCurClosed(null); }, [curMenu]);
   function toggleOpen(key) {
@@ -702,15 +698,16 @@ function Shell({ user, onLogout }) {
     return () => { document.removeEventListener('click', off); document.removeEventListener('keydown', esc); };
   }, [listOpen]);
 
-  // ① 탭 줄 — 3.0.5 부터 맨 위 전체 폭 줄(.eh) 안
+  // 탭 줄 — 3.0.6 부터 grid 1행 오른쪽 칸(왼쪽 회사명 칸과 같은 행)
   function tabBar() {
     return (
         <div className="eb">
+          {sideOff && <button type="button" className="eb-co" onClick={toggleSide} title="메뉴 펴기 ( [ 키 )">{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}</button>}
           <div className="eb-tabs" role="tablist" aria-label="열린 화면" ref={tabsBarRef}>
           {tabs.map(t => {
             const on = t.file === active, b = tabBadge(t);
             return (
-              <div key={t.id} role="tab" aria-selected={on ? 'true' : 'false'} className={'ebt' + (on ? ' on' : '') + (t.file === homeFile ? ' home' : '')} title={tabTitle(t)} data-file={t.file}
+              <div key={t.id} role="tab" aria-selected={on ? 'true' : 'false'} className={'ebt' + (on ? ' on' : '') + (t.file === homeFile ? ' home' : '')} title={tabTip(t)} data-file={t.file}
                 onClick={() => activate(t.file)}
                 onMouseDown={e => { if (e.button === 1) e.preventDefault(); }}
                 onAuxClick={e => { if (e.button === 1) { e.preventDefault(); closeTab(t.file); } }}>
@@ -739,15 +736,8 @@ function Shell({ user, onLogout }) {
 
   return (
     <div className={'erp' + (sideOff ? ' off' : '')} style={{ '--erp-brand': CFG.COLOR_PRIMARY2 || CFG.COLOR_PRIMARY || '#1b3a6b' }}>
-      <div className="eh">
-        <div className="eh-l"></div>
-        {tabBar()}
-      </div>
-      <div className="eband">
-        <div className="eband-l"><span>ERP v{window.ERP_SHELL_VERSION} · 화면 v{Sysbar.APP_VERSION}</span><b>{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}</b></div>
-        <div className="eband-r" data-file={active}><span>{bandNow.en}</span><b title={bandNow.title}>{bandNow.title}</b></div>
-      </div>
-      <div className="ebody">
+      <div className="ebrand"><b>{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}</b><span>ERP v{window.ERP_SHELL_VERSION} · 화면 v{Sysbar.APP_VERSION}</span></div>
+      {tabBar()}
       <aside className="et" aria-label="메뉴">
         <div className="et-mode" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'all'} className={mode === 'all' ? 'on' : ''} onClick={() => { setMode('all'); lsSet(MODE_KEY, null); }}>전체메뉴</button>
@@ -785,7 +775,6 @@ function Shell({ user, onLogout }) {
           {activeTab && !activeTab.loaded && <div className="ef-wait">불러오는 중…</div>}
         </div>
       </main>
-      </div>
       {confirm && <Confirm {...confirm} onCancel={() => setConfirm(null)}/>}
       {pwGate && <PwGate name={pwGate.name}
         onPass={() => { const g = pwGate; setPwGate(null); g.onPass(); }}
