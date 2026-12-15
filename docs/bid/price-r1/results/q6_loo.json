@@ -1,0 +1,58 @@
+[
+ {
+  "field": "cm",
+  "n": 66,
+  "months": 15,
+  "wins_fixed": 1.0,
+  "wins_random": 2.67,
+  "expect": 2.44,
+  "ratio_fixed": 0.41,
+  "ratio_random": 1.09,
+  "x_range": [
+   99.57,
+   100.73
+  ]
+ },
+ {
+  "field": "design",
+  "n": 109,
+  "months": 17,
+  "wins_fixed": 2.0,
+  "wins_random": 4.35,
+  "expect": 5.24,
+  "ratio_fixed": 0.38,
+  "ratio_random": 0.83,
+  "x_range": [
+   99.81,
+   100.81
+  ]
+ },
+ {
+  "field": "survey",
+  "n": 26,
+  "months": 14,
+  "wins_fixed": 1.0,
+  "wins_random": 2.0,
+  "expect": 1.79,
+  "ratio_fixed": 0.56,
+  "ratio_random": 1.12,
+  "x_range": [
+   99.38,
+   100.03
+  ]
+ },
+ {
+  "field": "safety",
+  "n": 152,
+  "months": 19,
+  "wins_fixed": 2.0,
+  "wins_random": 4.33,
+  "expect": 5.08,
+  "ratio_fixed": 0.39,
+  "ratio_random": 0.85,
+  "x_range": [
+   100.06,
+   100.45
+  ]
+ }
+]
