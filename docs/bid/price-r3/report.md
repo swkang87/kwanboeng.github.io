@@ -249,4 +249,4 @@ python docs/bid/price-r3/07_r3_finalize.py <저장소 밖>/out/r3_raw.json <저�
 
 - DB: 읽기만(내보내기 · 이름 조회 · 표 구조 확인). 실제 표 변경 · 삭제 없음, 예약 그대로, 알림 · 표준데이터 꺼진 그대로.
 - 나라장터: bid-result 시험 동작으로 `getOpengResultListInfoOpengCompt` 1번(대표자 칸이 있는지 확인, 저장 안 함).
-- 커밋: (아래 커밋 번호 줄)
+- 커밋: 63304c6(작업) · 이 줄을 넣은 커밋(보고서 커밋 번호)
