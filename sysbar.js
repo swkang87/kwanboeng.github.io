@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.45.0';
+  var APP_VERSION = '2.45.1';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -150,6 +150,30 @@
   // 탭 안 화면 글씨·간격(1차) — 깨지는 화면은 EMBED_PLAIN_FILES 에 파일 이름을 넣으면 촘촘하게 하지 않는다(보고서에 적을 것)
   var EMBED_ZOOM = 0.94;
   var EMBED_PLAIN_FILES = [];
+  // ── embed 제목 띠 높이(셸 3.0.4~) — 셸 왼쪽 회사명 띠와 아래 끝을 맞춘다 ──
+  //   값의 유일한 출처 = 셸(erp.html) :root 의 --erp-page-band-h(띠 높이 · 테두리 포함) · --erp-page-band-pad-b(아래 여백) · --erp-band-line-w/--erp-band-line(아래 선).
+  //   모두 셸 화면 px(탭 안 zoom 뒤 보이는 크기). 탭 안 CSS px = 값 ÷ zoom — 모든 화면의 .sys-page-head 를 같은 높이로 덮고(글자는 아래 정렬 · 넘치면 말줄임),
+  //   그 아래 sticky 가 쓰는 --sys-head-h 도 같은 값. 셸 값을 못 읽으면 아래 기본값. 웹(embed 아님)에는 넣지 않는다.
+  function embedBandVals() {
+    var v = { h: 42, pad: 8, lw: 2, line: (global.APP_CONFIG && APP_CONFIG.COLOR_BAND_LINE) || '#1d4ed8' };
+    try {
+      var cs = global.parent.getComputedStyle(global.parent.document.documentElement);
+      var n = function(k) { var x = parseFloat(cs.getPropertyValue(k)); return isFinite(x) && x > 0 ? x : null; };
+      v.h = n('--erp-page-band-h') || v.h; v.pad = n('--erp-page-band-pad-b') || v.pad; v.lw = n('--erp-band-line-w') || v.lw;
+      var c = (cs.getPropertyValue('--erp-band-line') || '').trim(); if (c) v.line = c;
+    } catch(e) {}
+    return v;
+  }
+  function embedBandCss(z) {
+    var v = embedBandVals(), px = function(x) { return (Math.round(x / z * 1000) / 1000) + 'px'; };
+    // 선: 확대(0.94)에서 2px 가 1.88 → 1 화소로 깎이지 않게 살짝 더함
+    var lw = (Math.round((v.lw + 0.02) / z * 1000) / 1000) + 'px';
+    return 'html.sys-embed{--sys-head-h:' + px(v.h) + '!important;--sys-embed-band-h:' + px(v.h) + ';--sys-portal-tabs-h:0px;}' +   // 관리포털 탭 줄은 셸에서 숨김 → 그 아래 sticky 는 36px 더하지 않음
+      'html.sys-embed .sys-page-head{box-sizing:border-box!important;height:' + px(v.h) + '!important;min-height:0!important;max-height:none!important;' +
+        'padding-top:0!important;padding-bottom:' + px(v.pad) + '!important;display:flex!important;flex-direction:column!important;justify-content:flex-end!important;' +
+        'overflow:hidden!important;background:var(--theme,#0f172a)!important;border-bottom:' + lw + ' solid ' + v.line + '!important;position:sticky!important;top:0!important;}' +
+      'html.sys-embed .sys-page-head>*{flex-shrink:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}';
+  }
   if (EMBED) {
     try {
       var _ef = (global.location.pathname.split('/').pop() || '').toLowerCase();
@@ -161,7 +185,8 @@
         'html.sys-embed .sys-side,html.sys-embed .sys-side-tog,html.sys-embed .sys-bar,html.sys-embed .sys-drawer-bg{display:none!important;}' +
         'html.sys-embed body{padding-left:0!important;--sysbar-h:0px!important;}' +
         'html.sys-embed .sys-portal-tabs,html.sys-embed .sys-page-tabs{display:none!important;}' +
-        'html.sys-embed:not(.sys-embed-plain) body{zoom:' + EMBED_ZOOM + ';}';
+        'html.sys-embed:not(.sys-embed-plain) body{zoom:' + EMBED_ZOOM + ';}' +
+        embedBandCss(EMBED_PLAIN_FILES.indexOf(_ef) >= 0 ? 1 : EMBED_ZOOM);
       (document.head || document.documentElement).appendChild(_es);
     } catch(e) {}
   }
@@ -2965,6 +2990,34 @@
       }
       var topBar = mobileTopBar({ noPrint:noPrint, open:drawerOpenNow, badge: appr && appr.total > 0 ? appr.total : 0,
         title: props.mobileTitle || (curMenu ? curMenu.label : (cfg.COMPANY_SHORT || cfg.COMPANY_KO || '')), sub: mSub });
+
+      // ── 셸 안(embed)에서 제목 띠가 없는 화면(급여명세서 등) = 같은 모양 띠를 만들어 준다(셸 3.0.4~, 웹에서는 만들지 않음) ──
+      //   화면이 자기 .sys-page-head 를 그리면(늦게 그려도) 만든 띠를 뺀다. 모양·높이는 위 embedBandCss 가 모든 .sys-page-head 에 같게.
+      var embedTitle = props.embedTitle || (curMenu ? curMenu.label + (mSub ? ' · ' + mSub : '') : (cfg.COMPANY_SHORT || cfg.COMPANY_KO || ''));
+      React.useEffect(function() {
+        if (!EMBED) return;
+        function sync() {
+          var mine = document.querySelector('.sys-embed-band');
+          var real = [].slice.call(document.querySelectorAll('.sys-page-head')).filter(function(h) { return !h.classList.contains('sys-embed-band'); });
+          if (real.length) { if (mine) mine.parentNode.removeChild(mine); document.documentElement.classList.remove('sys-embed-autoband'); return; }
+          if (!mine) {
+            mine = document.createElement('div'); mine.className = 'sys-page-head sys-embed-band';
+            mine.style.zIndex = '250'; mine.style.padding = '0 18px';
+            var en = document.createElement('p'); en.className = 'sys-eb-en';
+            en.style.cssText = 'margin:0;font-size:9px;line-height:1.2;color:#475569;letter-spacing:1px;text-transform:uppercase;font-weight:600;';
+            var ko = document.createElement('p'); ko.className = 'sys-eb-ko';
+            ko.style.cssText = 'margin:0;font-size:14px;line-height:1.3;font-weight:800;color:#fff;letter-spacing:-0.3px;';
+            mine.appendChild(en); mine.appendChild(ko);
+            document.body.insertBefore(mine, document.body.firstChild);
+            document.documentElement.classList.add('sys-embed-autoband');
+          }
+          mine.querySelector('.sys-eb-en').textContent = cfg.COMPANY_EN || '';
+          mine.querySelector('.sys-eb-ko').textContent = embedTitle;
+        }
+        sync();
+        var t1 = setTimeout(sync, 800), t2 = setTimeout(sync, 2500);
+        return function() { clearTimeout(t1); clearTimeout(t2); };
+      }, [embedTitle]);
 
       // ── PC 왼쪽 메뉴 (휴대폰에서는 같은 것이 서랍) ──
 
