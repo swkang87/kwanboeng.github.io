@@ -569,8 +569,8 @@ def build_gamebar(profile):
     co = profile["company"]
     return "\n".join([
         '<nav class="kbg-bar">',
-        '  <a class="kbg-home" href="/"><img src="%s" alt="%s 홈"></a>' % (
-            esc_attr(site["logo"]), esc_attr(co["name"])),
+        '  <a class="kbg-home" href="/"><img src="%s" alt=""><span>%s</span></a>' % (
+            esc_attr(site["logo"]), esc_text(co.get("legalName") or co["name"])),
         '  <a class="kbg-back" href="/games/">&larr; 체험관</a>',
         '</nav>',
     ])

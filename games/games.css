@@ -4,6 +4,7 @@
   font:500 14px/1 'Pretendard','Noto Sans KR',system-ui,sans-serif}
 .kbg-bar a{color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px}
 .kbg-bar img{height:24px;width:auto;display:block}
+.kbg-bar .kbg-home span{font-weight:700;letter-spacing:-.01em;white-space:nowrap}
 .kbg-bar .kbg-back{opacity:.85;padding:8px 0}
 .kbg-bar .kbg-back:hover{opacity:1}
 
