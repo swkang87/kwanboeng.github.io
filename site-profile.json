@@ -185,6 +185,74 @@
       "title": "상수도관 세척·누수탐사 | (주)관보종합기술단",
       "description": "상수도관망관리대행업 등록 업체. 상수도관 세척, 누수탐사, 세척 전후 수질 확인을 수행합니다.",
       "priority": 0.5
+    },
+    {
+      "path": "/games/",
+      "file": "games/index.html",
+      "type": "games",
+      "title": "토목 체험관 | 측량·지반·설계·시공 미니게임",
+      "description": "드론 측량, 흙막이 굴착, 옹벽 설계, 시추 조사, 토공량 산정, 교량 건설까지. 토목 일을 짧은 게임으로 체험해 보세요.",
+      "priority": 0.4
+    },
+    {
+      "path": "/games/drone-survey.html",
+      "file": "games/drone-survey.html",
+      "type": "game",
+      "gameName": "드론 측량 챌린지",
+      "title": "드론 측량 챌린지 | 토목 체험관",
+      "description": "드론을 조종해 부지 전체를 사진이 겹치게 찍는 측량 게임. 고도를 높이면 넓게 찍히지만 150m를 넘기면 단속에 걸립니다.",
+      "ogImage": "/games/og/drone-survey.jpg",
+      "priority": 0.3
+    },
+    {
+      "path": "/games/shoring.html",
+      "file": "games/shoring.html",
+      "type": "game",
+      "gameName": "흙막이 굴착 챌린지",
+      "title": "흙막이 굴착 챌린지 | 토목 체험관",
+      "description": "땅을 파 내려가며 제때 버팀보를 거는 흙막이 가시설 게임. 벽이 관리기준 이상 밀리면 무너집니다.",
+      "ogImage": "/games/og/shoring.jpg",
+      "priority": 0.3
+    },
+    {
+      "path": "/games/retaining-wall.html",
+      "file": "games/retaining-wall.html",
+      "type": "game",
+      "gameName": "옹벽 설계 게임",
+      "title": "옹벽 설계 게임 | 토목 체험관",
+      "description": "옹벽의 형식·치수·콘크리트 강도·철근을 정해 무너지지 않으면서 가장 싸게 짓는 설계 게임.",
+      "ogImage": "/games/og/retaining-wall.jpg",
+      "priority": 0.3
+    },
+    {
+      "path": "/games/boring.html",
+      "file": "games/boring.html",
+      "type": "game",
+      "gameName": "시추 조사 챌린지",
+      "title": "시추 조사 챌린지 | 토목 체험관",
+      "description": "시추를 적게 하고도 땅속 지지층을 맞혀 말뚝 길이를 정하는 지반조사 게임.",
+      "ogImage": "/games/og/boring.jpg",
+      "priority": 0.3
+    },
+    {
+      "path": "/games/earthwork.html",
+      "file": "games/earthwork.html",
+      "type": "game",
+      "gameName": "토공량 산정 챌린지",
+      "title": "토공량 산정 챌린지 | 토목 체험관",
+      "description": "횡단면을 보고 절토·성토 면적을 어림하고 토적표와 덤프 대수까지 맞히는 토공 설계 게임.",
+      "ogImage": "/games/og/earthwork.jpg",
+      "priority": 0.3
+    },
+    {
+      "path": "/games/bridge.html",
+      "file": "games/bridge.html",
+      "type": "game",
+      "gameName": "교량 건설 챌린지",
+      "title": "교량 건설 챌린지 | 토목 체험관",
+      "description": "현장 조건에 맞는 교량 형식을 골라 트럭을 건너게 하는 교량 설계 게임.",
+      "ogImage": "/games/og/bridge.jpg",
+      "priority": 0.3
     }
   ],
 

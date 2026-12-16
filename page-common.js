@@ -28,6 +28,7 @@
   var LOGO  = cfg('LOGO_URL', 'logo.png');
   var CO_KO = cfg('COMPANY_KO', '(주)관보종합기술단');
   var CO_EN = cfg('COMPANY_EN', 'KWAN BO ENGINEERING CO., LTD.');
+  var GAMES = cfg('GAMES_URL', '/games/');
 
   /* 회사명 앞의 '(주)' 는 index.html 과 동일하게 <em> 으로 강조한다.
      접두어가 없는 회사명이면 그대로 출력한다. */
@@ -52,6 +53,7 @@
           '<a href="' + esc(INDEX) + '#drone"    class="nav-link">드론측량</a>' +
           '<a href="' + esc(INDEX) + '#projects" class="nav-link">수행실적</a>' +
           '<a href="' + esc(INDEX) + '#contact"  class="nav-link">문의</a>' +
+          '<a href="' + esc(GAMES) + '"   class="nav-link">체험하기</a>' +
         '</div>' +
 
         '<div class="nav-right">' +
@@ -70,6 +72,7 @@
         '<a href="' + esc(INDEX) + '#drone"    class="ml">드론측량</a>' +
         '<a href="' + esc(INDEX) + '#projects" class="ml">수행실적</a>' +
         '<a href="' + esc(INDEX) + '#contact"  class="ml">문의</a>' +
+        '<a href="' + esc(GAMES) + '"   class="ml">체험하기</a>' +
         '<button class="ml" id="mobErpBtn">종합정보시스템</button>' +
       '</div>';
   }

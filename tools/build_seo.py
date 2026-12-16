@@ -19,6 +19,7 @@ build_seo.py — kwanboeng.com 공개 홈페이지 SEO/GEO 생성기
      <!-- PUBLIC_WORKS:DESIGN|CM:START --> ~ END      (index.html 수행실적 목록)
      <!-- PW_CLIENT:<id>:START --><!-- PW_CLIENT:<id>:END -->  (발주처별 건수, 한 줄 블록)
      <!-- SERVED_DISTRICTS:START --> ~ END           (pages[].servedDistricts 지역 태그)
+     <!-- GAMEBAR / GAMEINFO / GAMELIST:START --> ~ END (토목 체험관, site-content/games.json)
      블록 밖은 절대 건드리지 않는다. 블록이 없으면 경고만 하고 삽입하지 않는다.
   2) 루트에 robots.txt, sitemap.xml, llms.txt 생성.
   3) 같은 입력이면 같은 출력(멱등). 저장은 CRLF, UTF-8 BOM 없음.
@@ -43,6 +44,8 @@ CONTENT_DIR = os.path.join(ROOT, "site-content")
 WARNINGS = []
 OMITTED = []    # null이라 생략된 항목
 CHANGED = []    # 변경된 파일
+
+GAME_TYPES = ("game", "games")   # 토목 체험관 페이지
 
 
 def warn(msg):
@@ -275,6 +278,32 @@ def breadcrumb_node(profile, page):
     }
 
 
+def game_page_node(profile, page):
+    base = profile["site"]["baseUrl"]
+    url = page_url(base, page["path"])
+    return {
+        "@type": "WebPage",
+        "@id": url + "#page",
+        "name": page.get("gameName") or page["title"],
+        "url": url,
+        "description": page["description"],
+        "inLanguage": profile["site"]["language"],
+        "publisher": {"@id": base + "/#org"},
+    }
+
+
+def game_breadcrumb_node(profile, page):
+    base = profile["site"]["baseUrl"]
+    items = [
+        {"@type": "ListItem", "position": 1, "name": "홈", "item": base + "/"},
+        {"@type": "ListItem", "position": 2, "name": "토목 체험관", "item": base + "/games/"},
+    ]
+    if page["type"] == "game":
+        items.append({"@type": "ListItem", "position": 3, "name": page["gameName"],
+                      "item": page_url(base, page["path"])})
+    return {"@type": "BreadcrumbList", "itemListElement": items}
+
+
 # ---------------------------------------------------------------- SEO 블록
 
 def build_seo(profile, page, faq_map):
@@ -286,6 +315,7 @@ def build_seo(profile, page, faq_map):
     desc = page["description"]
     locale = site["language"].replace("-", "_")
     is_home = page["type"] == "home"
+    og_img = base + (page.get("ogImage") or site["ogImage"])
 
     lines = []
     lines.append("<title>%s</title>" % esc_text(title))
@@ -299,12 +329,12 @@ def build_seo(profile, page, faq_map):
     lines.append('<meta property="og:title" content="%s">' % esc_attr(title))
     lines.append('<meta property="og:description" content="%s">' % esc_attr(desc))
     lines.append('<meta property="og:url" content="%s">' % esc_attr(url))
-    lines.append('<meta property="og:image" content="%s">' % esc_attr(base + site["ogImage"]))
+    lines.append('<meta property="og:image" content="%s">' % esc_attr(og_img))
     # Twitter
     lines.append('<meta name="twitter:card" content="summary_large_image">')
     lines.append('<meta name="twitter:title" content="%s">' % esc_attr(title))
     lines.append('<meta name="twitter:description" content="%s">' % esc_attr(desc))
-    lines.append('<meta name="twitter:image" content="%s">' % esc_attr(base + site["ogImage"]))
+    lines.append('<meta name="twitter:image" content="%s">' % esc_attr(og_img))
 
     # 네이버 소유확인 (index 만, 값 있을 때만)
     if is_home:
@@ -322,6 +352,9 @@ def build_seo(profile, page, faq_map):
         faqs = faq_map.get(page["file"])
         if faqs:
             graph.append(faqpage_node(faqs))
+    elif page["type"] in GAME_TYPES:
+        graph.append(game_page_node(profile, page))
+        graph.append(game_breadcrumb_node(profile, page))
     else:
         graph.append(service_node(profile, page))
         graph.append(breadcrumb_node(profile, page))
@@ -525,6 +558,52 @@ def build_served_districts(page):
 
 # ---------------------------------------------------------------- 페이지 존재 판정
 
+# ---------------------------------------------------------------- 토목 체험관
+
+def game_pages(profile):
+    return [p for p in profile["pages"] if p["type"] == "game" and page_exists(p)]
+
+
+def build_gamebar(profile):
+    site = profile["site"]
+    co = profile["company"]
+    return "\n".join([
+        '<nav class="kbg-bar">',
+        '  <a class="kbg-home" href="/"><img src="%s" alt="%s 홈"></a>' % (
+            esc_attr(site["logo"]), esc_attr(co["name"])),
+        '  <a class="kbg-back" href="/games/">&larr; 체험관</a>',
+        '</nav>',
+    ])
+
+
+def build_gameinfo(games_map, page):
+    g = games_map.get(page["file"])
+    if not g:
+        return None
+    lines = ['<section class="kbg-info">',
+             '  <h2>%s</h2>' % esc_text(g["heading"])]
+    for para in g["info"]:
+        lines.append('  <p>%s</p>' % esc_text(para))
+    lines.append('  <a class="kbg-more" href="/games/">다른 게임도 해 보기 &rarr;</a>')
+    lines.append('</section>')
+    return "\n".join(lines)
+
+
+def build_gamelist(profile):
+    lines = []
+    for p in game_pages(profile):
+        href = os.path.basename(p["file"])
+        lines.append('<a class="gm-card" href="%s">' % esc_attr(href))
+        lines.append('  <img src="%s" alt="" loading="lazy" width="1200" height="630">' % esc_attr(p["ogImage"]))
+        lines.append('  <div class="gm-body">')
+        lines.append('    <h2>%s</h2>' % esc_text(p["gameName"]))
+        lines.append('    <p>%s</p>' % esc_text(p["description"]))
+        lines.append('    <span class="gm-go">시작하기 &rarr;</span>')
+        lines.append('  </div>')
+        lines.append('</a>')
+    return "\n".join(lines)
+
+
 def page_file_path(page):
     return os.path.join(ROOT, page["file"])
 
@@ -632,6 +711,13 @@ def build_llms(profile):
         lines.append("- [%s](%s): %s" % (
             p["serviceName"], page_url(base, p["path"]), p["description"]))
     lines.append("")
+    games = game_pages(profile)
+    if games:
+        lines.append("## 토목 체험관 (미니게임)")
+        for p in games:
+            lines.append("- [%s](%s): %s" % (
+                p["gameName"], page_url(base, p["path"]), p["description"]))
+        lines.append("")
     lines.append("## 보유 등록·신고")
     for r in profile["registrations"]:
         if r.get("number"):
@@ -645,6 +731,8 @@ def build_llms(profile):
 # ---------------------------------------------------------------- 페이지 처리
 
 def process_pages(profile, lead_map, faq_map):
+    games_path = os.path.join(CONTENT_DIR, "games.json")
+    games_map = read_json(games_path) if os.path.exists(games_path) else {}
     works = load_public_works(profile)
     client_counts = build_client_counts(profile, works) if works is not None else {}
     for page in profile["pages"]:
@@ -662,8 +750,10 @@ def process_pages(profile, lead_map, faq_map):
         else:
             warn("%s: SEO 블록 없음 — 삽입하지 않음" % page["file"])
 
-        # LEAD
-        if has_block(text, "LEAD"):
+        # LEAD (체험관 페이지는 대상 아님)
+        if page["type"] in GAME_TYPES:
+            pass
+        elif has_block(text, "LEAD"):
             lead = build_lead(lead_map, page)
             if lead is not None:
                 text, _ = replace_block(text, "LEAD", lead)
@@ -672,8 +762,10 @@ def process_pages(profile, lead_map, faq_map):
         else:
             warn("%s: LEAD 블록 없음 — 삽입하지 않음" % page["file"])
 
-        # FAQ
-        if has_block(text, "FAQ"):
+        # FAQ (체험관 페이지는 대상 아님)
+        if page["type"] in GAME_TYPES:
+            pass
+        elif has_block(text, "FAQ"):
             faqs = faq_map.get(page["file"])
             if faqs:
                 text, _ = replace_block(text, "FAQ", build_faq(faqs))
@@ -710,6 +802,26 @@ def process_pages(profile, lead_map, faq_map):
                 text, _ = replace_block(text, "SERVED_DISTRICTS", build_served_districts(page))
             else:
                 warn("%s: SERVED_DISTRICTS 블록 없음 — 삽입하지 않음" % page["file"])
+
+        # 토목 체험관
+        if page["type"] == "game":
+            if has_block(text, "GAMEBAR"):
+                text, _ = replace_block(text, "GAMEBAR", build_gamebar(profile))
+            else:
+                warn("%s: GAMEBAR 블록 없음 — 삽입하지 않음" % page["file"])
+            if has_block(text, "GAMEINFO"):
+                info = build_gameinfo(games_map, page)
+                if info is not None:
+                    text, _ = replace_block(text, "GAMEINFO", info)
+                else:
+                    warn("%s: 설명글 없음(games.json)" % page["file"])
+            else:
+                warn("%s: GAMEINFO 블록 없음 — 삽입하지 않음" % page["file"])
+        if page["type"] == "games":
+            if has_block(text, "GAMELIST"):
+                text, _ = replace_block(text, "GAMELIST", build_gamelist(profile))
+            else:
+                warn("%s: GAMELIST 블록 없음 — 삽입하지 않음" % page["file"])
 
         if text != orig:
             write_if_changed(fpath, to_crlf(text))

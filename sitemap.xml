@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://kwanboeng.com/</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-16</lastmod>
     <priority>1.0</priority>
   </url>
   <url>
@@ -39,5 +39,40 @@
     <loc>https://kwanboeng.com/service-utility.html</loc>
     <lastmod>2026-10-14</lastmod>
     <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/drone-survey.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/shoring.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/retaining-wall.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/boring.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/earthwork.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://kwanboeng.com/games/bridge.html</loc>
+    <lastmod>2026-12-16</lastmod>
+    <priority>0.3</priority>
   </url>
 </urlset>

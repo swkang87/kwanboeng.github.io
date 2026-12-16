@@ -20,6 +20,14 @@
 - [건설사업관리(감리)](https://kwanboeng.com/service-cm.html): 상하수도 관로공사와 도로·교통시설 공사의 건설사업관리(감리)를 수행합니다.
 - [상수도관망 관리](https://kwanboeng.com/service-utility.html): 상수도관망관리대행업 등록 업체. 상수도관 세척, 누수탐사, 세척 전후 수질 확인을 수행합니다.
 
+## 토목 체험관 (미니게임)
+- [드론 측량 챌린지](https://kwanboeng.com/games/drone-survey.html): 드론을 조종해 부지 전체를 사진이 겹치게 찍는 측량 게임. 고도를 높이면 넓게 찍히지만 150m를 넘기면 단속에 걸립니다.
+- [흙막이 굴착 챌린지](https://kwanboeng.com/games/shoring.html): 땅을 파 내려가며 제때 버팀보를 거는 흙막이 가시설 게임. 벽이 관리기준 이상 밀리면 무너집니다.
+- [옹벽 설계 게임](https://kwanboeng.com/games/retaining-wall.html): 옹벽의 형식·치수·콘크리트 강도·철근을 정해 무너지지 않으면서 가장 싸게 짓는 설계 게임.
+- [시추 조사 챌린지](https://kwanboeng.com/games/boring.html): 시추를 적게 하고도 땅속 지지층을 맞혀 말뚝 길이를 정하는 지반조사 게임.
+- [토공량 산정 챌린지](https://kwanboeng.com/games/earthwork.html): 횡단면을 보고 절토·성토 면적을 어림하고 토적표와 덤프 대수까지 맞히는 토공 설계 게임.
+- [교량 건설 챌린지](https://kwanboeng.com/games/bridge.html): 현장 조건에 맞는 교량 형식을 골라 트럭을 건너게 하는 교량 설계 게임.
+
 ## 보유 등록·신고
 - 건설엔지니어링업 (설계·사업관리 일반) (건설기술 진흥법, E-09-000494)
 - 엔지니어링사업자 (건설 등 2개 기술부문, 9개 전문분야) (엔지니어링산업 진흥법)
