@@ -1,0 +1,255 @@
+{
+ "luck": {
+  "K1": {
+   "wins": 21,
+   "expected_1N": 20.05,
+   "expected_model": 22.14,
+   "ratio_1N": 1.047,
+   "ratio_model": 0.949,
+   "ci_ratio_1N": [
+    0.65,
+    1.6
+   ],
+   "p_one_sided_vs_model": 0.6243,
+   "p_bonferroni7": 1
+  },
+  "K2": {
+   "wins": 61,
+   "expected_1N": 60.0,
+   "expected_model": 59.48,
+   "ratio_1N": 1.017,
+   "ratio_model": 1.026,
+   "ci_ratio_1N": [
+    0.78,
+    1.31
+   ],
+   "p_one_sided_vs_model": 0.439,
+   "p_bonferroni7": 1
+  },
+  "K3": {
+   "wins": 36,
+   "expected_1N": 28.2,
+   "expected_model": 27.06,
+   "ratio_1N": 1.277,
+   "ratio_model": 1.33,
+   "ci_ratio_1N": [
+    0.89,
+    1.77
+   ],
+   "p_one_sided_vs_model": 0.0573,
+   "p_bonferroni7": 0.4008
+  },
+  "K4": {
+   "wins": 13,
+   "expected_1N": 14.51,
+   "expected_model": 13.26,
+   "ratio_1N": 0.896,
+   "ratio_model": 0.98,
+   "ci_ratio_1N": [
+    0.48,
+    1.53
+   ],
+   "p_one_sided_vs_model": 0.5652,
+   "p_bonferroni7": 1
+  },
+  "K5": {
+   "wins": 29,
+   "expected_1N": 24.68,
+   "expected_model": 25.08,
+   "ratio_1N": 1.175,
+   "ratio_model": 1.156,
+   "ci_ratio_1N": [
+    0.79,
+    1.69
+   ],
+   "p_one_sided_vs_model": 0.2417,
+   "p_bonferroni7": 1
+  },
+  "K6": {
+   "wins": 27,
+   "expected_1N": 19.02,
+   "expected_model": 18.93,
+   "ratio_1N": 1.42,
+   "ratio_model": 1.426,
+   "ci_ratio_1N": [
+    0.94,
+    2.07
+   ],
+   "p_one_sided_vs_model": 0.0469,
+   "p_bonferroni7": 0.328
+  },
+  "K7": {
+   "wins": 32,
+   "expected_1N": 26.3,
+   "expected_model": 27.42,
+   "ratio_1N": 1.217,
+   "ratio_model": 1.167,
+   "ci_ratio_1N": [
+    0.83,
+    1.72
+   ],
+   "p_one_sided_vs_model": 0.2141,
+   "p_bonferroni7": 1
+  }
+ },
+ "candidates": [
+  {
+   "member": "K7a",
+   "other": "C01",
+   "other_in_group": null,
+   "n": 15,
+   "share_10min": 0.533
+  },
+  {
+   "member": "K7a",
+   "other": "C02",
+   "other_in_group": null,
+   "n": 446,
+   "share_10min": 0.482
+  },
+  {
+   "member": "K1a",
+   "other": "C03",
+   "other_in_group": null,
+   "n": 149,
+   "share_10min": 0.43
+  },
+  {
+   "member": "K4a",
+   "other": "C04",
+   "other_in_group": null,
+   "n": 16,
+   "share_10min": 0.375
+  },
+  {
+   "member": "K4b",
+   "other": "C04",
+   "other_in_group": null,
+   "n": 16,
+   "share_10min": 0.375
+  },
+  {
+   "member": "K1a",
+   "other": "C05",
+   "other_in_group": null,
+   "n": 119,
+   "share_10min": 0.353
+  },
+  {
+   "member": "K7a",
+   "other": "C05",
+   "other_in_group": null,
+   "n": 145,
+   "share_10min": 0.345
+  },
+  {
+   "member": "K7a",
+   "other": "C06",
+   "other_in_group": null,
+   "n": 15,
+   "share_10min": 0.333
+  },
+  {
+   "member": "K2b",
+   "other": "C04",
+   "other_in_group": null,
+   "n": 15,
+   "share_10min": 0.333
+  },
+  {
+   "member": "K7b",
+   "other": "C07",
+   "other_in_group": null,
+   "n": 40,
+   "share_10min": 0.325
+  },
+  {
+   "member": "K7b",
+   "other": "C03",
+   "other_in_group": null,
+   "n": 78,
+   "share_10min": 0.321
+  },
+  {
+   "member": "K7a",
+   "other": "C04",
+   "other_in_group": null,
+   "n": 16,
+   "share_10min": 0.312
+  }
+ ],
+ "r4_office": [
+  {
+   "size": 5,
+   "notices": 699,
+   "in_groups": [],
+   "outside": 5,
+   "win_ratio": 0.907,
+   "members": [
+    "C08",
+    "C03",
+    "C05",
+    "C09",
+    "C02"
+   ]
+  },
+  {
+   "size": 3,
+   "notices": 660,
+   "in_groups": [
+    "K7"
+   ],
+   "outside": 2,
+   "win_ratio": 1.223,
+   "members": [
+    "C01",
+    "K7a",
+    "C10"
+   ]
+  },
+  {
+   "size": 2,
+   "notices": 41,
+   "in_groups": [],
+   "outside": 2,
+   "win_ratio": 1.341,
+   "members": [
+    "C11",
+    "C12"
+   ]
+  },
+  {
+   "size": 2,
+   "notices": 35,
+   "in_groups": [],
+   "outside": 2,
+   "win_ratio": 0.0,
+   "members": [
+    "C13",
+    "C14"
+   ]
+  },
+  {
+   "size": 2,
+   "notices": 97,
+   "in_groups": [],
+   "outside": 2,
+   "win_ratio": 1.885,
+   "members": [
+    "C15",
+    "C16"
+   ]
+  },
+  {
+   "size": 2,
+   "notices": 50,
+   "in_groups": [],
+   "outside": 2,
+   "win_ratio": 0.391,
+   "members": [
+    "C17",
+    "C18"
+   ]
+  }
+ ]
+}
