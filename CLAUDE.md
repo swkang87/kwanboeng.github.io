@@ -113,6 +113,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.50.0 · 2026-12-22 · 관리포털 「시스템」 — 「홈페이지 방문자」 카드(GA4 Data API, Edge Function site-visits · 캐시 site_visits_cache 1시간 · config SYSTEM.VISITS) — 오늘·어제·최근 7일·이번 달(지난달 같은 기간 대비) · 그중 체험하기 · 일별 30일 그래프 · 유입경로 · 많이 본 페이지
   - 2.49.0 · 2026-12-15 · 입찰관리 rule2 — 공고문 속 법정 등록 자격 판독(요구 자격 사전 = 표 bid_qual_dict 14줄 · 분야·업종코드 · 회사 보유 자격 = bid_settings.held_quals, 설정 탭 칸) · 규칙 판독 rule-v6 가 참가자격 문단에서 확실한 요구만 골라(「또는」·「…하거나」·「경우도 가능」·엔지니어링사업자와 함께 나온 것은 확인용 배지) · 보유 안 함 = 「불가(공고문: ○○ 요구)」, 공동도급 허용 = 협정, 「공고문 확인 ✓」 공고 = 배지만 · 우리 업무 키워드에서 「성능평가」 뺌
   - 2.48.0 · 2026-12-15 · 입찰관리 tune4 — 공고문 본문 자동 정리(마감 뒤 설정 「공고문 보관 일수」(bid_settings.text_keep_days, 기본 90 · 0 = 안 함)가 지난 공고의 본문 칸만 비움 = status expired, 줄·글자 수·해시·판독 기록은 남김 · 참여·검토 중 공고 제외 · 매일 03:30 KST 예약 bid-text-purge 500줄씩 · 기록 bid_text_purge_logs) · 상세 창 「보관 기간이 지나 본문을 비웠습니다 — ↻ 다시 읽기」(bid-ai 가 expired 파일을 다시 받음)
   - 2.47.0 · 2026-12-15 · 입찰관리 tune3 — 상세 창 「공고문」 칸(첨부 pdf·hwpx·hwp 본문 = 표 bid_notice_texts, 파일 탭 · 문단 제목 강조 · 공고문 안 찾기 · 「지금 읽기」/「나머지 첨부 읽기」 = bid 권한 누구나(bid-ai text_read) · 글자 없는 파일 = 내려받기 안내) · HWP 글자 뽑기 고침(fflate — 예전엔 HWP 전부 실패) · 목록 줄 「✕ 안 함」(= 검토 불참, 확인 창 없음 · 5초 「되돌리기」) · 기본 목록·탭 숫자·요약·간이달력에서 불참 빼기 · 「숨긴 공고 보기」·「↺ 되살리기」 · 정정 공고가 금액·지역·면허를 바꾸면 다시 보이고 「정정됨 — 다시 확인」(bid_reviews.amended_at) · 불참 사유 선택
@@ -267,6 +268,13 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 관리포털 「시스템」 — 홈페이지 방문자 카드(GA4) (2026-12-22, v2.50.0, sysbar.js `?v=2026122201`)
+- admin-system.html `VisitsCard`(백업·사용량 아래) ← Edge Function **`site-visits`**(verify_jwt true, 로그인 + `has_perm('system')`, 소스 index.ts(연결) · handler.ts(권한·캐시) · ga.ts(GA4·날짜·분류)) ← GA4 Data API(batchRunReports 1 + runReport 1).
+  `system_usage()` 와 따로 불러와 한쪽이 실패해도 다른 쪽은 그대로. 「새로 보기」 = `{force:true}`. 비밀값 = Secret **`GA4_PROPERTY_ID`**(숫자 속성 ID) · **`GA4_SA_JSON`**(서비스 계정 JSON) — 없으면 `configured:false` = 화면 「설정 전」.
+- 캐시 표 **`site_visits_cache`**(RLS 켬 · 정책 0 · service_role 만): 1시간, force 는 10분, 실패 뒤 5분은 force 도 안 부름, **한국 날짜가 바뀌면 1시간 안이어도 새로 받음**. 받지 못한 값 = null(화면 「—」), 자료 0건 = 0. 오류·로그는 정해진 문구만(구글 응답 원문에 서비스 계정 메일이 들어올 수 있어 남기지 않음).
+- 회사 값 = config **`SYSTEM.VISITS`**(ENABLED false = 카드·호출 없음, REPORT_URL · GAMES_LABEL · PAGE_NAMES — 공개 페이지를 더하면 여기도 한 줄).
+- DB·시험·보고서·키 등록 방법 = `docs/site-visits/`(함수 44/44 · DB 29/29 · 화면 시험).
 
 ### 관보ERP 3.0.0 1단계 — ERP 셸(erp.html) + embed 모드 + 나의메뉴 (2026-12-14, 화면 v2.43.0 · 셸 3.0.0 · 앱 1.5.0, sysbar.js `?v=2026121401`)
 - **원칙: 웹(브라우저·휴대폰)은 v2 화면 그대로.** 셸은 관보ERP 앱 안에서만 — erp.html 은 sysbar 를 읽은 직후 `Sysbar.isDesktopApp()`(= `window.__TAURI__.core`, 앱 창에만 있음)이 아니면 `HOME_URL` 로 보낸다. 앱 판별은 보안 경계가 아니다(모양만 — 권한은 DB·RLS).

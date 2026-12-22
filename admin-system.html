@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026121506"></script>
+<script src="sysbar.js?v=2026122201"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -71,6 +71,29 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f8fafc;color:#0f172a;font
 .ul .v{color:#64748b;white-space:nowrap;font-variant-numeric:tabular-nums;}
 .note{font-size:12px;color:#64748b;line-height:1.7;background:#f1f5f9;border-radius:10px;padding:12px 16px;}
 .note a{color:#6d28d9;font-weight:600;}
+/* ── 홈페이지 방문자 ── */
+.vs-hd{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:14px;}
+.vs-hd .uc-s{margin-top:0;}
+.vs-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.vs-n{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;min-width:0;}
+.vs-n .uc-t{margin-bottom:4px;}
+.vs-n .uc-s{margin-top:4px;}
+.vs-up{color:#166534;font-weight:700;}
+.vs-down{color:#991b1b;font-weight:700;}
+.vs-sub{font-size:12px;font-weight:700;color:#334155;margin:18px 0 8px;}
+.vs-sub span{font-weight:400;color:#64748b;}
+.vs-chart{position:relative;}
+.vs-chart svg{display:block;width:100%;}
+.vs-tip{position:absolute;top:0;transform:translateX(-50%);background:#0f172a;color:#fff;border-radius:6px;padding:4px 9px;font-size:12px;white-space:nowrap;pointer-events:none;z-index:1;}
+.vs-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;}
+.vs-row{padding:6px 0;font-size:12px;color:#334155;}
+.vs-rt{display:flex;justify-content:space-between;gap:10px;}
+.vs-rt .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.vs-rt .v{color:#64748b;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.vs-row .bar{height:6px;margin-top:4px;}
+.vs-foot{margin-top:16px;padding-top:12px;border-top:1px solid #f1f5f9;font-size:12px;color:#64748b;line-height:1.7;}
+.vs-foot a{color:#6d28d9;font-weight:600;white-space:nowrap;}
+.vs-warn{margin:0 0 14px;padding:8px 12px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;font-size:12px;color:#9a3412;line-height:1.5;}
 /* ── 권한 탭 ── */
 .itabs{display:flex;gap:4px;margin-bottom:16px;background:#f1f5f9;padding:4px;border-radius:10px;width:fit-content;}
 .itab{padding:6px 14px;border:none;background:transparent;border-radius:7px;font-family:'Noto Sans KR',sans-serif;font-size:12px;font-weight:600;color:#64748b;cursor:pointer;}
@@ -110,13 +133,13 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f8fafc;color:#0f172a;font
 .lbox{background:#fff;border-radius:20px;padding:36px 32px;width:100%;max-width:360px;box-shadow:0 32px 80px rgba(0,0,0,.5);}
 .ltit{font-size:18px;font-weight:800;color:#0f172a;text-align:center;margin-bottom:4px;}
 .lsub{font-size:12px;color:#94a3b8;text-align:center;margin-bottom:24px;}
-@media(max-width:768px){.ug{grid-template-columns:1fr;}.page{padding:12px;}.btn{min-height:44px;}}
+@media(max-width:768px){.ug{grid-template-columns:1fr;}.vs-two{grid-template-columns:minmax(0,1fr);}.vs-nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}.page{padding:12px;}.btn{min-height:44px;}}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script type="text/babel">
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
 const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KEY);
 
 // ── 설정 (화이트라벨: config.js SYSTEM) ───────────────────────────────────
@@ -250,11 +273,171 @@ function UsageCards({ data }) {
   );
 }
 
+// ── ③ 홈페이지 방문자 (Edge Function site-visits → GA4) ───────────────────
+//   system_usage() 와 따로 불러온다 — 이 카드가 실패해도 백업·사용량은 그대로. 받지 못한 값(null)은 「—」.
+const VISITS = SYS.VISITS || {};
+const GAMES_LABEL = VISITS.GAMES_LABEL || '체험하기';
+const SOURCE_NAMES = { naver: '네이버', google: '구글', direct: '직접 들어옴', ai: 'AI 검색·챗봇', etc: '기타' };
+const cnt = (n) => n == null ? '—' : Number(n).toLocaleString();
+const mdOf = (ymd) => Number(ymd.slice(5, 7)) + '/' + Number(ymd.slice(8, 10));
+
+function VisitNum({ title, users, games, children }) {
+  return (
+    <div className="vs-n">
+      <div className="uc-t">{title}</div>
+      <div><span className="uc-v">{cnt(users)}</span>{users != null && <span className="uc-u">명</span>}</div>
+      <div className="uc-s">그중 {GAMES_LABEL} {games == null ? '—' : cnt(games) + '명'}</div>
+      {children}
+    </div>
+  );
+}
+
+// 일별 막대 — 폭을 재서 그린다(휴대폰에서 글자가 같이 줄지 않게)
+function VisitChart({ days, today }) {
+  const box = useRef(null);
+  const [w, setW] = useState(0);
+  const [hit, setHit] = useState(-1);
+  useEffect(function() {
+    // 창 크기뿐 아니라 왼쪽 메뉴를 접고 펼 때도 폭이 바뀐다
+    var ro = new ResizeObserver(function() { if (box.current) setW(box.current.clientWidth); });
+    ro.observe(box.current);
+    return function() { ro.disconnect(); };
+  }, []);
+
+  var H = 170, top = 28, bottom = 22, left = 34, plotH = H - top - bottom;
+  var peak = days.reduce(function(m, d) { return Math.max(m, d.users); }, 0);
+  // 눈금은 1·2·5 단위로 많아야 4칸, 사람 수라 정수만
+  var step = 1;
+  while (step * 4 < peak) step = String(step)[0] === '2' ? step / 2 * 5 : step * 2;
+  var max = step * Math.max(1, Math.ceil(peak / step)), slot = Math.max(0, w - left) / days.length;
+  var barW = Math.max(2, Math.min(24, slot - 2));
+  var yOf = function(v) { return top + plotH - v / max * plotH; };
+  var every = slot < 16 ? 7 : (slot < 30 ? 5 : 3), last = days.length - 1;
+  var tip = days[hit];
+  var tipX = Math.min(Math.max(left + slot * (hit + .5), 60), w - 60);
+
+  return (
+    <div className="vs-chart" ref={box} onPointerLeave={function(e) { if (e.pointerType === 'mouse') setHit(-1); }}>
+      {w > 0 && (
+        <svg width={w} height={H} role="img" aria-label={'최근 30일 일별 방문자. 가장 많은 날 ' + cnt(peak) + '명'}>
+          {[0, 1, 2, 3, 4].map(function(i) { return i * step; }).filter(function(v) { return v <= max; }).map(function(v) {
+            return <g key={v}>
+              <line x1={left} x2={w} y1={yOf(v)} y2={yOf(v)} stroke={v ? '#f1f5f9' : '#cbd5e1'} />
+              <text x={left - 6} y={yOf(v) + 4} textAnchor="end" fontSize="11" fill="#64748b">{v.toLocaleString()}</text>
+            </g>;
+          })}
+          {days.map(function(d, i) {
+            var x = left + slot * i + (slot - barW) / 2, y = yOf(d.users), h = top + plotH - y, r = Math.min(4, barW / 2, h);
+            return <g key={d.date} onPointerEnter={function() { setHit(i); }} onPointerDown={function() { setHit(i); }}>
+              <rect x={left + slot * i} y={0} width={slot} height={H} fill={hit === i ? '#f1f5f9' : 'transparent'} fillOpacity=".7" />
+              {h > 0 && <path fill="#7c3aed" opacity={d.date === today ? .4 : 1}
+                d={'M' + x + ',' + (y + h) + 'V' + (y + r) + 'q0,' + -r + ' ' + r + ',' + -r + 'h' + (barW - 2 * r) + 'q' + r + ',0 ' + r + ',' + r + 'V' + (y + h) + 'Z'} />}
+              {(last - i) % every === 0 && <text x={i === last ? w : x + barW / 2} y={H - 5} textAnchor={i === last ? 'end' : 'middle'} fontSize="11" fill="#64748b">{mdOf(d.date)}</text>}
+            </g>;
+          })}
+        </svg>
+      )}
+      {tip && <div className="vs-tip" style={{left: tipX}}>{mdOf(tip.date)} · <b>{cnt(tip.users)}명</b>{tip.date === today ? ' (집계 중)' : ''}</div>}
+    </div>
+  );
+}
+
+// 이름 · 값 · 막대 한 줄씩. rows = [{key, name, value, text}]
+function VisitBars({ rows, empty }) {
+  if (!rows) return <div className="uc-s">이 숫자는 받지 못했어요.</div>;
+  var top = rows.reduce(function(m, r) { return Math.max(m, r.value); }, 0);
+  if (!top) return <div className="uc-s">{empty}</div>;
+  return <div>{rows.map(function(r) {
+    return <div className="vs-row" key={r.key}>
+      <div className="vs-rt"><span className="n" title={r.name}>{r.name}</span><span className="v">{r.text}</span></div>
+      <div className="bar"><div className="bar-f" style={{width: r.value / top * 100 + '%'}} /></div>
+    </div>;
+  })}</div>;
+}
+
+function VisitBody({ d }) {
+  // 받아 둔 지 하루가 넘은 숫자면 「오늘·어제」 대신 날짜로
+  var isToday = d.today === Sysbar.dtDate(new Date());
+  var pm = d.prevMonth || {}, cur = d.users.month;
+  var diff = pm.users && cur != null ? Math.round((cur - pm.users) / pm.users * 100) : null;
+  var sum = (d.sources || []).reduce(function(s, x) { return s + x.sessions; }, 0);
+  var srcRows = d.sources && d.sources.map(function(x) {
+    return { key: x.key, name: SOURCE_NAMES[x.key] || x.key, value: x.sessions, text: cnt(x.sessions) + '회 · ' + (sum ? Math.round(x.sessions / sum * 100) : 0) + '%' };
+  });
+  var pageRows = d.pages && d.pages.map(function(x) {
+    return { key: x.path, name: (VISITS.PAGE_NAMES || {})[x.path] || x.path, value: x.views, text: '조회 ' + cnt(x.views) };
+  });
+  return (
+    <div>
+      {d.note && <div className="vs-warn">{d.note}</div>}
+      <div className="vs-nums">
+        <VisitNum title={isToday ? '오늘 (집계 중)' : mdOf(d.today)} users={d.users.today} games={d.games.today} />
+        <VisitNum title={isToday ? '어제' : mdOf(d.yesterday)} users={d.users.yesterday} games={d.games.yesterday} />
+        <VisitNum title={isToday ? '최근 7일' : mdOf(d.today) + '까지 7일'} users={d.users.last7} games={d.games.last7} />
+        <VisitNum title={isToday ? '이번 달' : Number(d.today.slice(5, 7)) + '월'} users={cur} games={d.games.month}>
+          {diff != null && <div className="uc-s">
+            지난달 같은 기간({mdOf(pm.startDate)}~{mdOf(pm.endDate)}) {cnt(pm.users)}명 대비{' '}
+            <span className={diff > 0 ? 'vs-up' : (diff < 0 ? 'vs-down' : '')}>{diff > 0 ? '▲ ' + diff + '%' : (diff < 0 ? '▼ ' + -diff + '%' : '같아요')}</span>
+          </div>}
+        </VisitNum>
+      </div>
+      <div className="vs-sub">일별 방문자 <span>· 최근 30일, 명</span></div>
+      {d.daily ? <VisitChart days={d.daily} today={d.today} /> : <div className="uc-s">이 숫자는 받지 못했어요.</div>}
+      <div className="vs-two">
+        <div><div className="vs-sub">유입경로 <span>· 최근 30일, 방문 횟수</span></div><VisitBars rows={srcRows} empty="최근 30일 방문이 없어요." /></div>
+        <div><div className="vs-sub">많이 본 페이지 <span>· 최근 30일, 조회수</span></div><VisitBars rows={pageRows} empty="최근 30일 조회가 없어요." /></div>
+      </div>
+    </div>
+  );
+}
+
+// tick = 「새로 보기」를 누른 횟수(0 = 처음 열 때 → 캐시, 1부터 force)
+function VisitsCard({ tick }) {
+  const [res, setRes] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(function() {
+    var live = true;
+    setLoading(true);
+    function done(d) {
+      if (!live) return;
+      setLoading(false);
+      setFailed(!d);
+      if (d) setRes(d);
+    }
+    Sysbar.invokeAuthed(sb, 'site-visits', tick ? { force: true } : {}).then(function(r) {
+      done(!r.error && r.data && typeof r.data.configured === 'boolean' ? r.data : null);
+    }).catch(function() { done(null); });
+    return function() { live = false; };
+  }, [tick]);
+
+  var d = res && res.data;
+  var error = failed ? '방문자 숫자를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.' : (res && res.error);
+  var off = res && !res.configured && !failed;
+  return (
+    <div className="card">
+      <div className="vs-hd">
+        <div className="st">홈페이지 방문자</div>
+        {loading && res && <div className="uc-s">새로 가져오는 중...</div>}
+      </div>
+      {!res && loading && <div className="loading">방문자 숫자를 불러오는 중...</div>}
+      {off && <div className="uc-s">GA4 연결 설정이 아직 없어요. 관리자가 연결 값을 등록하면 여기에 방문자 숫자가 보여요.</div>}
+      {error && !off && <div className="vs-warn">{error}{d ? ' 아래는 마지막으로 가져온 숫자예요.' : ''}</div>}
+      {d && <VisitBody d={d} />}
+      <div className="vs-foot">
+        {d && res.fetchedAt && <div>마지막으로 가져온 시각 · {fmtWhen(res.fetchedAt)}</div>}
+        <div>종합정보시스템 화면과 사무실 접속은 빠진 숫자예요.{VISITS.REPORT_URL && <span>{' '}<a href={VISITS.REPORT_URL} target="_blank" rel="noopener noreferrer">GA4에서 자세히 보기</a></span>}</div>
+      </div>
+    </div>
+  );
+}
+
 // ── 시스템 화면 · 상태 탭 ─────────────────────────────────────────────────
 function StatusView() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [tick, setTick] = useState(0);   // 「새로 보기」 → 방문자 카드도 새로
 
   function load() {
     setLoading(true); setErr('');
@@ -275,8 +458,8 @@ function StatusView() {
   return (
     <div>
       <div className="ph">
-        <div className="ps">사용량과 백업 상태를 한눈에 봐요{data && data.checked_at ? ' · ' + fmtWhen(data.checked_at) + ' 기준' : ''}</div>
-        <button className="btn btn-s" onClick={load} disabled={loading}>{loading ? '불러오는 중...' : '새로 보기'}</button>
+        <div className="ps">사용량과 백업 상태, 홈페이지 방문자를 한눈에 봐요{data && data.checked_at ? ' · ' + fmtWhen(data.checked_at) + ' 기준' : ''}</div>
+        <button className="btn btn-s" onClick={function() { load(); setTick(tick + 1); }} disabled={loading}>{loading ? '불러오는 중...' : '새로 보기'}</button>
       </div>
 
       {err && <div className="al al-e">{err}</div>}
@@ -284,6 +467,7 @@ function StatusView() {
 
       {data && <BackupCard data={data} />}
       {data && <UsageCards data={data} />}
+      {VISITS.ENABLED && <VisitsCard tick={tick} />}
 
       <div className="note">
         {(SYS.PLAN_NAME || '현재')} 요금제 — 파일 하나 {SYS.FILE_MAX_MB || 50}MB까지 · 내려받기 한 달 {SYS.EGRESS_LIMIT_GB || 5}GB.

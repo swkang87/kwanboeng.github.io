@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.49.0';
+  var APP_VERSION = '2.50.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -310,7 +310,7 @@
     { key:'payroll_bank',  group:'관리포털', label:'송금·계좌',       desc:'송금내역 엑셀·송금 계좌·추가 송금 (급여 권한도 있어야 함)', pages:['admin-payroll.html'] },
     { key:'staff',         group:'관리포털', label:'직원관리',        desc:'직원 정보 조회·수정 · 연차관리 직원 관리(퇴사일·연차 대상)', pages:['admin-staff.html', 'leave.html#admin_users'] },
     { key:'account',       group:'관리포털', label:'계정관리',        desc:'계정(장부) 보기·입력',                           pages:['admin-account.html'] },
-    { key:'system',        group:'관리포털', label:'시스템',          desc:'사용량·백업 상태, 권한 표 보기',                 pages:['admin-system.html'] },
+    { key:'system',        group:'관리포털', label:'시스템',          desc:'사용량·백업 상태·홈페이지 방문자, 권한 표 보기',                 pages:['admin-system.html'] },
     { key:'bid',           group:'관리포털', label:'입찰관리',        desc:'입찰공고 목록·검토(참여/불참)·직접 등록·수집 현황·설정·고래 대조, 입찰 알림 받기', pages:['admin-bid.html'] },
     { key:'project_admin',   group:'공정관리', label:'관리 탭',           desc:'공정관리 「관리」 탭(프로젝트 등록·수정, 직원 목록)',                                  pages:['project.html#admin'] },
     { key:'project_no',      group:'공정관리', label:'관리번호·계약일',    desc:'용역 관리번호(26-101 모양)·계약일 고치기. 번호는 계약일이 있으면 저장할 때 누구에게나 자동으로 붙는다', pages:['project.html#admin'] },

@@ -466,6 +466,30 @@ var APP_CONFIG = {
     FILE_MAX_MB:       50,    // 파일 하나 최대 크기 (안내용)
     EGRESS_LIMIT_GB:   5,     // 한 달 내려받기 한도 — 이 화면에서 조회 불가, 안내용
     BACKUP_ALERT_DAYS: 3,     // 마지막 성공 백업이 이 일수보다 오래되면 경고. 사무실 PC 백업 config.ps1 의 AlertDays 와 같게
+    // 「홈페이지 방문자」 카드(v2.50.0) — 숫자는 Edge Function site-visits 가 GA4 에서 받는다.
+    //   GA4 속성 ID·서비스 계정 키는 여기 적지 않는다(Supabase Secret GA4_PROPERTY_ID · GA4_SA_JSON).
+    VISITS: {
+      ENABLED:     true,         // false = 카드도 서버 호출도 없음
+      REPORT_URL:  'https://analytics.google.com/analytics/web/#/a411970835p558922515/reports/intelligenthome',   // 「GA4에서 자세히 보기」
+      GAMES_LABEL: '체험하기',   // /games/ 방문을 부르는 이름
+      PAGE_NAMES: {              // 많이 본 페이지 이름(site-profile.json 공개 페이지) — 없는 경로는 경로 그대로 보임
+        '/':                          '첫 화면',
+        '/service-permit.html':       '개발행위허가',
+        '/service-development.html':  '민간개발사업 인허가',
+        '/service-survey.html':       '측량·드론측량',
+        '/service-geotech.html':      '지하안전평가·지반',
+        '/service-design.html':       '토목설계',
+        '/service-cm.html':           '건설사업관리(감리)',
+        '/service-utility.html':      '상수도관망 관리',
+        '/games/':                    '체험하기 첫 화면',
+        '/games/drone-survey.html':   '체험하기 · 드론 측량',
+        '/games/shoring.html':        '체험하기 · 흙막이 굴착',
+        '/games/retaining-wall.html': '체험하기 · 옹벽 설계',
+        '/games/boring.html':         '체험하기 · 시추 조사',
+        '/games/earthwork.html':      '체험하기 · 토공량 산정',
+        '/games/bridge.html':         '체험하기 · 교량 건설',
+      },
+    },
   },
 
   // ── 입찰관리 (admin-bid.html, v2.34.0) — 화면 표시 값만 ───────────────
