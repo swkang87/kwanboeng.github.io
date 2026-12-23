@@ -19,19 +19,23 @@ if (OLD) {
   const old = src(readFileSync(OLD, 'utf8')), now = src(html)
   const cut = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b))
   const f0 = new Function(cut(old, 'function forecastMonth', '// 「확인 필요」 —') + ';return forecastMonth')()
-  const [f1, all] = new Function(cut(now, 'function forecastItems', '// 「확인 필요」 —') + ';return [forecastMonth,forecastAll]')()
-  let bad = 0, badSum = 0, seed = 7; const R = (n) => (seed = (seed * 48271) % 2147483647) % n
+  const [f1, all] = new Function(cut(now, 'function forecastItems', '// 예상 수금 금액 = ') + ';return [forecastMonth,forecastAll]')()
+  let bad = 0, badSum = 0, badOut = 0, seed = 7; const R = (n) => (seed = (seed * 48271) % 2147483647) % n
   for (let k = 0; k < 2000; k++) {
     const list = Array.from({ length: 12 }, (_, i) => { const st = ['진행중', '완료', '중지', '계약취소'][R(4)], c = R(4) ? R(90) * 1e5 : 0
-      return { p: { id: 'p' + i, status: st, end_date: R(4) ? `2026-${String(10 + R(3)).padStart(2, '0')}-1${R(9)}` : null }, contract: c, unpaid: c - R(60) * 1e5, noDue: st === '계약취소' } })
+      return { p: { id: 'p' + i, status: st, end_date: R(4) ? `2026-${String(10 + R(3)).padStart(2, '0')}-1${R(9)}` : null }, contract: c, unpaid: c - R(60) * 1e5, expOut: 9, outLeft: R(3) ? R(9999999) - 2e6 : 0, noDue: st === '계약취소' } })
     const L = { list, rows: new Map(list.map((r) => [r.p.id, r])) }
     const ex = Array.from({ length: R(8) }, (_, i) => ({ id: i, project_id: 'p' + R(13), amount: (1 + R(50)) * 1e5, is_done: !R(4), expected_date: `2026-${String(10 + R(3))}-0${1 + R(9)}` }))
-    for (const ym of ['2026-10', '2026-11', '2026-12']) if (JSON.stringify(f0(L, ex, ym)) !== JSON.stringify(f1(L, ex, ym))) bad++
+    for (const ym of ['2026-10', '2026-11', '2026-12']) if (JSON.stringify(f0(L, ex, ym)) !== JSON.stringify((({ manual, auto, total }) => ({ manual, auto, total }))(f1(L, ex, ym)))) bad++
     const a = all(L, ex, '2026-11'), due = list.filter((r) => !r.noDue && r.contract > 0 && r.unpaid > 0).reduce((s, r) => s + r.unpaid, 0)
     if (a.total + a.groups[4].sum - a.over.sum !== due) badSum++
+    // 외주비는 프로젝트마다 정확히 한 번만 빠짐
+    const owe = list.filter((r) => !r.noDue && r.contract > 0 && r.unpaid > 0).reduce((s, r) => s + Math.max(0, r.outLeft), 0)
+    if (a.out + a.groups[4].out !== owe) badOut++
   }
   T('카드 forecastMonth 이전 = 새(6,000회)', bad === 0, bad)
   T('전체 + 중지 − 초과 입력 = 받을 돈(2,000회)', badSum === 0, badSum)
+  T('뺀 외주비 합계 = 프로젝트별 지급할 외주비(2,000회)', badOut === 0, badOut)
 }
 
 // ── 가짜 데이터 ──
@@ -41,9 +45,9 @@ const mk = (id, name, status, end, amount, x = {}) => ({ p: { id, name, client: 
 const D = [
   mk('p201', '완료 종료일 없음', '완료', null, 10e6),
   mk('p202', '지난 종료일', '진행중', '2026-09-30', 20e6),
-  mk('p203', '이번 달 종료', '진행중', '2026-12-31', 30e6),
+  mk('p203', '이번 달 종료', '진행중', '2026-12-31', 30e6, { eo: 25e6, out: 5e6 }),
   mk('p204', LONG, '진행중', '2027-02-10', 1234567890, { client: '아주 긴 이름의 발주처 도시기반시설본부 상수도사업소', out: 5e6 }),
-  mk('p205', '일부만 입력', '진행중', '2026-12-20', 50e6),
+  mk('p205', '일부만 입력', '진행중', '2026-12-20', 50e6, { eo: 10e6 }),
   mk('p206', '지난 달 입력', '진행중', '2027-03-31', 7e6),
   mk('p207', '날짜 미정', '진행중', null, 80e6),
   mk('p208', '중지 건', '중지', '2026-12-10', 9e6),
@@ -99,21 +103,21 @@ async function open(width) {
   return Object.assign(s, { page, ctx, shot: (x) => page.screenshot({ path: `${OUT}/${x}_${width}.png` }),
     over: () => page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.mbox')].map((b) => b.scrollWidth - b.clientWidth))),
     // 한 줄이어야 하는 칸: 줄바꿈·잘림 확인
-    wraps: () => page.evaluate(() => [...document.querySelectorAll('.fa-amt,.fa-h .num,.fa-ym .num,.fc-more,.mbox .btn,.fa-mid')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || [...e.childNodes].some((c) => { if (c.nodeType !== 3) return false; const r = document.createRange(); r.selectNode(c); return r.getClientRects().length > 1 }))).map((e) => e.textContent)) })
+    wraps: () => page.evaluate(() => [...document.querySelectorAll('.fa-amt,.fa-h .num,.fa-ym .num,.fc-more,.mbox .btn,.fa-mid,.nt-sub')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || [...e.childNodes].some((c) => { if (c.nodeType !== 3) return false; const r = document.createRange(); r.selectNode(c); return r.getClientRects().length > 1 }))).map((e) => e.textContent)) })
 }
 const grp = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.fa-g')].map((g) => [g.dataset.g, [g.querySelector('.fa-h .badge').textContent, g.querySelector('.fa-h .num').textContent, g.querySelectorAll('.fa-row').length]])))
 for (const w of (process.env.W || '1920,1500,1280,390').split(',').map(Number)) {
   const s = await open(w), p = s.page
   await s.shot('1_status')
   const heads = await p.locator('.fc-head').allInnerTexts()
-  T(`${w} 카드 숫자 · 「전체 보기 ›」`, heads.length === 2 && heads.every((h) => h.includes('전체 보기 ›')) && heads[0].includes('30,000,000원') && heads[1].includes('15,000,000원'), heads)
+  T(`${w} 카드 숫자 · 「전체 보기 ›」`, heads.length === 2 && heads.every((h) => h.includes('전체 보기 ›')) && heads[0].includes('10,000,000원') && heads[0].includes('받을 돈 30,000,000 − 외주비 20,000,000') && heads[1].includes('12,000,000원') && heads[1].includes('받을 돈 15,000,000 − 외주비 3,000,000'), heads)
   T(`${w} 현황 넘침 0`, (await s.over()) <= 0, await s.over())
   await p.locator('.fc-head').first().click(); await p.waitForSelector('.fa-box')
   const g = await grp(p)
   T(`${w} 지난 미수 3건(완료·종료일 없음, 지난 종료일, 지난 달 입력)`, g.past.join() === '3건,37,000,000원,3', g.past)
-  T(`${w} 이번 달 1건 · 이후 17건`, g.now.join() === '1건,30,000,000원,1' && g.later.join() === '17건,1,274,567,890원,17', [g.now, g.later])
-  T(`${w} 날짜 미정 = 미정 80 + 입력 후 남은 35(일부 입력 15/50)`, g.none.join() === '2건,115,000,000원,2', g.none)
-  T(`${w} 중지 접힘 · 합계 제외 · 계약취소 없음`, g.stop.join() === '1건,9,000,000원,0' && (await p.locator('.fa-box').innerText()).includes('1,456,567,890원') && !(await p.locator('.fa-box').innerText()).includes('계약취소'), g.stop)
+  T(`${w} 이번 달 1건 · 이후 17건`, g.now.join() === '1건,10,000,000원,1' && g.later.join() === '17건,1,271,567,890원,17', [g.now, g.later])
+  T(`${w} 날짜 미정 = 미정 80 + 입력 후 남은 35(일부 입력 15/50)`, g.none.join() === '2건,108,000,000원,2', g.none)
+  T(`${w} 중지 접힘 · 합계 제외 · 계약취소 없음`, g.stop.join() === '1건,9,000,000원,0' && (await p.locator('.fa-box').innerText()).includes('1,426,567,890원') && (await p.locator('.fa-box').innerText()).includes('받을 돈 1,456,567,890 − 나갈 외주비 30,000,000') && !(await p.locator('.fa-box').innerText()).includes('계약취소'), g.stop)
   const tx = await p.locator('.fa-box').innerText()
   T(`${w} 지난 개월 · 구분 표시`, ['3개월 지남', '2개월 지남', '완료 · 종료일 없음 · 자동', '예상 2027.01.15 · 입력', '입력 후 남은 미수', '2027-02 · 2건'].every((x) => tx.includes(x)), tx)
   T(`${w} 창 넘침 0 · 줄바꿈·잘림 0`, (await s.over()) <= 0 && !(await s.wraps()).length, [await s.over(), await s.wraps()])
@@ -142,11 +146,11 @@ for (const w of (process.env.W || '1920,1500,1280,390').split(',').map(Number)) 
   await det.locator('.mc').click(); await det.waitFor({ state: 'detached' })
   const top1 = await box.evaluate((b) => b.scrollTop), g2 = await grp(p)
   T(`${w} 닫으면 전체 창 그대로 · 스크롤 유지`, top0 > 0 && top0 === top1, [top0, top1])
-  T(`${w} 고친 값 반영(이번 달 +1, 남은 미수 → 날짜 미정)`, g2.now.join() === '2건,34,567,890원,2' && g2.none.join() === '3건,1,345,000,000원,3' && (await box.innerText()).includes('1,456,567,890원'), g2)
+  T(`${w} 고친 값 반영(이번 달 +1, 남은 미수 → 날짜 미정)`, g2.now.join() === '2건,14,567,890원,2' && g2.none.join() === '3건,1,338,000,000원,3' && (await box.innerText()).includes('1,426,567,890원'), g2)
   if (w === 1280) {
     const [dl] = await Promise.all([p.waitForEvent('download'), box.locator('text=엑셀').click()])
     const a = XLSX.utils.sheet_to_json(XLSX.readFile(await dl.path()).Sheets['예상수금전체'], { header: 1 })
-    T('엑셀 머리 · 줄 수 · 금액 숫자', a[0].join() === '묶음,월,관리번호,발주처,용역명,상태,날짜,구분,금액' && a.length === 1 + 3 + 2 + 16 + 3 + 1 && typeof a[1][8] === 'number' && a.at(-1)[0] === '중지', [a.length, a[0], a.at(-1)])
+    T('엑셀 머리 · 줄 수 · 금액 숫자', a[0].join() === '묶음,월,관리번호,발주처,용역명,상태,날짜,구분,받을 돈,나갈 외주비,남는 금액' && a.length === 1 + 3 + 2 + 16 + 3 + 1 && a.slice(1).every((x) => x[8] - x[9] === x[10]) && a.at(-1)[0] === '중지', [a.length, a[0], a.at(-1)])
   }
   await box.locator('.mc').click(); T(`${w} 전체 창 닫힘`, (await p.locator('.mbox').count()) === 0)
   // 카드 안 프로젝트 줄 = 상세만
