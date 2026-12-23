@@ -41,11 +41,11 @@ if (OLD) {
 // ── 가짜 데이터 ──
 const LONG = '○○천 재해예방 정비사업 실시설계용역 및 소규모환경영향평가 · 재해영향성검토 · 도시관리계획 결정(변경) 용역(전차분 포함)'
 const mk = (id, name, status, end, amount, x = {}) => ({ p: { id, name, client: x.client || '시험시청', pm_id: 'u1', status, end_date: end, start_date: '2026-01-02', category: '관급', mgmt_no: '26-' + id.slice(1), work_type: null },
-  c: x.noCt ? null : { id: 'c' + id, project_id: id, amount, prior_collected: x.prior || 0, expected_outsource: x.eo || 0, memo: '메모유지', start_date: '2026-01-02' }, out: x.out })
+  c: x.noCt ? null : { id: 'c' + id, project_id: id, amount, prior_collected: x.prior || 0, expected_outsource: x.eo || 0, prior_outsource: x.po || 0, memo: '메모유지', start_date: '2026-01-02' }, out: x.out })
 const D = [
   mk('p201', '완료 종료일 없음', '완료', null, 10e6),
   mk('p202', '지난 종료일', '진행중', '2026-09-30', 20e6),
-  mk('p203', '이번 달 종료', '진행중', '2026-12-31', 30e6, { eo: 25e6, out: 5e6 }),
+  mk('p203', '이번 달 종료', '진행중', '2026-12-31', 30e6, { eo: 28e6, out: 5e6, po: 3e6 }),
   mk('p204', LONG, '진행중', '2027-02-10', 1234567890, { client: '아주 긴 이름의 발주처 도시기반시설본부 상수도사업소', out: 5e6 }),
   mk('p205', '일부만 입력', '진행중', '2026-12-20', 50e6, { eo: 10e6 }),
   mk('p206', '지난 달 입력', '진행중', '2027-03-31', 7e6),
@@ -128,18 +128,18 @@ for (const w of (process.env.W || '1920,1500,1280,390').split(',').map(Number)) 
   await p.locator('.fa-row', { hasText: '재해예방' }).evaluate((b) => b.click()); await p.waitForSelector('text=나갈 돈')
   const det = p.locator('.mbox', { hasText: '나갈 돈' }), sec = p.locator('.dsec', { hasText: '나갈 돈' })
   let t = await sec.innerText()
-  T(`${w} 상세: 미입력 표시 · 버튼 「외주계약 입력」 · 마이너스 없음`, /외주계약\s+미입력/.test(t) && /지급할 외주비\s+외주계약 미입력/.test(t) && t.includes('외주계약 입력') && !/지급할 외주비\s+-/.test(t), t)
+  T(`${w} 상세: 미입력 표시 · 버튼 「외주계약 입력」 · 마이너스 없음`, /외주계약\s+미입력/.test(t) && /지급할 외주비\s+외주계약 미입력/.test(t) && t.includes('외주계약·지급 입력') && !/지급할 외주비\s+-/.test(t), t)
   T(`${w} 상세가 위에 · 넘침 0 · 줄바꿈 0`, (await s.over()) <= 0 && !(await s.wraps()).length && await det.evaluate((d) => { const r = d.getBoundingClientRect(); return d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + 60)) }), [await s.over(), await s.wraps()])
   await s.shot('3_detail')
   await sec.locator('button').click(); const m = p.locator('.mbox', { hasText: '외주처가 여럿이면 합계' })
-  T(`${w} 작은 창: 참고 지급액 · 한 칸`, (await m.innerText()).includes('5,000,000원') && (await m.locator('input').count()) === 1)
-  await m.locator('text=저장').click(); T(`${w} 빈칸 저장 막음`, (await m.innerText()).includes('금액을 넣어 주세요') && !s.writes.length)
-  await m.locator('input').fill('3000000'); T(`${w} 지급액보다 작음 = 안내만`, (await m.innerText()).includes('보다 작아요') && await m.locator('.btn-p').isEnabled())
+  T(`${w} 작은 창: 자동 지급액 · 두 칸`, (await m.innerText()).includes('5,000,000원') && (await m.locator('input').count()) === 2)
+  await m.locator('text=저장').click(); T(`${w} 빈칸 저장 막음`, (await m.innerText()).includes('금액이나 시스템 전 지급액을 넣어 주세요') && !s.writes.length)
+  await m.locator('input').first().fill('3000000'); await m.locator('input').nth(1).fill('1000000'); T(`${w} 지급액보다 작음 = 안내만`, (await m.innerText()).includes('보다 작아요') && /지급 합계\s+6,000,000원/.test(await m.innerText()) && await m.locator('.btn-p').isEnabled())
   await s.shot('4_input'); T(`${w} 작은 창 넘침 0`, (await s.over()) <= 0)
   await m.locator('.btn-p').click(); await m.waitFor({ state: 'detached' }); await p.waitForTimeout(400)
   const c4 = s.db.contracts.find((c) => c.project_id === 'p204')
-  T(`${w} 저장 payload = expected_outsource 만`, s.writes.length === 1 && s.writes[0].m === 'PATCH' && JSON.stringify(s.writes[0].j) === '{"expected_outsource":3000000}' && c4.amount === 1234567890 && c4.memo === '메모유지', s.writes)
-  t = await sec.innerText(); T(`${w} 저장 뒤 바로 반영 · 버튼 「수정」 · 초과면 마이너스`, t.includes('외주계약 수정') && t.includes('-2,000,000') && !t.includes('미입력'), t)
+  T(`${w} 저장 payload = 외주 두 칸만`, s.writes.length === 1 && s.writes[0].m === 'PATCH' && JSON.stringify(s.writes[0].j) === '{"expected_outsource":3000000,"prior_outsource":1000000}' && c4.amount === 1234567890 && c4.memo === '메모유지', s.writes)
+  t = await sec.innerText(); T(`${w} 저장 뒤 바로 반영 · 버튼 「수정」 · 초과면 마이너스`, t.includes('외주계약·지급 수정') && t.includes('-3,000,000') && /시스템 전 외주 지급\s+1,000,000/.test(t) && /외주 지급\s+5,000,000/.test(t) && /순수익\(누적\)\s+-5,000,000/.test(t) && !t.includes('미입력'), t)
   // 상세에서 예상 수금 입력 → 창에 반영
   await p.locator('.dsec', { hasText: '예상 수금일' }).locator('text=+ 예상 수금').click()
   const em = p.locator('.mbox', { hasText: '예상 금액(원)' }); await em.locator('input[type=date]').fill('2026-12-28'); await em.locator('input.num').fill('4567890'); await em.locator('.btn-p').click(); await em.waitFor({ state: 'detached' }); await p.waitForTimeout(400)
@@ -159,9 +159,9 @@ for (const w of (process.env.W || '1920,1500,1280,390').split(',').map(Number)) 
   const chk = p.locator('.chk-h', { hasText: '외주계약 미입력' }); T(`${w} 확인 필요: 미입력 1건(p210) · 초과 2건(p204·p211) · 계약취소 제외`, /1건/.test(await chk.innerText()) && /2건/.test(await p.locator('.chk-h', { hasText: '외주계약보다 많음' }).innerText()), await chk.innerText())
   await chk.click(); await s.shot('5_check'); T(`${w} 확인 필요 넘침 0`, (await s.over()) <= 0)
   // 계약 줄 없는 프로젝트
-  s.writes.length = 0; await p.locator('tr', { hasText: '계약 줄 없음' }).first().locator('a').click(); await sec.locator('button').click(); await m.locator('input').fill('2500000'); await m.locator('.btn-p').click(); await m.waitFor({ state: 'detached' }); await p.waitForTimeout(300)
+  s.writes.length = 0; await p.locator('tr', { hasText: '계약 줄 없음' }).first().locator('a').click(); await sec.locator('button').click(); await m.locator('input').first().fill('2500000'); await m.locator('.btn-p').click(); await m.waitFor({ state: 'detached' }); await p.waitForTimeout(300)
   const W = s.writes, nc = s.db.contracts.find((c) => c.project_id === 'p210')
-  T(`${w} 계약 줄 없음 = 빈 계약(금액 0, 있으면 안 건드림) → 외주계약만 수정`, W.length === 2 && JSON.stringify(W[0].j) === '{"project_id":"p210","amount":0}' && /ignore-duplicates/.test(W[0].prefer) && JSON.stringify(W[1].j) === '{"expected_outsource":2500000}' && nc.expected_outsource === 2500000, W)
+  T(`${w} 계약 줄 없음 = 빈 계약(금액 0, 있으면 안 건드림) → 외주계약만 수정`, W.length === 2 && JSON.stringify(W[0].j) === '{"project_id":"p210","amount":0}' && /ignore-duplicates/.test(W[0].prefer) && JSON.stringify(W[1].j) === '{"expected_outsource":2500000,"prior_outsource":0}' && nc.expected_outsource === 2500000, W)
   T(`${w} JS 오류 0`, !s.errs.length, s.errs)
   await s.ctx.close()
 }
