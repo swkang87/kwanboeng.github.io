@@ -10,7 +10,7 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026122201"></script>
+<script src="sysbar.js?v=2026122301"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
@@ -167,6 +167,25 @@ td.lc::before{content:'';display:block;width:var(--lc-min,140px);height:0;}
   .fc-grid{grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row dense;}  /* dense = 금액이 용역명 줄 옆에 붙음(밀림 방지) */
   .fc-grid .fc-mid{grid-column:1;max-width:none;}
   .fc-grid .fc-amt{grid-column:2;grid-row:span 2;}
+}
+/* ── 예상 수금 전체 보기(2026-12-23) ── */
+.fc-head{display:flex;justify-content:space-between;align-items:center;gap:4px 8px;flex-wrap:wrap;width:100%;margin-bottom:14px;padding:0;background:none;border:none;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.fc-more{font-size:11px;font-weight:700;color:#7c3aed;white-space:nowrap;margin-left:8px;}
+.fc-head:hover .fc-more{text-decoration:underline;}
+.fa-g{border:1px solid #e2e8f0;border-radius:10px;margin-bottom:12px;overflow:hidden;}
+.fa-h{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:9px 12px;background:#f8fafc;border:none;font:inherit;font-size:13px;font-weight:700;color:#334155;text-align:left;}
+.fa-h>:first-child{min-width:0;}
+.fa-h>:last-child{flex-shrink:0;white-space:nowrap;}
+.fa-ym{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;font-size:11px;font-weight:700;color:#64748b;border-top:1px solid #e2e8f0;background:#fcfcfd;white-space:nowrap;}
+.fa-row{display:grid;grid-template-columns:minmax(0,1fr) 250px 104px;column-gap:12px;align-items:center;width:100%;padding:6px 12px;background:#fff;border:none;border-top:1px solid #f1f5f9;font:inherit;font-size:12px;color:#1e293b;text-align:left;cursor:pointer;}
+.fa-row:hover{background:#f8fafc;}
+.fa-row:focus-visible,.fc-head:focus-visible{outline:2px solid #7c3aed;outline-offset:-2px;}
+.fa-row>span{min-width:0;}
+.fa-mid{font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fa-amt{text-align:right;font-weight:700;}
+@media(max-width:640px){
+  .fa-row{grid-template-columns:minmax(0,1fr) auto;}
+  .fa-row .fa-mid{grid-column:1 / -1;grid-row:2;}
 }
 </style>
 </head>
@@ -377,6 +396,7 @@ function buildLedger(d) {
     r.received = r.prior + r.col;
     r.unpaid = r.contract - r.prior - r.col;
     r.outLeft = r.expOut - r.out;
+    r.outMissing = r.expOut <= 0 && r.out > 0;   // 외주비는 나갔는데 외주계약 금액이 비어 있음(2026-12-23) — 「지급할 외주비」 마이너스 대신 「미입력」으로 보임
     r.net = r.col - r.out - r.other;
     r.netY = r.colY - r.outY - r.otherY;
     r.cap = r.contract > 0 ? Math.max(0, r.contract - r.prior - r.expOut) : null;
@@ -469,17 +489,72 @@ function buildSplit(ledger, cols, expenses, year) {
 }
 function fmtMan(n) { var v = Math.round((Number(n)||0) / 10000); return v ? v.toLocaleString('ko-KR') : (n ? '0' : '-'); }  // 만원 단위 반올림(0원 = 「-」)
 
-// 한 달 예상 수금 =예상수금 입력값(완료 전) + 종료일 기준 자동(미수 > 0, 그 프로젝트에 완료 전 예상수금 입력이 없을 때만 — 겹쳐 세지 않음)
-function forecastMonth(ledger, expectedCols, ym) {
-  var manualPids = {};
-  expectedCols.forEach(function(e) { if (!e.is_done) manualPids[e.project_id] = true; });
-  var manual = expectedCols.filter(function(e) { var r = ledger.rows.get(e.project_id); return !e.is_done && String(e.expected_date || '').slice(0,7) === ym && !(r && r.noDue); });
-  var auto = ledger.list.filter(function(r) {
-    return r.contract > 0 && r.unpaid > 0 && r.p.end_date && r.p.end_date.slice(0,7) === ym && !manualPids[r.p.id] && r.p.status !== '중지' && !r.noDue;
+// ── 예상 수금(현황 카드 · 전체 보기 창 공통, 2026-12-23 정리) ──
+// manual = 완료 전 예상 수금 입력(계약취소 제외), auto = 종료일 기준 자동(계약금액·미수 > 0 이고 완료 전 입력이 없는 프로젝트 — 겹쳐 세지 않음)
+//   ym = 예상 달(「YYYY-MM」, 날짜가 없으면 '')
+function forecastItems(ledger, expectedCols) {
+  var inputs = new Map(), manual = [];
+  expectedCols.forEach(function(e) {
+    if (e.is_done) return;
+    inputs.set(e.project_id, (inputs.get(e.project_id) || 0) + (Number(e.amount)||0));
+    var r = ledger.rows.get(e.project_id);
+    if (!(r && r.noDue)) manual.push({ e: e, r: r, ym: String(e.expected_date || '').slice(0,7) });
   });
+  var auto = ledger.list.filter(function(r) { return isDue(r) && !inputs.has(r.p.id); })
+    .map(function(r) { return { r: r, ym: String(r.p.end_date || '').slice(0,7) }; });
+  return { manual: manual, auto: auto, inputs: inputs };
+}
+function isDue(r) { return !!r && !r.noDue && r.contract > 0 && r.unpaid > 0; }
+// 한 달 카드
+function forecastMonth(ledger, expectedCols, ym) {
+  var it = forecastItems(ledger, expectedCols);
+  var manual = it.manual.filter(function(x) { return x.ym === ym; }).map(function(x) { return x.e; });
+  var auto = it.auto.filter(function(x) { return x.ym === ym && x.r.p.status !== '중지'; }).map(function(x) { return x.r; });
   var total = manual.reduce(function(s,e){ return s + (Number(e.amount)||0); }, 0) + auto.reduce(function(s,r){ return s + r.unpaid; }, 0);
   return { manual: manual, auto: auto, total: total };
 }
+// 전체 보기 — 묶음: 지난 미수 · 이번 달 · 이후 · 날짜 미정 · 중지(참고, 전체 합계에서 제외). 계약금액·미수가 있는 프로젝트만.
+//   줄 { r, amount, ym, date, kind: 'manual'|'auto'|'rest', e? }, rest = 입력 합계가 미수보다 작을 때 남은 금액(날짜 미정)
+//   over = 입력 합계가 미수보다 많은 프로젝트(전체 + 중지 − over.sum = 현황 「받을 돈(미수 합계)」)
+function forecastAll(ledger, expectedCols, thisYm) {
+  var it = forecastItems(ledger, expectedCols);
+  var g = { past:[], now:[], later:[], none:[], stop:[] }, over = { n:0, sum:0 };
+  function put(x) {
+    var k = !x.ym ? (x.kind === 'auto' && x.r.p.status === '완료' ? 'past' : 'none') : x.ym < thisYm ? 'past' : x.ym === thisYm ? 'now' : 'later';
+    g[k].push(x);
+  }
+  it.manual.forEach(function(x) {
+    if (!isDue(x.r) || x.r.p.status === '중지') return;
+    put({ r: x.r, e: x.e, amount: Number(x.e.amount)||0, ym: x.ym, date: x.e.expected_date || '', kind: 'manual' });
+  });
+  it.auto.forEach(function(x) {
+    if (x.r.p.status !== '중지') put({ r: x.r, amount: x.r.unpaid, ym: x.ym, date: x.r.p.end_date || '', kind: 'auto' });
+  });
+  ledger.list.forEach(function(r) {
+    if (!isDue(r)) return;
+    if (r.p.status === '중지') { g.stop.push({ r: r, amount: r.unpaid, ym: String(r.p.end_date || '').slice(0,7), date: r.p.end_date || '', kind: 'auto' }); return; }
+    if (!it.inputs.has(r.p.id)) return;
+    var left = r.unpaid - it.inputs.get(r.p.id);
+    if (left > 0) g.none.push({ r: r, amount: left, ym: '', date: '', kind: 'rest' });
+    if (left < 0) { over.n++; over.sum -= left; }
+  });
+  function sum(a) { return a.reduce(function(s, x) { return s + x.amount; }, 0); }
+  function byDate(a, b) { return String(a.date || '9999').localeCompare(String(b.date || '9999')) || b.amount - a.amount; }
+  function byAmount(a, b) { return b.amount - a.amount; }
+  g.past.sort(byDate); g.now.sort(byDate); g.later.sort(byDate); g.none.sort(byAmount); g.stop.sort(byAmount);
+  var groups = [
+    { key:'past',  label:'지난 미수',  rows:g.past },
+    { key:'now',   label:'이번 달 (' + thisYm + ')', rows:g.now },
+    { key:'later', label:'이후',       rows:g.later },
+    { key:'none',  label:'날짜 미정',  rows:g.none },
+    { key:'stop',  label:'중지(참고 · 전체 합계에서 제외)', rows:g.stop },
+  ];
+  groups.forEach(function(x) { x.sum = sum(x.rows); });
+  var main = groups.slice(0, 4);
+  return { groups: groups, over: over, n: main.reduce(function(s,x){ return s + x.rows.length; }, 0), total: main.reduce(function(s,x){ return s + x.sum; }, 0) };
+}
+function ymDiff(a, b) { return (Number(b.slice(0,4)) - Number(a.slice(0,4))) * 12 + Number(b.slice(5,7)) - Number(a.slice(5,7)); }
+var FC_KIND = { manual:'입력', auto:'자동', rest:'입력 후 남은 미수' };
 
 // 「확인 필요」 — 입력 누락인지 실제 미수인지 사람이 판단할 목록
 function buildChecks(ledger, noInvoiceCols) {
@@ -490,7 +565,8 @@ function buildChecks(ledger, noInvoiceCols) {
     { key:'no_contract', label:'계약 없음 · 계약금액 빈칸', items: L.filter(function(r){ return r.p.status !== '중지' && !(r.contract > 0); }) },
     { key:'no_pm', label:'PM 없음', items: L.filter(function(r){ return !r.p.pm_id; }) },
     { key:'over', label:'수금이 계약보다 많음(미수 음수)', items: L.filter(function(r){ return r.contract > 0 && r.unpaid < 0; }) },
-    { key:'out_over', label:'외주지급이 외주계약보다 많음', items: L.filter(function(r){ return r.out > 0 && r.outLeft < 0; }) },
+    { key:'out_over', label:'외주지급이 외주계약보다 많음', items: L.filter(function(r){ return r.expOut > 0 && r.outLeft < 0; }) },
+    { key:'out_missing', label:'외주계약 미입력', out: true, items: L.filter(function(r){ return r.outMissing; }) },
   ];
   if (noInvoiceCols) g.push({ key:'no_invoice', label:'수금했는데 매출 세금계산서 후보 없음', cols: noInvoiceCols, items: [] });
   return g;
@@ -951,6 +1027,107 @@ function ContractModal({ project, contract, onClose, onSaved }) {
   );
 }
 
+// ── 외주계약 금액만 넣는 작은 창(2026-12-23) ──
+// contracts.expected_outsource 한 칸만 고친다(계약금액·기수금·계약일·메모는 보내지 않음).
+// 계약 줄이 없으면 먼저 빈 계약(프로젝트를 만들 때와 같은 값 = 금액 0, 나머지 DB 기본값)을 만들고 고친다 → 변경 기록은 늘 DB 트리거(money_log_trg, 수정)가 남긴다.
+function OutContractModal({ row, onClose, onSaved }) {
+  var had = row.expOut > 0;
+  var [v, setV] = useState(had ? String(row.expOut) : '');
+  var [err, setErr] = useState(''); var [saving, setSaving] = useState(false);
+  var amt = numV(v), pid = row.p.id;
+  function save() {
+    if (amt < 0 || (!had && !amt)) { setErr('외주계약 금액을 넣어 주세요.'); return; }
+    setSaving(true); setErr('');
+    var ready = row.ct ? Promise.resolve({}) : sb.from('contracts').upsert({ project_id: pid, amount: 0 }, { onConflict: 'project_id', ignoreDuplicates: true });
+    ready.then(function(r0) {
+      if (r0.error) return r0;
+      return sb.from('contracts').update({ expected_outsource: amt }).eq('project_id', pid).select();
+    }).then(function(r) {
+      setSaving(false);
+      if (r.error || !r.data || r.data.length === 0) { setErr('저장하지 못했어요: ' + (r.error ? r.error.message : '권한 없음')); return; }
+      onSaved();
+    });
+  }
+  return (
+    <Modal title={'💸 외주계약 ' + (had ? '수정' : '입력')} onClose={onClose} wide={420}
+      footer={<><button className="btn btn-s" onClick={onClose}>취소</button><button className="btn btn-p" onClick={save} disabled={saving}>{saving ? '저장 중...' : '저장'}</button></>}>
+      {err && <div className="al al-e">{err}</div>}
+      <div style={{padding:'8px 12px',background:'#f8fafc',borderRadius:6,fontSize:13,fontWeight:600,marginBottom:12}}><span className="ell" title={row.p.name}>{row.p.name}</span></div>
+      <div className="drow" style={{marginBottom:12}}><span>이미 지급한 {expLabel('outsource')}(참고)</span><b className="num">{fmtN(row.out)}원</b></div>
+      <Field label="외주계약 금액(원)" hint="외주처가 여럿이면 합계"><MoneyInput value={v} onChange={setV} autoFocus={true} /></Field>
+      {amt > 0 && amt < row.out && <div className="al al-i" style={{marginBottom:0}}>이미 지급한 {expLabel('outsource')}보다 작아요. 맞는 금액이면 그대로 저장해도 돼요.</div>}
+    </Modal>
+  );
+}
+
+// ── 예상 수금 전체 보기 창(2026-12-23) — 줄을 누르면 자세히 창이 이 창 위에 열리고, 닫으면 이 창이 그대로 남는다 ──
+function ForecastModal({ ledger, expectedCols, onOpen, onClose }) {
+  var [stopOpen, setStopOpen] = useState(false);
+  var thisYm = TODAY().slice(0,7);
+  var d = forecastAll(ledger, expectedCols, thisYm);
+  function when(x) {
+    if (x.kind === 'rest') return FC_KIND.rest;
+    return (x.kind === 'manual' ? '예상 ' + fmtD(x.date) : x.date ? '종료 ' + fmtD(x.date) : '종료일 없음') + ' · ' + FC_KIND[x.kind];
+  }
+  function exp() {
+    var rows = [];
+    d.groups.forEach(function(g) { g.rows.forEach(function(x) {
+      rows.push([g.key === 'stop' ? '중지' : g.key === 'now' ? '이번 달' : g.label, x.ym, x.r.p.mgmt_no || '', x.r.p.client || '', x.r.p.name, x.r.p.status || '', x.date, FC_KIND[x.kind], x.amount]);
+    }); });
+    exportXlsx('예상수금전체', ['묶음','월','관리번호','발주처','용역명','상태','날짜','구분','금액'], rows);
+  }
+  function Row(x, i, g) {
+    var p = x.r.p, late = g.key === 'past' && x.ym ? ymDiff(x.ym, thisYm) : 0, mid = (p.status || '-') + ' · ' + when(x);
+    return (
+      <button type="button" key={g.key + p.id + (x.e ? x.e.id : x.kind) + i} className="fa-row" onClick={function(){ onOpen(p.id); }}>
+        <span>
+          {(p.client || p.mgmt_no) && <span className="ell" title={p.client || ''} style={{fontSize:10,color:'#94a3b8',lineHeight:1.3}}>{p.mgmt_no && <b className="pno">{p.mgmt_no}</b>}{p.client}</span>}
+          <span className="ell" title={p.name} style={{fontWeight:600}}>{p.name}</span>
+        </span>
+        <span className="fa-mid" title={mid + (x.e && x.e.memo ? ' · ' + x.e.memo : '')}>{late > 0 && <span className="badge br" style={{fontSize:10,padding:'1px 6px',marginRight:5}}>{late}개월 지남</span>}{mid}</span>
+        <span className="num fa-amt">{fmtN(x.amount)}</span>
+      </button>
+    );
+  }
+  function Rows(g) {
+    if (g.key !== 'later') return g.rows.map(function(x, i) { return Row(x, i, g); });
+    var yms = []; g.rows.forEach(function(x) { if (yms.indexOf(x.ym) === -1) yms.push(x.ym); });
+    return yms.map(function(ym) {
+      var a = g.rows.filter(function(x) { return x.ym === ym; });
+      return (
+        <div key={ym}>
+          <div className="fa-ym"><span>{ym} · {a.length}건</span><span className="num">{fmtN(a.reduce(function(s, x) { return s + x.amount; }, 0))}원</span></div>
+          {a.map(function(x, i) { return Row(x, i, g); })}
+        </div>
+      );
+    });
+  }
+  return (
+    <div className="mbg" onClick={onClose}>
+      <div className="mbox fa-box" style={{maxWidth:900}} onClick={function(e){ e.stopPropagation(); }}>
+        <div className="mh" style={{position:'sticky',top:0,background:'#fff',zIndex:2}}>
+          <span className="mht">📅 예상 수금 전체</span>
+          <span style={{display:'flex',gap:6,flexShrink:0}}><XlsBtn onClick={exp} /><button className="mc" onClick={onClose}>×</button></span>
+        </div>
+        <div className="mb">
+          <div style={{display:'flex',marginBottom:12}}><SummaryBox label={'전체 합계 · ' + d.n + '건'} value={fmtN(d.total) + '원'} tone={TONE_COLLECT} sub="중지 제외 · 입력이 없으면 종료일에 미수 전액" /></div>
+          {d.over.n > 0 && <div className="al al-i">예상 수금 입력이 미수보다 많은 프로젝트가 {d.over.n}건 있어요(+{fmtN(d.over.sum)}원). 입력한 금액 그대로 합산했어요.</div>}
+          {d.groups.map(function(g) {
+            var stop = g.key === 'stop', open = !stop || stopOpen;
+            var head = <><span>{stop ? (stopOpen ? '▾ ' : '▸ ') : ''}{g.label} <span className={'badge ' + (g.key === 'past' && g.rows.length ? 'br' : 'bgr')}>{g.rows.length}건</span></span><span className="num">{fmtN(g.sum)}원</span></>;
+            return (
+              <div key={g.key} className="fa-g" data-g={g.key} style={stop ? {opacity:0.75} : undefined}>
+                {stop ? <button type="button" className="fa-h" style={{cursor:'pointer'}} aria-expanded={stopOpen} onClick={function(){ setStopOpen(!stopOpen); }}>{head}</button> : <div className="fa-h">{head}</div>}
+                {open && (g.rows.length === 0 ? <div className="dnone" style={{padding:'6px 12px'}}>없음</div> : Rows(g))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── 예상 수금일 입력 창 ──
 function ExpectedModal({ item, projects, presetPid, onClose, onSaved }) {
   var isNew = !item || !item.id;
@@ -1062,8 +1239,9 @@ function PerfView({ user }) {
   var [loading, setLoading] = useState(true);
   var [loadErr, setLoadErr] = useState('');
   var [year, setYear] = useState(String(new Date().getFullYear()));
-  var [modal, setModal] = useState(null);       // {kind:'col'|'exp'|'vendor'|'contract'|'expected'|'pf', item, ...}
+  var [modal, setModal] = useState(null);       // {kind:'col'|'exp'|'vendor'|'contract'|'outc'|'expected'|'pf', item, ...}
   var [detailPid, setDetailPid] = useState(null);
+  var [fcAllOpen, setFcAllOpen] = useState(false);     // 예상 수금 전체 보기 창
   var [vendorOpen, setVendorOpen] = useState(false);   // 외주처 관리 창(입력 창 위에 겹쳐 열림 — 입력 중인 값 유지)
 
   // ── 세금계산서·매칭 상태 ──
@@ -1398,9 +1576,9 @@ function PerfView({ user }) {
       var rows = [];
       checks.forEach(function(g) {
         if (g.cols) g.cols.forEach(function(c) { var p = projectById.get(c.project_id); rows.push([g.label, p ? p.name : '-', p ? (p.client||'') : '', fmtD(c.collected_at), c.amount]); });
-        else g.items.forEach(function(r) { rows.push([g.label, r.p.name, r.p.client || '', r.p.status || '', r.unpaid]); });
+        else g.items.forEach(function(r) { rows.push([g.label, r.p.name, r.p.client || '', r.p.status || '', g.out ? r.out : r.unpaid]); });
       });
-      exportXlsx('확인필요', ['항목','프로젝트','발주처','상태/일자','금액(미수·수금)'], rows);
+      exportXlsx('확인필요', ['항목','프로젝트','발주처','상태/일자','금액(미수·수금·외주지급)'], rows);
     }
     return (
       <div>
@@ -1422,7 +1600,9 @@ function PerfView({ user }) {
             var ym = i === 0 ? thisYm : nextYm;
             return (
               <div key={ym} className="card" style={{marginBottom:0}}>
-                <div className="sh"><span className="st">{i === 0 ? '이번 달' : '다음 달'} 예상 수금 ({ym})</span><b className="num" style={{color:'#15803d'}}>{fmtN(f.total)}원</b></div>
+                <button type="button" className="fc-head" title="지난 미수 · 이후 예상 수금까지 모두 보기" onClick={function(){ setFcAllOpen(true); }}>
+                  <span><span className="st nw">{i === 0 ? '이번 달' : '다음 달'} 예상 수금 ({ym})</span><span className="fc-more">전체 보기 ›</span></span><b className="num" style={{color:'#15803d',marginLeft:'auto'}}>{fmtN(f.total)}원</b>
+                </button>
                 {f.manual.length + f.auto.length === 0 ? <div style={{fontSize:12,color:'#94a3b8'}}>없음</div> : (
                   <div className="fc-grid">
                     {f.manual.map(function(e) { var p = projectById.get(e.project_id); var mid = fmtD(e.expected_date) + ' · 입력' + (e.memo ? ' · ' + e.memo : ''); return (
@@ -1457,7 +1637,7 @@ function PerfView({ user }) {
                         <tr key={r.p.id} style={{cursor:'pointer'}} onClick={function(){ openDetail(r.p.id); }}>
                           <td className="lc"><ProjCell p={r.p} /></td><td className="tc" style={{fontSize:11}}>{r.p.status || '-'}</td>
                           <td className="nw" style={{fontSize:11,color:'#64748b'}}>PM {uName(r.p.pm_id)} · 종료 {fmtD(r.p.end_date)}</td>
-                          <td className="tr" style={{fontSize:11}}>계약 {fmtN(r.contract)} · 미수 {money(r.unpaid)}</td>
+                          <td className="tr" style={{fontSize:11}}>{g.out ? <>외주 지급 {money(r.out)}</> : <>계약 {fmtN(r.contract)} · 미수 {money(r.unpaid)}</>}</td>
                         </tr>
                       ); })}
                     </tbody></table>
@@ -1635,10 +1815,10 @@ function PerfView({ user }) {
                 <div className="drow tot"><span>미수</span>{r.contract > 0 ? money(r.unpaid, r.unpaid < 0 ? '#dc2626' : '#7c3aed') : <span style={{color:'#94a3b8'}}>계약금액 없음</span>}</div>
               </div>
               <div className="dsec">
-                <div className="dsec-h"><span>💸 나갈 돈</span></div>
-                <div className="drow"><span>외주계약</span><b>{fmtN(r.expOut)}</b></div>
+                <div className="dsec-h"><span>💸 나갈 돈</span><span><button className="btn btn-s btn-sm" onClick={function(){ setModal({ kind:'outc', row:r }); }}>외주계약 {r.expOut > 0 ? '수정' : '입력'}</button></span></div>
+                <div className="drow"><span>외주계약</span>{r.outMissing ? <b style={{color:'#b45309'}}>미입력</b> : <b>{fmtN(r.expOut)}</b>}</div>
                 <div className="drow"><span>외주 지급</span><span>{fmtN(r.out)}</span></div>
-                <div className="drow"><span>지급할 외주비</span>{money(r.outLeft, r.outLeft < 0 ? '#dc2626' : undefined)}</div>
+                <div className="drow"><span>지급할 {expLabel('outsource')}</span>{r.outMissing ? <span style={{color:'#b45309'}}>외주계약 미입력</span> : money(r.outLeft, r.outLeft < 0 ? '#dc2626' : undefined)}</div>
                 <div className="drow"><span>{expLabel('other')}</span><span>{fmtN(r.other)}</span></div>
                 <div className="drow tot"><span>순수익(누적)</span>{money(r.net)}</div>
               </div>
@@ -2775,12 +2955,14 @@ function PerfView({ user }) {
         );
       })()}
 
+      {fcAllOpen && <ForecastModal ledger={ledger} expectedCols={expectedCols} onOpen={openDetail} onClose={function(){ setFcAllOpen(false); }} />}
       {detailPid && ProjectDetail()}
       {modal && modal.kind === 'col' && <ColModal item={modal.item} projects={projects} onClose={closeModal} onSaved={savedModal} />}
       {modal && modal.kind === 'exp' && <ExpenseModal item={modal.item} projects={projects} vendors={vendors} purchaseInvoices={purchaseInvoices} linkedInvIds={linkedInvIds}
         canTax={canTax} onClose={closeModal} onSaved={savedModal} onVendors={function(){ setVendorOpen(true); }} />}
       {vendorOpen && <VendorModal vendors={vendors} onClose={function(){ setVendorOpen(false); }} onChanged={load} />}
       {modal && modal.kind === 'contract' && <ContractModal project={modal.project} contract={modal.contract} onClose={closeModal} onSaved={savedModal} />}
+      {modal && modal.kind === 'outc' && <OutContractModal row={modal.row} onClose={closeModal} onSaved={savedModal} />}
       {modal && modal.kind === 'expected' && <ExpectedModal item={modal.item} presetPid={modal.pid} projects={projects} onClose={closeModal} onSaved={savedModal} />}
       {modal && modal.kind === 'pf' && <PerfModal projects={projects} users={users} year={Number(year)} editItem={modal.item} onClose={closeModal} onSaved={savedModal} />}
     </div>
