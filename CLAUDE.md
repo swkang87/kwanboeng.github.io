@@ -868,6 +868,11 @@
 - 글꼴은 나눔고딕 고정(표지 글꼴 선택 숨김). PC(맑은 고딕·FreeType 2.13)와 글자 테두리 픽셀만 조금 다르다(사진·배치·쪽수·슬라이드 수는 같음).
 - 화이트라벨 한계: 엔진 안 PPTX 작성자·State 기본 발주처는 엔진 값 그대로(엔진 무수정 원칙) — 화면 기본값은 config 로 덮는다. 백업 `backup/*_20261109*`.
 
+### ND갈피 1.0.10 — 화면 크기 · 탭 고정 · 새 아이콘 · 어두운 화면 · 줄 간격 · 압축 한 겹 (2026-12-24, 웹 = galpi/1.0.10 · latest.json · index.html · icon.png)
+- 보기 설정 셋(화면 크기 100/115/125/150 · 화면 색 밝게/어둡게/Windows 따르기 · 줄 간격)은 **이 PC 저장**(조직 설정 아님, 두 창 공통). 화면 크기 = WebView2 확대, 색 = files.css 변수(새 규칙에 색을 바로 쓰지 말 것).
+  탭 고정 = 고정한 폴더 기억, 왼쪽 즐겨찾기·사용자 폴더를 누를 때만 그 고정 탭으로 넘어감. 압축 맨 위가 폴더 하나뿐이면 그 폴더를 풀 위치에 바로. 아이콘 원본 = desktop-app `branding/galpi/*.svg`(직접 그림), `scripts/make-galpi-icon.py` 로 다시 만듦.
+- 관보ERP 는 올리지 않음(ND갈피 아이콘이 박힌 곳 없음). 보고서 = 저장소 밖 `security-fix/report_desktop.md` 「19단계」, 캡처 `security-fix/report_galpi_1.0.10/`. 시험 t19 16/16 · 배포형 t1ui 15/15. 백업 `backup/CLAUDE_20261224.md` · 저장소 밖 `kbsys/backup/galpi_1.0.9/`.
+
 ### ND갈피 1.0.9 — 내 도장: 등록 · PDF 도장 찍기 · 날인 기록 (2026-12-07, 웹 = galpi/1.0.9 · latest.json · galpi/index.html)
 - 일반 기능(회사 값 없음 · 비밀번호 없음): 「도구 ▾ → 내 도장」(설정 창에서도) = 도장 그림(PNG · JPG · BMP) 등록 — 흰 배경 투명화 슬라이더 · 자동/직접 자르기 · 이름 · 긴 변 mm(기본 18), PDF 오른쪽 클릭 「도장 찍기」 = 미리 보기 창에서 놓기 · 끌기 · 크기 · 모든 쪽 같은 자리 · Ctrl+Z → 같은 폴더 「원본이름_날인.pdf」(원본 그대로, 실행 취소 기록).
   암호 · 편집 제한 · 손상 PDF = 「이 PDF에는 도장을 찍을 수 없어요」. 설정 `files.tools.stamp { enabled, defaultMm, logMax }`. 화면 `explorer/ui/files/stamp.js` · 보관 `explorer/src/stamp.rs`(desktop-app).
