@@ -21,7 +21,7 @@
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
   - 10차(2026-12-10): `bid`(관리포털 「입찰관리」 — 공고 목록·검토·직접 등록·수집 현황·설정·고래 대조, 입찰 알림 받기. 기본 admin + 관리팀. DB bid_* 표 정책·함수와 화면 PORTAL_PAGES `bd` 가 같은 키. 「지금 수집」·출처별 수동 수집은 관리자만 — 함수가 role admin 확인)
-  - 10차(2026-12-10): `home_manage`(홈 대시보드 — 다른 직원 출장 등록·해제, 남이 만든 투표 마감·삭제·후보 삭제. 기본 admin + 관리팀. 본인 출장·본인 투표는 직원 누구나. HomeData `isAdminTeam`·`canEdit`·`canManage` 가 이 키)
+  - 10차(2026-12-10): `home_manage`(홈 — 남이 만든 투표 마감·삭제·후보 삭제, 사무실 자리 배치 `office_layouts` 쓰기, 「오늘 사무실」 시험 공개(STAGE manage). 기본 admin + 관리팀. 직원 상태(외근·출장·회의)는 2026-12-24 부터 직원 누구나 서로 바꿈, 본인 투표는 직원 누구나. HomeData `isAdminTeam`·`canEdit`·`canManage` 가 이 키)
   - 9차(2026-12-10): `project_archive`(공정관리 「과거 용역」 대장 — 계약금액·확인 메모 보기, 추가·수정·삭제, 기록 보기. 기본 admin + 관리팀. DB 표 정책과 화면 `PROJECT_ARCHIVE.EDIT_PERM` 이 같은 키. 목록·검색은 내부 직원 누구나 — 함수 `project_archive_list()`)
   - 8차(2026-12-09): `contrib_admin`(업무관리 「내 용역」 기여도 관리부 — 모든 값 보기·최종 입력·확정(수금관리 기여율 반영)·이익·기록·기간 설정. 기본 admin + 관리팀. 확정 해제는 관리자 고정 규칙)
   - 7차(2026-12-04): `project_no`(용역 관리번호·계약일 고치기 — 기본 admin + 관리팀. DB 트리거 `projects_mgmt_guard_trg` 와 화면 `MgmtNoFields` 가 같은 키. 번호 받기 자체는 내부 직원 누구나 — 함수가 줌)
@@ -113,6 +113,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.54.0 · 2026-12-24 · 홈 「🏢 오늘 사무실」(office-view.js — 사무실 그림 + 이름표 · 휴대폰은 팀별 목록) · 상태 외근·회의 추가, 직원 누구나 서로 바꿈 · 변경 기록 = 근무시간 중 것만, 직원 누구나 봄 · 자리 배치 = DB office_layouts · config OFFICE_VIEW(관보ERP 앱·휴대폰에만, 지금은 관리팀만 STAGE manage)
   - 2.53.0 · 2026-12-23 · 수금관리 [외주계약·지급 입력/수정] 창에 「시스템 전에 지급한 외주비」 칸(contracts.prior_outsource, 기수금의 짝 — 지급할 외주비에서만 빼고 그해 지급·순수익·실적에는 안 넣음)
   - 2.52.0 · 2026-12-23 · 수금관리 예상 수금(카드·전체 보기 창·엑셀) = 받을 돈 − 아직 안 나간 외주비(외주계약 − 외주지급), 뺀 내역을 작은 글씨로 함께 보임 · 현황 「받을 돈(미수 합계)」은 그대로
   - 2.51.0 · 2026-12-23 · 수금관리 현황 — 예상 수금 카드 제목 「전체 보기 ›」 = 지난 미수·이번 달·이후(월별)·날짜 미정·중지(참고) 창 + 엑셀 · 상세 창 「나갈 돈」 [외주계약 입력/수정](contracts.expected_outsource 한 칸만) · 외주계약이 비었는데 외주비가 나간 건 = 「외주계약 미입력」(확인 필요에 따로 묶음)
@@ -271,6 +272,14 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 홈 「오늘 사무실」 — 사무실 그림 + 상태 바꾸기 + 변경 기록 (2026-12-24, v2.54.0, sysbar.js `?v=2026122401`)
+- ⚠ **운영 DB 적용 전이면 main 에 합치지 말 것**(적용 여부·순서 = `docs/office-view/report.md`). 적용하고 합치면 이 줄을 지운다.
+- **화면 = office-view.js**(Babel 없음, `OfficeView.mount(el, { data: HomeData, mode:'scene'|'list' })` → destroy). home.html `OfficeSection` 이 config **`OFFICE_VIEW`**(ENABLED · SHOW_ON app/mobile/web · STAGE manage/all) 조건에 맞을 때만 home-data.js·office-view.js 를 부른다. 협력업체는 늘 안 보임. 두 파일을 고치면 home.html `OFFICE_V` 를 올릴 것.
+  방·벽·가구·자리·직원 연결은 코드에 없고 전부 DB **`office_layouts.layout`**(모양 = `docs/home-data-contract.md` 「자리 배치」, 좌표 원본 `docs/office-view/layout.json`). 배치가 없거나 그리다 실패하면 목록으로 대신함. 자리 없는 직원 = 「자리 미배정」 줄, 사람 바뀌면 `db/06_link_seats.sql`(이름은 저장소에 적지 않음).
+- **상태**: office · meet · out · trip(휴가는 연차관리에서만). 휴가 시간 중 > 회의·외근·출장 > 사무실, 복귀 시각이 지나면 사무실, 복귀 시각 없는 외근·회의는 그날만. 판정 = DB `home_today_at` 한 곳(화면에서 다시 계산하지 말 것).
+- **변경 기록 `staff_status_log`** = 근무시간(DB **`app_settings.work_hours`** — start 이상 end 미만 · days 1=월) 중에 바뀐 것만 트리거가 남기고 내부 직원 누구나 봄. 공휴일은 구분하지 않음(평일이면 남음). **접속·출근 시각은 모으지 않는다**(승우 결정).
+- 시험·SQL·보고서 = `docs/office-view/`(저장소가 공개라 직원 이름·id 를 적지 않는다).
 
 ### 수금관리 — 예상 수금 전체 보기 + 외주계약 바로 입력 (2026-12-23, v2.51.0, sysbar.js `?v=2026122301`)
 - **예상 수금 계산 = admin-perf.html `forecastItems` 한 곳**(입력 = 완료 전 `expected_collections`, 자동 = 종료일 · 미수 전액, 입력이 있는 프로젝트는 자동에서 뺌). 카드 = `forecastMonth`(숫자 규칙 예전 그대로), 전체 보기 창 = `forecastAll` → `ForecastModal`.

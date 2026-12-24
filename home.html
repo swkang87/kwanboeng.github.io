@@ -84,7 +84,7 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026122303"></script>
+<script src="sysbar.js?v=2026122401"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -839,6 +839,50 @@ function CalendarView({user,teamName}){
 }
 
 // ═══════════════════════════════════════════════════════
+// 오늘 사무실 (office-view.js) — config OFFICE_VIEW 조건에 맞을 때만 스크립트를 불러온다
+// ═══════════════════════════════════════════════════════
+const OFFICE_V='2026122401';
+const OV_CFG=APP_CONFIG.OFFICE_VIEW||{};
+function officeShown(user,mobile){
+  if(!OV_CFG.ENABLED||!user||user.role==='contractor')return false;
+  const where=mobile?'mobile':(Sysbar.isEmbed()?'app':'web');
+  if((OV_CFG.SHOW_ON||[]).indexOf(where)<0)return false;
+  return OV_CFG.STAGE==='all'||Sysbar.can('home_manage');
+}
+const _ovJs={};
+function loadJs(src){
+  if(!_ovJs[src])_ovJs[src]=new Promise((ok,no)=>{
+    const s=document.createElement('script');
+    s.src=src+'?v='+OFFICE_V;s.onload=ok;
+    s.onerror=()=>{delete _ovJs[src];no(new Error('화면을 불러오지 못했습니다. 새로고침해 주세요.'));};
+    document.head.appendChild(s);
+  });
+  return _ovJs[src];
+}
+function OfficeSection({mobile}){
+  const box=React.useRef(null);
+  const [err,setErr]=useState('');
+  useEffect(()=>{
+    let alive=true,destroy=null;
+    setErr('');
+    Promise.all([loadJs('home-data.js'),loadJs('office-view.js')]).then(()=>{
+      if(!alive)return;
+      HomeDataHost.useClient(sb);
+      destroy=OfficeView.mount(box.current,{data:HomeData,mode:mobile?'list':'scene'});
+    }).catch(e=>{if(alive)setErr(e.message);});
+    return()=>{alive=false;if(destroy)destroy();};
+  },[mobile]);
+  return(
+    <div>
+      <div className="sec-title">🏢 오늘 사무실</div>
+      {err&&<div className="empty">{err}</div>}
+      <div ref={box}/>
+      <div className="divider"/>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════
 // App
 // ═══════════════════════════════════════════════════════
 const SysBar=Sysbar.createComponent(React);
@@ -871,6 +915,12 @@ function App(){
     Sysbar.loadPerms(sb).then(()=>{if(alive)setPermTick(t=>t+1);});
     return()=>{alive=false;};
   },[user?user.id:null]);
+  const [mobile,setMobile]=useState(()=>Sysbar.isMobile());
+  useEffect(()=>{
+    const f=()=>setMobile(Sysbar.isMobile());
+    window.addEventListener('resize',f);
+    return()=>window.removeEventListener('resize',f);
+  },[]);
   const [readIds,setReadIds]=useState(new Set());
   const [unread,setUnread]=useState(0);
   // 연차 결재 대기 — DB my_pending_approvals(왼쪽 메뉴 숫자와 같은 값, sysbar 가 1분 캐시). 역할 판정은 함수가 한다
@@ -973,6 +1023,7 @@ function App(){
             ))}
           </div>
         )}
+        {officeShown(user,mobile)&&<OfficeSection mobile={mobile}/>}
         <div className="sec-title">
           📢 공지사항
           {unread>0&&<span style={{background:'#ef4444',color:'#fff',fontSize:10,fontWeight:800,padding:'1px 7px',borderRadius:10}}>{unread}개 안 읽음</span>}

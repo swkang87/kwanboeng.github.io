@@ -16,9 +16,12 @@
 | `getPrefs()` | `{ theme:'light'\|'dark', greeting:{ title, subtitle }, cards:[{ id:'greeting'\|'weather'\|'today'\|'calendar'\|'notice'\|'poll', order, width:'half'\|'full', height:'compact'\|'normal'\|'tall', hidden }] }` (저장된 것이 없으면 기본값) |
 | `savePrefs(prefs)` | `prefs` |
 | `getWeather()` | `{ label, updatedAt, current:{ temp, sky, icon }, hourly:[{ time, temp, sky, icon, pop }], error }` — icon: `'clear'\|'partly'\|'cloudy'\|'rain'\|'snow'\|'sleet'\|'shower'` |
-| `getToday()` | `{ date, staff:[{ id, name, team, status:'office'\|'trip'\|'leave', destination, returnAt, leaveType, updatedByName, updatedAt, canEdit }] }` |
+| `getToday()` | `{ date, staff:[{ id, name, team, position, status:'office'\|'meet'\|'out'\|'trip'\|'leave', destination, returnAt, leaveType, leaveFrom, leaveTo, leaveActive, updatedByName, updatedAt, canEdit }] }` |
 | `setTrip(userId, { destination, returnAt })` | staff 한 명 |
 | `clearTrip(userId)` | staff 한 명 |
+| `setStatus(userId, { status:'office'\|'meet'\|'out'\|'trip', destination, returnAt })` | staff 한 명 (2026-12-24) |
+| `getStatusLog(userId, date)` | `[{ id, userId, status, destination, returnAt, changedById, changedByName, changedAt }]` 최신순 (2026-12-24) |
+| `getOfficeLayout()` | 자리 배치 `layout` 또는 `null` — 아래 「자리 배치」 (2026-12-24) |
 | `getEvents(fromDate, toDate)` | `[{ id, title, date, startTime, endTime, allDay }]` (날짜 `'YYYY-MM-DD'`) |
 | `getNotices(limit)` | `[{ id, title, createdAt, authorName }]` |
 | `listPolls()` | `[{ id, title, date, closed, createdByName, canManage, totalVotes, myOptionId, options:[{ id, title, votes }] }]` |
@@ -38,9 +41,12 @@
   받지 못한 개별 값은 `null`(만들어 넣지 않음). 받기에 실패했지만 6시간 안의 캐시가 있으면 그 값 + `error: '최신 날씨를 받지 못해 HH:mm 기준 정보입니다.'`.
   `current` = 초단기실황(기온·강수형태) + 초단기예보(하늘), `hourly` = 단기예보(다음 정시부터 최대 24개, `pop` = 강수확률 %). `sky` = 한국어 글자(맑음·구름많음·흐림·비·눈 …).
 - **getToday**: 대상 = 연차관리와 같은 사람(직원·팀장, 재직, 연차 대상 — 관리자 계정·협력업체 제외). `leave` = 오늘이 든 승인(팀장 승인 포함) 연차·공가.
-  연차가 출장보다 앞선다. 출장의 `returnAt` 이 지나면 `office` 로 보인다. `leaveType` = `'연차'` · `'공가'`, 시간 단위면 `'연차 09:00~13:00'`.
-  `destination`·`returnAt` 은 출장일 때만 값이 있다. `canEdit` = 본인이거나 관리 권한(`home_manage`).
+  상태값 `meet`(회의)·`out`(외근)이 2026-12-24 에 더해졌다. 휴가 시간 중 > 회의·외근·출장 > 사무실. `returnAt` 이 지나면 `office`, `returnAt` 없는 회의·외근은 바꾼 그날(한국 날짜)만. 상태를 넣은 적 없으면 `office`.
+  `leaveType` = 종류 이름만(`'연차'` · `'반차'` · `'반반차'` · `'공가'`) — 시간은 붙지 않는다. 시간 단위 휴가의 시각은 `leaveFrom`·`leaveTo`(`'HH:mm'`, 종일이면 `null`), 지금 휴가 중이면 `leaveActive: true`.
+  그래서 반차 시간 전에는 `status: 'office'` + `leaveFrom` 이 온다. `destination`·`returnAt` 은 회의·외근·출장일 때만 값이 있다. `position` = 직급(없으면 `''`). `canEdit` = 내부 직원이면 늘 `true`.
 - **setTrip** 의 `returnAt`: `null` · `Date` · ISO 글자 · `'YYYY-MM-DDTHH:mm'`(한국시간) · `'HH:mm'`(오늘 한국시간)을 받는다. `destination` 은 100자까지, 비워도 된다.
+- **setStatus**: 내부 직원은 누구나 다른 직원 상태를 바꾼다. `returnAt` 형식은 setTrip 과 같고 지난 시각은 거부, 출장(`trip`)은 `returnAt` 필수. 휴가는 연차관리에서만 바뀐다.
+- **getStatusLog**: `date` 를 비우면 오늘. 근무시간(DB `app_settings.work_hours`) 중에 바뀐 것만 남는다 — 그 밖의 시간에도 상태는 바뀐다. 접속·출근 시각은 어디에도 모으지 않는다.
 - **getEvents** = 회사 일정(`company_events`, 기존 홈 달력의 「회사 일정」과 같은 표). 시간 칸이 없어 늘 `allDay: true`, `startTime`·`endTime` = `null`.
   여러 날 일정은 범위 안 **날마다 한 줄**(`id = '일정id:날짜'`), 하루 일정은 `id = '일정id'`(글자). 범위는 400일까지.
 - **getNotices**: 고정 공지 먼저, 그다음 최신순. `limit` 기본 5, 최대 50.
@@ -48,7 +54,8 @@
   후보는 투표당 2~20개, 같은 이름(대소문자·앞뒤 공백 무시) 불가. 마감된 투표는 다시 열 수 없다.
 - **isAdminTeam / canManage / canEdit** 은 화면 표시용이다. 실제 차단은 DB(RLS·트리거)가 한다.
   isAdminTeam = 권한 키 `home_manage`(기본 관리자 + 관리팀, 시스템 → 권한 탭에서 사람·부서별로 바꿀 수 있음).
-- **subscribe**: 출장 상태·투표는 실시간(Supabase Realtime). 공지·회사 일정·연차는 실시간이 아니다 — 날짜가 바뀔 때 `today`·`event`·`poll`,
+- **subscribe**: 직원 상태·연차 승인/취소(표 `home_signals`)·투표는 실시간(Supabase Realtime). 휴가 시작·끝과 복귀 시각에는 `getToday` 응답의 `nextChange` 1.5초 뒤 `today` 를 보낸다(getToday 를 한 번 부른 뒤부터).
+  공지·회사 일정은 실시간이 아니다 — 날짜가 바뀔 때 `today`·`event`·`poll`,
   화면을 5분 넘게 가렸다가 다시 볼 때 다섯 가지 모두, 날씨는 30분마다 `weather` 를 보낸다. 같은 종류가 몰리면 0.25초에 한 번으로 묶는다.
 
 ## 화면을 붙이는 쪽(home.html)만 쓰는 것 — 규격 밖
@@ -63,11 +70,26 @@
 | 무엇 | 어디 |
 |---|---|
 | 홈 설정 | 표 `home_prefs`(본인만 읽기·쓰기) |
-| 출장 상태 | 표 `staff_status`(직원 전원 읽기, 쓰기 = 본인 또는 `home_manage`) + 기록 `staff_status_log`(추가만) |
+| 직원 상태 | 표 `staff_status`(내부 직원 누구나 읽기·쓰기, 대상 = 재직 직원) + 기록 `staff_status_log`(내부 직원 누구나 읽기, 근무시간 중 변경만 트리거가 추가) |
+| 자리 배치 | 표 `office_layouts`(읽기 = 내부 직원, 쓰기 = `home_manage`, 사용 중 한 벌 `is_active`) |
 | 투표 | 표 `polls` · `poll_options` · `poll_votes`(계정당 한 표, 마감 뒤 투표·후보 추가·삭제 거부) |
 | 조회 함수 | `home_me()` · `home_today(p_user)` · `home_polls(p_id)` · `home_poll_create(...)` |
 | 날씨 | Edge Function `weather`(캐시 표 `weather_cache`, 30분) — 키·계정 위치는 `docs/home-dashboard-keys.md` |
 | 화면 쪽 설정 | `config.js` `WEATHER { label, nx, ny }`(기상청 격자) |
+
+## 자리 배치 (`office_layouts.layout`)
+
+`office-view.js` 가 그대로 그린다. 좌표 단위는 바닥 칸(X 가로 · Y 앞뒤 · Z 높이). 본보기 = `docs/office-view/layout.json`(직원 연결은 비어 있음).
+
+| 칸 | 내용 |
+|---|---|
+| `view` | `{ width, height, scale, cy, cz, ox, oy, squeezeTo, squeeze }` 화면 변환(X 가 squeezeTo 보다 작은 쪽은 가로 squeeze 배) |
+| `palette` | 색 이름 → `[윗면, 앞면]` |
+| `zones` | `[{ name, color(옷 색), top(책상 색), leg, hutch }]` |
+| `ops` | 바닥·벽·가구 도형 — `['box',x,y,z,w,d,h,색,순서]` · `['wallX',x,y0,y1,두께,높이,색,순서]` · `['wallY',y,x0,x1,두께,높이,색,순서]` · `['rug',[x,y,w,d],색,투명도]` · `['face',순서,[[x,y,z]…],색]` · `['circ',순서,[x,y,z],dx,dy,r,색]` |
+| `rooms` | 방 이름표 `[[글자, x, y]]` |
+| `meeting` | `{ name, chairs:[[x, y, 'E'\|'W']] }` 회의 중인 사람이 앉는 의자(모자라면 자기 자리에 「회의 중」) |
+| `seats` | `[{ seatId, zone, desk:[x,y,w,d], chair:[x,y] 또는 null, userId, avatar:'a'\|'b' }]` |
 
 ## 직원 납품물(home-dashboard/) 반영 절차
 

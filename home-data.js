@@ -16,7 +16,7 @@
   'use strict';
 
   var CFG = global.APP_CONFIG || {};
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var CARD_IDS = ['greeting', 'weather', 'today', 'calendar', 'notice', 'poll'];
   var WIDTHS = ['half', 'full'];
   var HEIGHTS = ['compact', 'normal', 'tall'];
@@ -187,16 +187,26 @@
   // ── 오늘(출장·연차) ────────────────────────────────────────
   function mapStaff(s) {
     return {
-      id: s.id, name: s.name || '', team: s.team || '',
+      id: s.id, name: s.name || '', team: s.team || '', position: s.position || '',
       status: s.status, destination: s.destination || null, returnAt: isoK(s.returnAt),
-      leaveType: s.leaveType || null, updatedByName: s.updatedByName || null, updatedAt: isoK(s.updatedAt),
+      leaveType: s.leaveType || null, leaveFrom: s.leaveFrom || null, leaveTo: s.leaveTo || null, leaveActive: s.leaveActive === true,
+      updatedByName: s.updatedByName || null, updatedAt: isoK(s.updatedAt),
       canEdit: s.canEdit === true,
     };
+  }
+  // 다음에 바뀌는 시각(휴가 시작·끝 · 복귀 · 자정) — 살아 있는 구독마다 그 시각 1.5초 뒤 'today' 를 보낸다
+  var _nextAt = 0, _nextSubs = [];
+  function setNext(iso) {
+    var t = iso ? Date.parse(iso) : NaN;
+    if (isNaN(t)) _nextAt = 0;
+    else _nextAt = t > Date.now() ? t : Date.now() + 30e3;   // PC 시계가 빨라 이미 지난 값이면 잇달아 묻지 않게 30초 뒤
+    _nextSubs.forEach(function (f) { f(); });
   }
   function getToday() {
     return needLogin() || sb().rpc('home_today')
       .then(unwrap('오늘 현황을 불러오지 못했습니다.'))
       .then(function (d) {
+        setNext(d.nextChange);
         return { date: d.date, staff: (d.staff || []).map(mapStaff) };
       }, guard('오늘 현황을 불러오지 못했습니다.'));
   }
@@ -237,6 +247,49 @@
   }
   function clearTrip(userId) {
     return writeStatus(userId, { status: 'office', destination: null, return_at: null }, '출장을 해제하지 못했습니다.');
+  }
+
+  // 상태 바꾸기(내부 직원 누구나) — status: 'office' · 'meet' · 'out' · 'trip'. 휴가는 연차관리에서만
+  function setStatus(userId, info) {
+    info = info || {};
+    var st = info.status;
+    if (st === 'leave') return fail('휴가는 연차관리에서만 바꿀 수 있습니다.');
+    if (['office', 'meet', 'out', 'trip'].indexOf(st) < 0) return fail('상태를 골라 주세요.');
+    var r = st === 'office' ? { ok: true, v: null } : normReturnAt(info.returnAt);
+    if (!r.ok) return fail('복귀 예정 시각 형식이 올바르지 않습니다.');
+    if (st === 'trip' && !r.v) return fail('출장은 복귀 예정 날짜와 시각을 넣어 주세요.');
+    if (r.v && Date.parse(r.v) <= Date.now()) return fail('복귀 예정은 지금보다 뒤여야 합니다.');
+    return writeStatus(userId, { status: st, destination: st === 'office' ? null : (str(info.destination) || null), return_at: r.v }, '상태를 저장하지 못했습니다.');
+  }
+  // 그날(한국 날짜, 기본 오늘) 상태 변경 기록 — 최신순. 근무시간 중에 바뀐 것만 DB 가 남긴다
+  function getStatusLog(userId, date) {
+    var d = date || todayK();
+    if (!userId) return fail('직원을 골라 주세요.');
+    if (!isYmd(d)) return fail('날짜가 올바르지 않습니다.');
+    var msg = '변경 기록을 불러오지 못했습니다.';
+    return needLogin() || sb().from('staff_status_log').select('id,user_id,status,destination,return_at,changed_by,changed_at').eq('user_id', userId)
+      .gte('changed_at', d + 'T00:00:00+09:00').lt('changed_at', addDays(d, 1) + 'T00:00:00+09:00').order('changed_at', { ascending: false }).limit(100)
+      .then(unwrap(msg))
+      .then(function (rows) {
+        rows = rows || [];
+        var ids = rows.map(function (r) { return r.changed_by; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+        var names = ids.length
+          ? sb().from('users').select('id,name').in('id', ids).then(function (r) { return r.data || []; }, function () { return []; })
+          : Promise.resolve([]);
+        return names.then(function (us) {
+          var m = {}; us.forEach(function (u) { m[u.id] = u.name; });
+          return rows.map(function (r) {
+            return { id: r.id, userId: r.user_id, status: r.status, destination: r.destination || null, returnAt: isoK(r.return_at),
+              changedById: r.changed_by || null, changedByName: m[r.changed_by] || null, changedAt: isoK(r.changed_at) };
+          });
+        });
+      }, guard(msg));
+  }
+  // 사무실 자리 배치(사용 중인 한 벌) 또는 null
+  function getOfficeLayout() {
+    var msg = '자리 배치를 불러오지 못했습니다.';
+    return needLogin() || sb().from('office_layouts').select('layout').eq('is_active', true).maybeSingle()
+      .then(unwrap(msg)).then(function (r) { return (r && r.layout) || null; }, guard(msg));
   }
 
   // ── 일정(회사 일정 company_events — 기존 홈 달력과 같은 표) ─────────
@@ -375,8 +428,9 @@
   }
 
   // ── 실시간 알림 ────────────────────────────────────────────
-  //   Realtime: staff_status → 'today', polls·poll_options·poll_votes → 'poll'(남의 표는 polls.updated_at 이 올라 알 수 있음).
-  //   공지·회사 일정·연차 표는 Realtime 에 넣지 않았다 → 날짜가 바뀔 때 'today'·'event', 화면을 5분 넘게 가렸다가 다시 볼 때 다섯 가지 모두,
+  //   Realtime: staff_status · home_signals(연차 승인·취소 신호) → 'today', polls·poll_options·poll_votes → 'poll'(남의 표는 polls.updated_at 이 올라 알 수 있음).
+  //   휴가 시작·끝 · 복귀 시각은 getToday 의 nextChange 로 맞춰 'today'.
+  //   공지·회사 일정 표는 Realtime 에 넣지 않았다 → 날짜가 바뀔 때 'today'·'event', 화면을 5분 넘게 가렸다가 다시 볼 때 다섯 가지 모두,
   //   날씨는 30분마다 'weather'.
   var _seq = 0;
   function subscribe(callback) {
@@ -395,6 +449,7 @@
         try { if (tok && c.realtime && c.realtime.setAuth) c.realtime.setAuth(tok); } catch (e) { /* 다음 토큰 갱신 때 */ }
         channel = c.channel('home-data-' + (++_seq) + '-' + Date.now())
           .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_status' }, function () { emit('today'); })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'home_signals' }, function () { emit('today'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'polls' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_options' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, function () { emit('poll'); })
@@ -406,6 +461,16 @@
       var d = todayK();
       if (d !== day) { day = d; emit('today'); emit('event'); emit('poll'); }
     }, 60e3);
+    var nextTimer = 0;
+    function armNext() {   // 한 번에 최대 6시간씩 끊어 다시 잰다(절전·긴 setTimeout 어긋남)
+      clearTimeout(nextTimer);
+      if (!alive || !_nextAt) return;
+      var at = _nextAt, wait = at + 1500 - Date.now();
+      nextTimer = setTimeout(function () {
+        if (Date.now() < at + 1500) armNext(); else emit('today');
+      }, Math.max(0, Math.min(wait, 6 * 3600e3)));
+    }
+    _nextSubs.push(armNext); armNext();
     var weatherTimer = setInterval(function () { emit('weather'); }, 30 * 60e3);
     var hiddenAt = 0;
     function onVis() {
@@ -417,7 +482,8 @@
     return function unsubscribe() {
       if (!alive) return;
       alive = false;
-      clearInterval(dayTimer); clearInterval(weatherTimer);
+      clearInterval(dayTimer); clearInterval(weatherTimer); clearTimeout(nextTimer);
+      _nextSubs = _nextSubs.filter(function (f) { return f !== armNext; });
       Object.keys(timers).forEach(function (k) { clearTimeout(timers[k]); });
       if (global.document) global.document.removeEventListener('visibilitychange', onVis);
       if (channel && c) { try { c.removeChannel(channel); } catch (e) { /* 이미 닫힘 */ } }
@@ -447,6 +513,7 @@
   global.HomeData = Object.freeze({
     getMe: wrap(getMe), getPrefs: wrap(getPrefs), savePrefs: wrap(savePrefs), getWeather: wrap(getWeather),
     getToday: wrap(getToday), setTrip: wrap(setTrip), clearTrip: wrap(clearTrip),
+    setStatus: wrap(setStatus), getStatusLog: wrap(getStatusLog), getOfficeLayout: wrap(getOfficeLayout),
     getEvents: wrap(getEvents), getNotices: wrap(getNotices),
     listPolls: wrap(listPolls), createPoll: wrap(createPoll), vote: wrap(vote), unvote: wrap(unvote),
     addOption: wrap(addOption), removeOption: wrap(removeOption), closePoll: wrap(closePoll), deletePoll: wrap(deletePoll),

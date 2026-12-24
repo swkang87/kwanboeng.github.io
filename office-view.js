@@ -1,0 +1,486 @@
+/**
+ * office-view.js — 「오늘 사무실」 (2026-12-24)
+ *
+ * window.OfficeView.mount(el, { data: HomeData, mode: 'scene' | 'list' }) → destroy()
+ *   scene = 사무실 그림 + 이름표 + 자리에 없는 사람(PC), list = 팀별 목록(휴대폰). 그림을 못 그리면 목록으로 대신한다.
+ *   data 는 docs/home-data-contract.md 의 HomeData(getMe · getToday · getOfficeLayout · setStatus · getStatusLog · subscribe)만 쓴다.
+ * 회사 값(방·벽·가구·구역·자리·직원 연결)은 전부 DB office_layouts.layout 에 있다 — 여기에는 그리는 방법만 둔다.
+ *   layout 모양은 docs/home-data-contract.md 「자리 배치」. 직원 글자는 textContent 로만 넣는다.
+ * Babel 없이 그대로 돈다(ES5 문법).
+ */
+(function (global) {
+  'use strict';
+
+  var doc = global.document;
+  var NS = 'http://www.w3.org/2000/svg';
+  // 이름, 글자색, 바탕색, 점 색
+  var ST = {
+    office: ['사무실', '#1E6B3E', '#E1F2E7', '#2FA35A'],
+    meet:   ['회의 중', '#2F3B4C', '#E3E8F0', '#5B6B82'],
+    out:    ['외근', '#A8420B', '#FCE8D9', '#E0702A'],
+    trip:   ['출장', '#1D46C8', '#E1E8FC', '#3B6BEA'],
+    leave:  ['휴가', '#6326C9', '#EEE5FC', '#8B5CF6'],
+  };
+  var KEYS = ['office', 'meet', 'out', 'trip', 'leave'];
+  var DARK = ['#4B5563', '#374151'];
+  var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+
+  var CSS = [
+    '.ov{position:relative;color:#1C1C1C;font-size:13px;display:flex;flex-direction:column;gap:12px}',
+    '.ov *{box-sizing:border-box}',
+    '.ov-top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:space-between}',
+    '.ov-date{font-size:12px;color:#5E5652}',
+    '.ov-chips{display:flex;flex-wrap:wrap;gap:6px}',
+    '.ov-chip{font-size:12.5px;padding:4px 11px;border-radius:16px}',
+    '.ov-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px}',
+    '.ov-scene{padding:8px 8px 12px;background:linear-gradient(#FBFAF8,#EFEAE6)}',
+    '.ov-scroll{overflow-x:auto}',
+    '.ov-stage{position:relative;min-width:900px}',
+    '.ov-stage svg{display:block;width:100%;height:auto}',
+    '.ov-lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:inherit;font-size:11.5px;line-height:14px;font-weight:500;white-space:nowrap;background:#fff;color:#1C1C1C;border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:1px 7px 2px;box-shadow:0 2px 6px rgba(40,30,30,.18);cursor:pointer}',
+    '.ov-lb.below{transform:translate(-50%,0)}',
+    '.ov-lb.away{border:1.5px dashed #8C8C8C;background:rgba(255,255,255,.92);color:#4A4A4A}',
+    '.ov-lb.sel{background:#2B4C7E;color:#fff}',
+    '.ov-tag{font-weight:700}',
+    '.ov-rl{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:#5A5F6A;letter-spacing:.02em;pointer-events:none;white-space:nowrap}',
+    '.ov-hint{padding:4px 8px 0;font-size:12px;color:#5E5652}',
+    '.ov-h{font-size:13.5px;font-weight:700;margin-bottom:8px}',
+    '.ov-h span{color:#5E5652;font-weight:500}',
+    '.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}',
+    '.ov-row{display:flex;align-items:flex-start;gap:8px;width:100%;padding:9px 12px;border:1px solid #E8E3DF;border-radius:10px;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}',
+    '.ov-row:hover{border-color:#c7d2fe}',
+    '.ov-row i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px}',
+    '.ov-row>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}',
+    '.ov-row b{font-size:13px}',
+    '.ov-row small{font-size:12.5px;color:#4A4440}',
+    '.ov button:focus-visible,.ov input:focus-visible{outline:2px solid #2B4C7E;outline-offset:1px}',
+    '.ov-btn{border:1px solid #D9D3CF;background:#fff;color:#1C1C1C;border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:38px}',
+    '.ov-btn:disabled{opacity:.45;cursor:not-allowed}',
+    '.ov-save{font-size:14px;font-weight:700;color:#fff;background:#2B4C7E;border:0;padding:10px 16px;min-height:42px}',
+    '.ov-err{color:#b91c1c;font-size:13px}',
+    '.ov-err:empty{display:none}',
+    '.ov-ov{position:fixed;inset:0;background:rgba(28,30,36,.38);z-index:900;display:flex;align-items:center;justify-content:center;padding:16px}',
+    '.ov-dlg{width:min(480px,100%);max-height:100%;overflow-y:auto;background:#fff;border-radius:14px;padding:20px;box-shadow:0 16px 44px rgba(20,22,30,.3);display:flex;flex-direction:column;gap:10px}',
+    '.ov-dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}',
+    '.ov-sub{font-size:12px;color:#5E5652}',
+    '.ov-name{font-size:20px;font-weight:700}',
+    '.ov-now{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:#333;overflow-wrap:anywhere}',
+    '.ov-bub{font-size:11px;line-height:15px;padding:1px 7px;border-radius:9px;white-space:nowrap;font-weight:700}',
+    '.ov-sec{border-top:1px solid #F0ECE9;padding-top:10px}',
+    '.ov-opts{display:flex;flex-wrap:wrap;gap:6px}',
+    '.ov-fields{display:flex;flex-wrap:wrap;gap:8px}',
+    '.ov-fields label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#5E5652;flex:1 1 120px;min-width:0}',
+    '.ov-fields label.w{flex:1 1 100%}',
+    '.ov-fields input{width:100%;min-width:0;font:inherit;font-size:16px;padding:8px 10px;border:1px solid #D9D3CF;border-radius:8px;color:#1C1C1C;background:#fff}',
+    '.ov-log{display:flex;gap:10px;font-size:13px;line-height:19px;overflow-wrap:anywhere}',
+    '.ov-log time{flex:none;color:#6B625D;font-variant-numeric:tabular-nums}',
+    '.ov-log span span{color:#6B625D}',
+  ].join('\n');
+
+  function injectCss() {
+    if (doc.getElementById('office-view-css')) return;
+    var s = doc.createElement('style');
+    s.id = 'office-view-css'; s.textContent = CSS;
+    doc.head.appendChild(s);
+  }
+  function h(tag, cls, text) {
+    var e = doc.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (tag === 'button') e.type = 'button';
+    return e;
+  }
+  function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
+
+  // ── 한국시간 ─────────────────────────────────────────────
+  function k(t) {   // 시각(ISO·ms) → 한국시간 { ymd, hm, md }
+    var d = new Date((typeof t === 'number' ? t : Date.parse(t)) + 9 * 3600e3);
+    if (isNaN(d.getTime())) return null;
+    var s = d.toISOString();
+    return { ymd: s.slice(0, 10), hm: s.slice(11, 16), md: (d.getUTCMonth() + 1) + '/' + d.getUTCDate(), day: d.getUTCDay(), h: d.getUTCHours(), mi: s.slice(14, 16) };
+  }
+  function nowK() { return k(Date.now()); }
+  function whenText(iso) { var a = k(iso); return a ? (a.ymd === nowK().ymd ? '' : a.md + ' ') + a.hm : ''; }
+
+  // ── 글자 ─────────────────────────────────────────────────
+  function iga(n) {
+    var c = n.charCodeAt(n.length - 1) - 0xAC00;
+    return n + (c >= 0 && c < 11172 && c % 28 ? '이' : '가');
+  }
+  function fullName(s) { return s.name + (s.position ? ' ' + s.position : ''); }
+  function stOf(s) { return ST[s.status] ? s.status : 'office'; }
+  function leaveSoon(s) { return !s.leaveActive && s.leaveFrom && nowK().hm < s.leaveFrom; }
+  function tagOf(s) {
+    if (s.status === 'leave') return s.leaveFrom ? '휴가 ' + s.leaveFrom + '~' + s.leaveTo : '휴가 중';
+    if (stOf(s) === 'office' && leaveSoon(s)) return '휴가 ' + s.leaveFrom + '~' + s.leaveTo;
+    return ST[stOf(s)][0];
+  }
+  function tagColor(s) { return ST[stOf(s) === 'office' && leaveSoon(s) ? 'leave' : stOf(s)][1]; }
+  function placeText(status, dest, ret) {
+    var w = whenText(ret);
+    return (dest || (status === 'meet' ? '장소 미입력' : '목적지 미입력')) + (w ? ' · ' + w + (status === 'meet' ? '까지' : ' 복귀') : '');
+  }
+  function whereOf(s) {
+    var st = stOf(s);
+    if (st === 'leave') return (s.leaveType || '휴가') + (s.leaveFrom ? ' · ' + s.leaveFrom + '~' + s.leaveTo : ' · 종일');
+    if (st !== 'office') return placeText(st, s.destination, s.returnAt);
+    if (s.leaveFrom) return '자리에 있음 · 오늘 휴가 ' + s.leaveFrom + '~' + s.leaveTo + (leaveSoon(s) ? ' 예정' : ' 끝');
+    return '자리에 있음';
+  }
+
+  // ── 그림: layout + 직원 → 도형 목록(그리는 순서대로) + 이름표 자리 ─────────
+  function buildScene(L, staff) {
+    var V = L.view, SC = V.scale, sh = [], seq = 0, byId = {}, zones = {}, labels = [], placed = {};
+    staff.forEach(function (s) { byId[s.id] = s; });
+    (L.zones || []).forEach(function (z) { zones[z.name] = z; });
+    function pal(c) { return Array.isArray(c) ? c : (L.palette && L.palette[c]) || DARK; }
+    function mx(X) { return X < V.squeezeTo ? X * V.squeeze : V.squeezeTo * V.squeeze + (X - V.squeezeTo); }
+    function pr(X, Y, Z) { return [mx(X) * SC + V.ox, Y * V.cy * SC - Z * V.cz * SC + V.oy]; }
+    function path(pts) { return 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L') + ' Z'; }
+    function circ(cx, cy, r) { return 'M' + (cx - r).toFixed(1) + ' ' + cy.toFixed(1) + ' a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0 a' + r + ' ' + r + ' 0 1 0 ' + (-2 * r) + ' 0 Z'; }
+    function raw(z, d, fill, op) { sh.push({ k: z, q: seq++, d: d, fill: fill, op: op == null ? 1 : op, line: op == null }); }
+    function face(z, pts, fill, op) { raw(z, path(pts.map(function (p) { return pr(p[0], p[1], p[2]); })), fill, op); }
+    function box(x, y, z, w, d, ht, c, z2) {
+      var c2 = pal(c), kk = z2 != null ? z2 : y + d + z * 0.001;
+      face(kk, [[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + ht], [x, y + d, z + ht]], c2[1]);
+      face(kk, [[x, y, z + ht], [x + w, y, z + ht], [x + w, y + d, z + ht], [x, y + d, z + ht]], c2[0]);
+    }
+    var OPS = {
+      box: box,
+      wallX: function (x, y0, y1, t, ht, c, z) { for (var y = y0; y < y1 - 0.01; y += 1) box(x, y, 0, t, Math.min(1, y1 - y), ht, c, z); },
+      wallY: function (y, x0, x1, t, ht, c, z) { for (var x = x0; x < x1 - 0.01; x += 1) box(x, y, 0, Math.min(1, x1 - x), t, ht, c, z); },
+      rug: function (r, fill, op) { face(-90, [[r[0], r[1], 0], [r[0] + r[2], r[1], 0], [r[0] + r[2], r[1] + r[3], 0], [r[0], r[1] + r[3], 0]], fill, op == null ? undefined : op); },
+      face: face,
+      circ: function (z, at, dx, dy, r, fill) { var c = pr(at[0], at[1], at[2]); raw(z, circ(c[0] + dx, c[1] + dy, r), fill); },
+    };
+    (L.ops || []).forEach(function (o) { if (OPS[o[0]]) OPS[o[0]].apply(null, o.slice(1)); });
+
+    function desk(r, f, monitor, zone) {
+      var x = r[0], y = r[1], w = r[2], d = r[3], z = y + d, Z = zones[zone] || {}, leg = Z.leg || DARK;
+      if (w > d) { box(x, y, 0, 0.05, d, 0.7, leg, z - 0.01); box(x + w - 0.05, y, 0, 0.05, d, 0.7, leg, z - 0.01); }
+      else { box(x, y, 0, w, 0.05, 0.7, leg, z - 0.01); box(x, y + d - 0.05, 0, w, 0.05, 0.7, leg, z - 0.01); }
+      box(x, y, 0.7, w, d, 0.05, Z.top || DARK, z);
+      if (Z.hutch) {
+        if (f === 'N') box(x, y, 0.75, w, 0.04, 0.32, Z.hutch, z + 0.005);
+        else box(f === 'E' ? x + w - 0.04 : x, y, 0.75, 0.04, d, 0.32, Z.hutch, z + 0.005);
+      }
+      if (!monitor) return;
+      var cx = x + w / 2, cy = y + d / 2;
+      if (f === 'N') box(cx - 0.35, y + 0.12, 0.75, 0.7, 0.06, 0.42, ['#2A2D33', '#5B8FC7'], z + 0.02);
+      else box(f === 'E' ? x + w - 0.18 : x + 0.12, cy - 0.35, 0.75, 0.06, 0.7, 0.42, ['#2A2D33', '#2A2D33'], z + 0.02);
+    }
+    function facing(r, c) { return r[2] > r[3] ? 'N' : (c && c[0] < r[0] ? 'E' : 'W'); }
+    function chair(x, y, f) {
+      box(x - 0.04, y - 0.04, 0, 0.08, 0.08, 0.4, DARK, y + 0.2);
+      box(x - 0.25, y - 0.25, 0.4, 0.5, 0.5, 0.08, DARK, y + 0.24);
+      if (f === 'N') box(x - 0.25, y + 0.2, 0.48, 0.5, 0.07, 0.55, DARK, y + 0.3);
+      else box(f === 'E' ? x - 0.29 : x + 0.22, y - 0.25, 0.48, 0.07, 0.5, 0.55, DARK, y + 0.1);
+    }
+    function person(x, y, f, color, long) {
+      var z = y + 0.26, a = pr(x, y, 0.48), ax = a[0], ay = a[1], hair = long ? '#5A3A2C' : '#2E2A28';
+      function locks(w, b) {
+        return 'M' + (ax - w) + ' ' + (ay - 35) + ' A' + w + ' ' + w + ' 0 0 1 ' + (ax + w) + ' ' + (ay - 35) + ' L' + (ax + w + 1) + ' ' + (ay - b) + ' Q' + ax + ' ' + (ay - b + 5) + ' ' + (ax - w - 1) + ' ' + (ay - b) + ' Z';
+      }
+      if (f !== 'N') {
+        var dx = f === 'E' ? 13 : -13;
+        raw(z, path([[ax - 6, ay - 2], [ax + 6, ay - 2], [ax + 6 + dx, ay + 3], [ax - 6 + dx, ay + 3]]), '#3A3F4A');
+      }
+      raw(z + 0.001, 'M' + (ax - 12) + ' ' + ay + ' L' + (ax + 12) + ' ' + ay + ' L' + (ax + 10) + ' ' + (ay - 20) + ' Q' + (ax + 9) + ' ' + (ay - 27) + ' ' + ax + ' ' + (ay - 27) + ' Q' + (ax - 9) + ' ' + (ay - 27) + ' ' + (ax - 10) + ' ' + (ay - 20) + ' Z', color);
+      if (f === 'N') { raw(z + 0.002, long ? locks(10.5, 17) : circ(ax, ay - 35, 9), hair); return; }
+      if (long) raw(z + 0.0015, locks(11.5, 18), hair);
+      raw(z + 0.002, circ(ax, ay - 35, long ? 8.5 : 9), '#F2CFB1');
+      raw(z + 0.003, 'M' + (ax - 9) + ' ' + (ay - 35) + ' A9 9 0 0 1 ' + (ax + 9) + ' ' + (ay - 35) + (long ? ' Q' + (ax + 3) + ' ' + (ay - 36) + ' ' + (ax - 2) + ' ' + (ay - 41) + ' Q' + (ax - 5) + ' ' + (ay - 36) + ' ' + (ax - 9) + ' ' + (ay - 35) : '') + ' Z', hair);
+    }
+
+    // 빈자리 먼저(시안과 같은 순서), 그다음 회의실 의자, 사람 있는 자리
+    var used = [];
+    L.seats.forEach(function (s) {
+      var who = s.userId ? byId[s.userId] : null;
+      if (who && s.chair && !placed[who.id]) { placed[who.id] = true; used.push([s, who]); return; }
+      desk(s.desk, facing(s.desk, s.chair), false, s.zone);
+      if (s.chair) chair(s.chair[0], s.chair[1], facing(s.desk, s.chair));
+    });
+    var MT = (L.meeting && L.meeting.chairs) || [], mi = 0;
+    MT.forEach(function (m) { chair(m[0], m[1], m[2]); });
+    used.forEach(function (u) {
+      var s = u[0], who = u[1], c = s.chair, st = stOf(who), f = facing(s.desk, c), long = s.avatar === 'b', color = (zones[s.zone] || {}).color || '#5B5E66';
+      desk(s.desk, f, true, s.zone); chair(c[0], c[1], f);
+      var away = st !== 'office' && st !== 'meet', below, at, a;
+      if (st === 'meet' && mi < MT.length) {           // 회의실 의자가 모자라면 자기 자리에 「회의 중」으로
+        var i = mi++, m = MT[i];
+        person(m[0], m[1], m[2], color, long);
+        a = pr(m[0], m[1], 0.48); below = i > 1; at = [a[0], a[1] + (below ? 28 : -48)];
+      } else {
+        if (!away) person(c[0], c[1], f, color, long);
+        a = pr(c[0], c[1], 0.48); below = f === 'N';   // 앞줄은 발밑, 나머지는 머리 위, 빈자리는 의자 위
+        at = [a[0], a[1] + (below ? 28 : (away ? -8 : -46))];
+      }
+      labels.push({ staff: who, away: away, below: below, at: at, z: Math.round(c[1] * 10) });
+    });
+    sh.sort(function (p, q) { return (p.k - q.k) || (p.q - q.q); });
+    return {
+      shapes: sh, labels: labels, view: V,
+      rooms: (L.rooms || []).map(function (r) { return { label: r[0], at: pr(r[1], r[2], 0) }; }),
+      unseated: staff.filter(function (s) { return !placed[s.id]; }),
+    };
+  }
+
+  // 이름표끼리 겹치면 위로(발밑 이름표는 아래로) 조금 옮긴다
+  function separate(els) {
+    var done = [];
+    els.forEach(function (o) {
+      for (var n = 0; n < 8; n++) {
+        var a = o.el.getBoundingClientRect(), hit = null;
+        for (var i = 0; i < done.length && !hit; i++) {
+          var b = done[i].getBoundingClientRect();
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hit = b;
+        }
+        if (!hit) break;
+        var z = a.height && o.el.offsetHeight ? a.height / o.el.offsetHeight : 1;   // 화면 배율(zoom)
+        o.dy = (o.dy || 0) + (o.below ? (hit.bottom - a.top + 2) : (hit.top - a.bottom - 2)) / z;
+        o.el.style.marginTop = o.dy + 'px';
+      }
+      done.push(o.el);
+    });
+  }
+
+  function mount(el, opt) {
+    opt = opt || {};
+    var data = opt.data, mode = opt.mode === 'list' ? 'list' : 'scene';
+    var alive = true, today = null, layout = null, meId = null, ver = 0, dlg = null, unsub = null;
+    injectCss();
+    var root = h('div', 'ov'), body = h('div', 'ov');
+    body.appendChild(h('div', 'ov-card ov-sub', '불러오는 중…'));
+    add(clear(el), add(root, body));
+
+    function find(id) { return ((today && today.staff) || []).filter(function (s) { return s.id === id; })[0] || null; }
+    function errBox(e) {
+      var c = h('div', 'ov-card'), b = h('button', 'ov-btn', '다시 불러오기');
+      b.style.marginTop = '8px';
+      b.onclick = start;
+      return add(c, h('div', 'ov-err', (e && e.message) || '오늘 현황을 불러오지 못했습니다.'), b);
+    }
+    function load() {
+      var v = ++ver;
+      return data.getToday().then(function (d) {
+        if (!alive || v !== ver) return;
+        today = d; draw(); if (dlg) dlg.refresh();
+      }, function (e) {
+        if (!alive || v !== ver) return;
+        if (!today) add(clear(body), errBox(e));      // 이미 보이는 값이 있으면 그대로 둔다
+      });
+    }
+    function start() {
+      var lay = mode === 'scene' ? data.getOfficeLayout().then(function (l) { return l; }, function () { return null; }) : Promise.resolve(null);
+      return lay.then(function (l) { if (!alive) return; layout = l; return load(); });
+    }
+
+    function row(s) {
+      var b = h('button', 'ov-row'), i = h('i'), t = h('span'), n = h('b', '', fullName(s) + ' '), g = h('span', 'ov-tag', tagOf(s));
+      i.style.background = ST[stOf(s)][3]; g.style.color = tagColor(s);
+      b.setAttribute('data-ov', 'r' + s.id);
+      b.onclick = function () { open(s.id); };
+      return add(b, i, add(t, add(n, g), h('small', '', whereOf(s))));
+    }
+    function section(title, count, list) {
+      var g = h('div', 'ov-grid'), t = h('div', 'ov-h', title + ' ');
+      list.forEach(function (s) { g.appendChild(row(s)); });
+      return add(h('div', 'ov-card'), add(t, h('span', '', count + '명')), g);
+    }
+    function drawTop(parent) {
+      var n = nowK(), cnt = {}, chips = h('div', 'ov-chips'), top = h('div', 'ov-top');
+      today.staff.forEach(function (s) { var a = stOf(s); cnt[a] = (cnt[a] || 0) + 1; });
+      KEYS.forEach(function (a) {
+        var c = h('div', 'ov-chip', ST[a][0] + ' ');
+        c.style.color = ST[a][1]; c.style.background = ST[a][2];
+        chips.appendChild(add(c, h('b', '', String(cnt[a] || 0))));
+      });
+      add(parent, add(top, h('div', 'ov-date', n.md.replace('/', '월 ') + '일 (' + WEEK[n.day] + ') · ' + (n.h < 12 ? '오전 ' : '오후 ') + (n.h % 12 || 12) + ':' + n.mi + ' 기준'), chips));
+    }
+    function drawScene(parent) {
+      var sc = buildScene(layout, today.staff), V = sc.view;
+      var card = h('div', 'ov-card ov-scene'), stage = h('div', 'ov-stage'), svg = doc.createElementNS(NS, 'svg');
+      function pos(e, at) { e.style.left = (at[0] / V.width * 100) + '%'; e.style.top = (at[1] / V.height * 100) + '%'; }
+      svg.setAttribute('viewBox', '0 0 ' + V.width + ' ' + V.height); svg.setAttribute('aria-hidden', 'true');
+      sc.shapes.forEach(function (s) {
+        var p = doc.createElementNS(NS, 'path');
+        p.setAttribute('d', s.d); p.setAttribute('fill', s.fill); p.setAttribute('fill-opacity', s.op);
+        p.setAttribute('stroke', s.line ? s.fill : 'none'); p.setAttribute('stroke-width', s.line ? 0.6 : 0); p.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(p);
+      });
+      stage.appendChild(svg);
+      sc.rooms.forEach(function (r) { var e = h('span', 'ov-rl', r.label); pos(e, r.at); stage.appendChild(e); });
+      var els = sc.labels.map(function (l) {
+        var s = l.staff, sel = dlg && dlg.id === s.id, b = h('button', 'ov-lb' + (l.away ? ' away' : '') + (l.below ? ' below' : '') + (sel ? ' sel' : '')), t = h('span', 'ov-tag', tagOf(s));
+        if (!sel) t.style.color = tagColor(s);
+        pos(b, l.at); b.style.zIndex = l.z;
+        b.setAttribute('data-ov', 'l' + s.id);
+        b.setAttribute('aria-label', fullName(s) + ' ' + tagOf(s));
+        b.onclick = function () { open(s.id); };
+        stage.appendChild(add(b, h('span', '', fullName(s)), t));
+        return { el: b, below: l.below };
+      });
+      add(parent, add(card, add(h('div', 'ov-scroll'), stage), h('div', 'ov-hint', '이름표를 누르면 상세와 상태 바꾸기 창이 열려요 · 점선 이름표 = 지금 자리에 없음')));
+      var away = today.staff.filter(function (s) { var a = stOf(s); return a !== 'office' && a !== 'meet'; });
+      if (sc.unseated.length) add(parent, section('자리 미배정', sc.unseated.length, sc.unseated));
+      if (away.length) add(parent, section('자리에 없는 사람', away.length, away));
+      return function () { separate(els); };
+    }
+    function drawList(parent) {
+      var teams = [], by = {};
+      today.staff.forEach(function (s) { var t = s.team || '팀 없음'; if (!by[t]) { by[t] = []; teams.push(t); } by[t].push(s); });
+      teams.forEach(function (t) { parent.appendChild(section(t, by[t].length, by[t])); });
+    }
+    function draw() {
+      var act = doc.activeElement, key = act && body.contains(act) ? act.getAttribute('data-ov') : null;
+      var old = body.querySelector('.ov-scroll'), left = old ? old.scrollLeft : 0, frag = h('div', 'ov'), after = null;
+      drawTop(frag);
+      try {
+        if (mode === 'scene' && layout) { var f2 = h('div', 'ov'); after = drawScene(f2); frag.appendChild(f2); }
+        else drawList(frag);
+      } catch (e) {                                    // 배치 값이 잘못돼도 목록은 보인다
+        if (global.console) console.warn('[office-view] 그림 대신 목록으로 표시', e);
+        after = null; drawList(frag);
+      }
+      root.replaceChild(frag, body); body = frag;
+      if (after) { body.querySelector('.ov-scroll').scrollLeft = left; after(); }
+      if (key) focusKey(key);
+    }
+    function focusKey(key) {
+      var all = body.querySelectorAll('[data-ov]');
+      for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-ov') === key) { all[i].focus({ preventScroll: true }); return; }
+    }
+
+    // ── 상태 창 ─────────────────────────────────────────────
+    function open(id) {
+      if (dlg) dlg.close();
+      var s0 = find(id);
+      if (!s0) return;
+      var act = doc.activeElement, backKey = act ? act.getAttribute('data-ov') : null;
+      var form = { status: null, dest: '', date: '', time: '' }, busy = false, logVer = 0;
+      var back = h('div', 'ov-ov'), box = h('div', 'ov-dlg'), sub = h('div', 'ov-sub'), name = h('div', 'ov-name'), x = h('button', 'ov-btn', '닫기');
+      var nowBox = h('div', 'ov-now'), by = h('div', 'ov-sub'), opts = h('div', 'ov-opts'), note = h('div', 'ov-sub'), fields = h('div', 'ov-fields'), err = h('div', 'ov-err'), save = h('button', 'ov-btn ov-save'), logs = h('div');
+      logs.style.cssText = 'display:flex;flex-direction:column;gap:4px';
+      err.setAttribute('role', 'alert');
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', fullName(s0) + ' 상태'); box.tabIndex = -1;
+      var acts = h('div'); acts.appendChild(save);
+      add(box, add(h('div', 'ov-dh'), add(h('div'), sub, name), x), nowBox, by,
+        h('div', 'ov-sub ov-sec', '상태 바꾸기 · 다른 직원 상태도 바꿀 수 있어요'), opts, note, fields, err, acts,
+        add(h('div', 'ov-sec ov-h'), doc.createTextNode('오늘 변경 기록 '), h('span', '', '근무시간 중에 바뀐 것만 남아요')), logs);
+      root.appendChild(add(back, box));
+
+      function allDay(s) { return s.status === 'leave' && !s.leaveFrom; }
+      function fill(s, status) {   // 지금 그 상태면 있는 값으로 채운다
+        var same = s.status === status, r = same && s.returnAt ? k(s.returnAt) : null;
+        form.status = status;
+        form.dest = same ? (s.destination || '') : (status === 'meet' && layout && layout.meeting && layout.meeting.name) || (status === 'meet' ? '회의실' : '');
+        form.date = r ? r.ymd : (status === 'trip' ? nowK().ymd : '');
+        form.time = r ? r.hm : (status === 'trip' ? '18:00' : '');
+      }
+      function info() {
+        var s = find(id) || s0;
+        s0 = s;
+        sub.textContent = s.team || ''; name.textContent = fullName(s);
+        var b = h('span', 'ov-bub', s.status === 'leave' ? '휴가 중' : ST[stOf(s)][0]);
+        b.style.color = ST[stOf(s)][1]; b.style.background = ST[stOf(s)][2];
+        add(clear(nowBox), b, h('span', '', whereOf(s)));
+        by.textContent = (s.status === 'leave' ? '연차관리에서 자동 반영 · ' : '')
+          + (s.updatedAt ? '마지막 변경: ' + (s.updatedByName === s.name ? '본인' : (s.updatedByName || '알 수 없음')) + ' · ' + whenText(s.updatedAt) : '직접 바꾼 적 없음');
+        var lock = allDay(s) || !s.canEdit;
+        clear(opts);
+        KEYS.forEach(function (a) {
+          var o = h('button', 'ov-btn', ST[a][0]), on = form.status === a;
+          o.disabled = a === 'leave' || lock || busy;
+          o.setAttribute('aria-pressed', on ? 'true' : 'false');
+          o.setAttribute('data-st', a);
+          if (on) o.style.cssText = 'border-color:' + ST[a][1] + ';color:' + ST[a][1] + ';background:' + ST[a][2] + ';font-weight:700';
+          o.onclick = function () { fill(s0, a); err.textContent = ''; info(); inputs(); opts.querySelector('[data-st="' + a + '"]').focus(); };
+          opts.appendChild(o);
+        });
+        note.textContent = allDay(s) ? '종일 휴가라 바꿀 수 없어요 · 휴가는 연차관리에서만 바뀌어요'
+          : (s.status === 'leave' ? '지금 바꾸면 휴가 시간이 끝난 뒤부터 보여요 · ' : '') + '휴가는 연차관리에서 자동으로 바뀌어요 · 복귀 시각이 지나면 사무실로 바뀌어요';
+        save.textContent = busy ? '저장하는 중…' : (id === meId ? '내 상태 저장' : fullName(s) + ' 상태 저장');
+        save.disabled = busy || lock || !form.status || form.status === 'leave';
+      }
+      function field(label, type, key, ph) {
+        var l = h('label', key === 'dest' ? 'w' : '', label), i = h('input');
+        i.type = type; i.value = form[key]; if (ph) i.placeholder = ph; if (key === 'dest') i.maxLength = 100;
+        i.oninput = function () { form[key] = i.value; };
+        return add(l, i);
+      }
+      function inputs() {
+        var a = form.status;
+        clear(fields);
+        if (a !== 'out' && a !== 'meet' && a !== 'trip') return;
+        add(fields, field(a === 'meet' ? '장소' : '목적지', 'text', 'dest', a === 'meet' ? '예: 회의실' : '예: 현장 이름'));
+        if (a === 'trip') add(fields, field('복귀 예정 날짜 (필수)', 'date', 'date'), field('복귀 예정 시각 (필수)', 'time', 'time'));
+        else add(fields, field(a === 'meet' ? '끝나는 시각 (선택)' : '복귀 예정 시각 (선택)', 'time', 'time'));
+      }
+      function loadLog() {
+        var v = ++logVer;
+        data.getStatusLog(id, today.date).then(function (list) {
+          if (!dlg || dlg.id !== id || v !== logVer) return;
+          clear(logs);
+          if (!list.length) { logs.appendChild(h('div', 'ov-sub', '오늘 바뀐 기록이 없어요')); return; }
+          list.forEach(function (l) {
+            var t = ST[l.status] ? ST[l.status][0] : l.status, d = l.status === 'office' ? '' : ' · ' + placeText(l.status, l.destination, l.returnAt);
+            var line = h('span', '', t + d + ' ');
+            add(logs, add(h('div', 'ov-log'), h('time', '', k(l.changedAt).hm), add(line, h('span', '', '· ' + (l.changedById === l.userId ? '본인' : iga(l.changedByName || '알 수 없는 사람') + ' 바꿈')))));
+          });
+        }, function (e) { if (dlg && dlg.id === id && v === logVer) add(clear(logs), h('div', 'ov-err', e.message)); });
+      }
+      function close() {
+        if (!dlg) return;
+        dlg = null; doc.removeEventListener('keydown', onKey, true);
+        root.removeChild(back);
+        if (alive) { draw(); if (backKey) focusKey(backKey); }
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+        if (e.key !== 'Tab') return;
+        var f = [].filter.call(box.querySelectorAll('button,input'), function (n) { return !n.disabled; }), a = f[0], z = f[f.length - 1];
+        if (!box.contains(doc.activeElement)) { e.preventDefault(); a.focus(); }
+        else if (e.shiftKey && (doc.activeElement === a || doc.activeElement === box)) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && doc.activeElement === z) { e.preventDefault(); a.focus(); }
+      }
+      save.onclick = function () {
+        if (busy) return;
+        var a = form.status, p = { status: a };
+        if (a !== 'office') {
+          p.destination = form.dest;
+          if (a === 'trip') {
+            if (!form.date || !form.time) { err.textContent = '출장은 복귀 예정 날짜와 시각을 넣어 주세요.'; return; }
+            p.returnAt = form.date + 'T' + form.time;
+          } else p.returnAt = form.time ? nowK().ymd + 'T' + form.time : null;
+        }
+        busy = true; err.textContent = ''; info();
+        data.setStatus(id, p).then(function () { busy = false; if (alive) { if (dlg && dlg.id === id) close(); load(); } },
+          function (e) { busy = false; if (alive && dlg && dlg.id === id) { info(); err.textContent = e.message; save.focus(); } });
+      };
+      x.onclick = close;
+      back.onmousedown = function (e) { if (e.target === back) close(); };
+      doc.addEventListener('keydown', onKey, true);
+      dlg = { id: id, close: close, refresh: function () {   // 실시간 갱신: 넣던 값·초점은 그대로, 위쪽 정보와 기록만
+        var f = doc.activeElement, st = f && opts.contains(f) ? f.getAttribute('data-st') : null;
+        info(); if (st) opts.querySelector('[data-st="' + st + '"]').focus();
+        loadLog();
+      } };
+      if (stOf(s0) !== 'leave') fill(s0, stOf(s0));
+      info(); inputs(); loadLog(); draw(); box.focus();
+    }
+
+    data.getMe().then(function (m) { meId = m.id; }, function () { /* 저장 단추 글자에만 쓴다 */ });
+    start();
+    unsub = data.subscribe(function (ev) { if (alive && ev && ev.type === 'today') load(); });
+    return function destroy() {
+      if (!alive) return;
+      if (dlg) { alive = false; dlg.close(); }
+      alive = false;
+      if (unsub) unsub();
+      if (root.parentNode) root.parentNode.removeChild(root);
+    };
+  }
+
+  global.OfficeView = Object.freeze({ mount: mount, buildScene: buildScene });
+})(typeof window !== 'undefined' ? window : this);

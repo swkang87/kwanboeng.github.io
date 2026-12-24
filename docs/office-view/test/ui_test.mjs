@@ -1,0 +1,181 @@
+// 홈 「오늘 사무실」 화면 시험(가짜 서버 · 가짜 이름 — 실제 로그인·DB 없음, 2026-12-24 14:20 고정)
+//   node docs/office-view/test/ui_test.mjs <node_modules 폴더(react·react-dom·@babel/standalone·@supabase/supabase-js)> <사진 폴더>
+import { createRequire } from 'node:module'
+import { createServer } from 'node:http'
+import { readFileSync, existsSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+const pw = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright')
+const [NM, OUT] = process.argv.slice(2), ROOT = new URL('../../../', import.meta.url).pathname
+let pass = 0, fail = 0
+const T = (n, good, got = '') => { good ? pass++ : fail++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`) }
+
+const layout = JSON.parse(readFileSync(ROOT + 'docs/office-view/layout.json')), D = '2026-12-24'
+layout.seats.slice(0, 10).forEach((s, i) => { s.userId = 'u' + i })
+const POS = ['실장', '대리', '주임', '이사', '이사', '대리', '대리', '상무', '부장', '대리'], TEAM = ['관리팀', '관리팀', '설계2팀', '설계2팀', '지반팀', '지반팀', '설계1팀', '설계1팀', '설계1팀', '설계1팀']
+const NAME = ['가나다', '나다라', '다라마', '라마바', '마바사', '바사아', '사아자', '아자차', '자차카', '차카타', '카타파']
+const person = (i, x = {}) => ({ id: 'u' + i, name: NAME[i], team: TEAM[i] || '관리팀', position: POS[i] || '사원', status: 'office', destination: null, returnAt: null, leaveType: null, leaveFrom: null, leaveTo: null, leaveActive: false, updatedByName: null, updatedAt: null, canEdit: true, ...x })
+const HALF = { leaveType: '반차', leaveFrom: '14:00', leaveTo: '18:00' }
+const base = () => [person(0), person(1), person(2, { status: 'leave', leaveType: '연차', leaveActive: true }), person(3, { status: 'out', destination: '○○군 현장', returnAt: D + 'T16:00:00+09:00', updatedByName: NAME[3], updatedAt: D + 'T08:47:00+09:00' }), person(4),
+  person(5, { status: 'trip', destination: '시험 비행단 <b>x</b>', returnAt: '2026-12-26T18:00:00+09:00', updatedByName: NAME[6], updatedAt: D + 'T09:35:00+09:00' }), person(6, { leaveType: '반차', leaveFrom: '16:00', leaveTo: '18:00' }),
+  person(7, { status: 'meet', destination: '회의실', returnAt: D + 'T15:00:00+09:00', updatedByName: NAME[7], updatedAt: D + 'T13:55:00+09:00' }), person(8, { status: 'meet', destination: '회의실', returnAt: D + 'T15:00:00+09:00' }), person(9, { status: 'leave', leaveActive: true, ...HALF }), person(10)]
+
+const srv = createServer((q, r) => {
+  const p = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = ROOT + p.slice(1)
+  if (p === '/shell') { r.writeHead(200, { 'Content-Type': 'text/html' }); return r.end('<script>window.__KB_ERP_SHELL__="t"</script><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe src="/home.html?embed=1"></iframe>') }
+  if (!existsSync(f) || p === '/') { r.writeHead(404); return r.end() }
+  r.writeHead(200, { 'Content-Type': p.endsWith('.html') ? 'text/html; charset=utf-8' : p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'application/octet-stream' }); r.end(readFileSync(f))
+}).listen(0)
+const BASE = 'http://localhost:' + srv.address().port, cfg = readFileSync(ROOT + 'config.js', 'utf8'), REF = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg)[1], PRE = /SESSION_PREFIX:\s*'([^']+)'/.exec(cfg)[1]
+const CDN = { 'react.production.min.js': 'react/umd/', 'react-dom.production.min.js': 'react-dom/umd/', 'babel.min.js': '@babel/standalone/', 'supabase.js': '@supabase/supabase-js/dist/umd/' }
+const br = await pw.chromium.launch()
+async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, install = false }) {
+  const s = { staff: base(), log: [{ id: 1, user_id: 'u7', status: 'meet', destination: '회의실', return_at: D + 'T06:00:00+00:00', changed_by: 'u7', changed_at: D + 'T04:55:00+00:00' }], writes: [], errs: [], js: [], next: D + 'T15:00:00+09:00', todayCalls: 0 }
+  const mobile = width < 500
+  const ctx = await br.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul', hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block' })
+  await ctx.addInitScript(([ref, pre, role]) => {
+    const tok = 'e30.' + btoa(JSON.stringify({ sub: 'u0', exp: 4e9 })) + '.x'
+    sessionStorage.setItem(pre + '_session', JSON.stringify({ id: 'u0', name: '가나다', role }))
+    localStorage.setItem('sb-' + ref + '-auth-token', JSON.stringify({ access_token: tok, refresh_token: 'r', expires_at: 4e9, expires_in: 1e6, token_type: 'bearer', user: { id: 'u0' } }))
+  }, [REF, PRE, role])
+  await ctx.route((u) => u.origin !== BASE, async (rt) => {
+    const q = rt.request(), u = new URL(q.url()), n = u.pathname.split('/').pop(), m = q.method(), H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+    if (CDN[n]) return rt.fulfill({ body: readFileSync(NM + '/' + CDN[n] + n), contentType: 'text/javascript', headers: H })
+    if (!u.host.includes('supabase.co')) return rt.fulfill({ status: 200, body: u.host.includes('nager') ? '[]' : '', contentType: u.host.includes('nager') ? 'application/json' : 'text/css', headers: H })
+    if (m === 'OPTIONS') return rt.fulfill({ status: 200, headers: H })
+    let body = []
+    if (n === 'my_perms') body = perms
+    if (n === 'my_pending_approvals') body = { team: 0, final: 0, cancel: 0, total: 0 }
+    if (n === 'home_me') body = { id: 'u0', name: NAME[0], team: TEAM[0], isAdminTeam: true }
+    if (n === 'home_today') { s.todayCalls++; const id = (q.postDataJSON() || {}).p_user; body = { date: D, staff: id ? s.staff.filter((x) => x.id === id) : s.staff, nextChange: s.next } }
+    if (n === 'office_layouts') body = noLayout ? [] : [{ layout }]
+    if (n === 'users') body = NAME.map((nm, i) => ({ id: 'u' + i, name: nm }))
+    if (n === 'staff_status_log') body = s.log.filter((l) => 'eq.' + l.user_id === u.searchParams.get('user_id'))
+    if (n === 'staff_status' && m === 'POST') {
+      const j = q.postDataJSON(), row = Array.isArray(j) ? j[0] : j, p = s.staff.find((x) => x.id === row.user_id)
+      s.writes.push(row)
+      Object.assign(p, { status: row.status, destination: row.destination, returnAt: row.return_at, updatedByName: NAME[0], updatedAt: D + 'T14:20:00+09:00' })
+      s.log.unshift({ id: 9, user_id: row.user_id, status: row.status, destination: row.destination, return_at: row.return_at, changed_by: 'u0', changed_at: D + 'T05:20:00+00:00' })
+    }
+    if ((q.headers().accept || '').includes('vnd.pgrst.object')) body = Array.isArray(body) ? body[0] || null : body
+    await rt.fulfill({ status: 200, body: JSON.stringify(body), contentType: 'application/json', headers: H }).catch(() => {})
+  })
+  ctx.setDefaultTimeout(8000)
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => s.errs.push(String(e)))
+  page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|manifest/i.test(m.text())) s.errs.push(m.text()) })
+  page.on('request', (q) => { if (/office-view\.js|home-data\.js/.test(q.url())) s.js.push(q.url()) })
+  const at = new Date(D + 'T14:20:00+09:00')
+  if (install) await page.clock.install({ time: at }); else await page.clock.setFixedTime(at)
+  await page.goto(BASE + (shell ? '/shell' : '/home.html'))
+  s.page = page; s.ctx = ctx; s.f = shell ? page.frames().find((f) => f.url().includes('home.html')) || await page.waitForEvent('frameattached') : page.mainFrame()
+  await s.f.waitForSelector('text=공지사항'); await s.f.waitForTimeout(install ? 200 : 500)
+  s.count = (sel) => s.f.locator(sel).count()
+  s.text = (sel) => s.f.locator(sel).first().innerText()
+  return s
+}
+// 이름표끼리 · 이름표가 (다른) 사람 머리를 덮는지. shapes 의 머리 자리는 배치 좌표에서 계산
+const overlaps = (f, sel) => f.evaluate(([sel, L]) => {
+  const root = document.querySelector(sel), st = root.querySelector('.ov-stage').getBoundingClientRect(), V = L.view, k = st.width / V.width
+  const mx = (X) => X < V.squeezeTo ? X * V.squeeze : V.squeezeTo * V.squeeze + X - V.squeezeTo
+  const pr = (x, y) => [mx(x) * V.scale + V.ox, y * V.cy * V.scale - 0.48 * V.cz * V.scale + V.oy]
+  const lb = [...root.querySelectorAll('.ov-lb')].map((e) => ({ id: e.dataset.ov.slice(1), t: e.innerText, r: e.getBoundingClientRect(), dash: e.classList.contains('away') }))
+  const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, bad = []
+  lb.forEach((a, i) => lb.slice(i + 1).forEach((b) => { if (hit(a.r, b.r)) bad.push(['이름표', a.t, b.t]) }))
+  let mi = 0
+  lb.forEach((p) => {
+    if (p.dash) return
+    const s = L.seats.find((x) => x.userId === p.id), m = /회의 중/.test(p.t) && mi < L.meeting.chairs.length ? L.meeting.chairs[mi++] : s.chair, [x, y] = pr(m[0], m[1])
+    const h = { left: st.left + (x - 9) * k, right: st.left + (x + 9) * k, top: st.top + (y - 44) * k, bottom: st.top + (y - 26) * k }
+    lb.forEach((q) => { if (hit(q.r, h)) bad.push(['머리', q.t, p.t]) })
+  })
+  return bad
+}, [sel, layout])
+
+for (const width of [1000, 1360]) {
+  const s = await open({ width, shell: true }), f = s.f
+  T(`앱 탭 ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > 400, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
+  T(`앱 탭 ${width}: 이름표가 이름표·사람을 안 가림`, !(await overlaps(f, '.ov')).length, await overlaps(f, '.ov'))
+  const chips = (await f.locator('.ov-chip').allInnerTexts()).join(' ')
+  T(`앱 탭 ${width}: 상태별 인원`, chips === '사무실 5 회의 중 2 외근 1 출장 1 휴가 2', chips)
+  T(`앱 탭 ${width}: 이름표 두 줄 · 반차 시간 · 예정`, (await f.locator('[data-ov=lu9]').innerText()) === '차카타 대리\n휴가 14:00~18:00' && (await f.locator('[data-ov=lu6]').innerText()) === '사아자 대리\n휴가 16:00~18:00' && !(await f.locator('[data-ov=lu6]').getAttribute('class')).includes('away'))
+  T(`앱 탭 ${width}: 자리 미배정 1명 · 자리에 없는 사람 4명`, /자리 미배정 1명[\s\S]*카타파/.test(await f.locator('.ov-card').nth(1).innerText()) && /자리에 없는 사람 4명/.test(await f.locator('.ov-card').nth(2).innerText()))
+  T(`앱 탭 ${width}: 목적지는 글자로만(태그 안 만듦)`, (await f.locator('.ov-row b b').count()) === 0 && (await f.locator('text=시험 비행단 <b>x</b>').count()) === 1)
+  T(`앱 탭 ${width}: 본문 가로 넘침 0`, await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+  await f.locator('.ov').first().screenshot({ path: `${OUT}/app_${width}.png` })
+  // 무작위 상태 40벌 + 모두 회의 + 모두 반차
+  const S = [() => ({}), () => ({ status: 'meet' }), () => ({ status: 'out' }), () => ({ status: 'trip' }), () => ({ status: 'leave', leaveActive: true }), () => ({ status: 'leave', leaveActive: true, ...HALF }), () => ({ leaveType: '반차', leaveFrom: '16:00', leaveTo: '18:00' })]
+  let seed = 11; const R = (n) => (seed = (seed * 48271) % 2147483647) % n
+  const sets = [...Array.from({ length: 40 }, () => Array.from({ length: 10 }, (_, i) => person(i, S[R(7)]()))), Array.from({ length: 10 }, (_, i) => person(i, S[1]())), Array.from({ length: 10 }, (_, i) => person(i, S[5]())), Array.from({ length: 10 }, (_, i) => person(i, S[6]()))]
+  let bad = []
+  await f.evaluate(() => { const d = document.createElement('div'); d.id = 'T'; document.querySelector('.page').appendChild(d) })
+  for (const st of sets) {
+    await f.evaluate(async ([st, L]) => {
+      const ok = (v) => () => Promise.resolve(v)
+      window._d = OfficeView.mount(document.getElementById('T'), { mode: 'scene', data: { getMe: ok({ id: 'x' }), getOfficeLayout: ok(L), getToday: ok({ date: '2026-12-24', staff: st }), subscribe: () => () => {} } })
+      await new Promise((r) => setTimeout(r, 0))
+    }, [st, layout])
+    const o = await overlaps(f, '#T'); if (o.length) { bad.push(o); if (bad.length === 1) await f.locator('#T .ov-stage').screenshot({ path: `${OUT}/bad_${width}.png` }) }
+    await f.evaluate(() => window._d())
+  }
+  T(`앱 탭 ${width}: 상태 43벌에서 겹침 0`, !bad.length, [bad.length, bad.slice(0, 3)])
+  T(`앱 탭 ${width}: destroy 뒤 남은 것 0`, await f.evaluate(() => document.getElementById('T').childNodes.length === 0))
+  T(`앱 탭 ${width}: 콘솔 오류 0`, !s.errs.length, s.errs)
+
+  if (width === 1360) {
+    // 상태 창
+    await f.locator('[data-ov=lu7]').click(); await f.waitForSelector('.ov-log')
+    let t = await s.text('.ov-dlg')
+    T('창: 현재 상태 · 마지막 변경 · 기록', /아자차 상무[\s\S]*회의 중\n회의실 · 15:00까지/.test(t) && t.includes('마지막 변경: 본인 · 13:55') && /13:55\n회의 중 · 회의실 · 15:00까지 · 본인/.test(t), t)
+    await s.page.screenshot({ path: OUT + '/dialog.png' })
+    T('창: 휴가 단추 잠김', await f.locator('[data-st=leave]').isDisabled())
+    for (let i = 0; i < 20; i++) await s.page.keyboard.press('Tab')
+    T('창: Tab 이 창 안에서만 돎', await f.evaluate(() => document.querySelector('.ov-dlg').contains(document.activeElement)))
+    await s.page.keyboard.press('Escape')
+    T('Esc 로 닫힘 · 이름표로 초점 복귀', (await s.count('.ov-dlg')) === 0 && await f.evaluate(() => document.activeElement.dataset.ov === 'lu7'))
+    await s.page.keyboard.press('Enter'); await f.waitForSelector('.ov-dlg'); await f.locator('[data-st=trip]').click()
+    await f.locator('.ov-dlg input[type=date]').fill(''); await f.locator('.ov-save').click()
+    T('출장은 복귀 예정 필수', (await s.text('.ov-err')).includes('복귀 예정 날짜와 시각') && !s.writes.length)
+    await f.locator('[data-st=out]').click(); await f.locator('.ov-dlg input[type=time]').fill('13:00'); await f.locator('.ov-save').click(); await f.waitForFunction(() => document.querySelector('.ov-err').textContent)
+    T('지난 복귀 시각 막음', (await s.text('.ov-err')).includes('지금보다 뒤') && !s.writes.length)
+    await f.locator('.ov-dlg input').first().fill('시험 현장'); await f.locator('.ov-dlg input[type=time]').fill('17:30')
+    await f.evaluate(() => document.dispatchEvent(new Event('x')))
+    await f.locator('.ov-save').click(); await f.waitForSelector('.ov-dlg', { state: 'detached' }); await f.waitForTimeout(300)
+    const w = s.writes[0]
+    T('저장 값 = 외근 · 목적지 · 한국시간', w && w.user_id === 'u7' && w.status === 'out' && w.destination === '시험 현장' && w.return_at === '2026-12-24T08:30:00.000Z' && !('updated_by' in w), w)
+    T('저장 뒤 이름표 = 외근(점선)', (await f.locator('[data-ov=lu7]').innerText()).endsWith('외근') && (await f.locator('[data-ov=lu7]').getAttribute('class')).includes('away'))
+    await f.locator('[data-ov=lu7]').click(); await f.waitForSelector('.ov-log'); t = await s.text('.ov-dlg')
+    T('다시 열면 기록 맨 위 = 바꾼 사람', /14:20\n외근 · 시험 현장 · 17:30 복귀 · 가나다가 바꿈/.test(t), t)
+    await s.page.keyboard.press('Escape')
+    await f.locator('[data-ov=lu2]').click(); await f.waitForSelector('.ov-dlg')
+    T('종일 휴가 = 바꿀 수 없음', await f.locator('[data-st=office]').isDisabled() && await f.locator('.ov-save').isDisabled())
+    await s.page.keyboard.press('Escape')
+  }
+  await s.ctx.close()
+}
+{
+  const s = await open({ width: 390 }), f = s.f
+  T('휴대폰 390: 목록 · 그림 없음 · 팀 4', (await s.count('.ov-stage')) === 0 && (await s.count('.ov-row')) === 11 && (await s.count('.ov-h')) === 4)
+  T('휴대폰 390: 가로 넘침 0', await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+  await s.page.screenshot({ path: OUT + '/mobile.png' })
+  await f.locator('[data-ov=ru5]').click(); await f.waitForSelector('.ov-dlg input[type=date]'); await f.waitForTimeout(200)
+  T('휴대폰 390: 창 넘침 0 · 출장 값 채움', await f.evaluate(() => { const d = document.querySelector('.ov-dlg'); return d.scrollWidth <= d.clientWidth && d.querySelector('input[type=date]').value === '2026-12-26' }))
+  await s.page.screenshot({ path: OUT + '/mobile_dialog.png' })
+  T('휴대폰 390: 콘솔 오류 0', !s.errs.length, s.errs); await s.ctx.close()
+}
+for (const [n, o] of [['PC 웹 1360', { width: 1360 }], ['앱 · 권한 없는 직원', { shell: true, perms: {}, role: 'employee' }], ['휴대폰 · 권한 없는 직원', { width: 390, perms: {}, role: 'employee' }]]) {
+  const s = await open(o)
+  T(`${n}: 안 보임 · 스크립트 안 부름 · 오류 0`, (await s.count('.ov')) === 0 && !(await s.f.locator('text=오늘 사무실').count()) && !s.js.length && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
+}
+{
+  const s = await open({ shell: true, noLayout: true })
+  T('배치가 없으면 목록으로', (await s.count('.ov-stage')) === 0 && (await s.count('.ov-row')) === 11 && !s.errs.length, s.errs); await s.ctx.close()
+}
+{ // nextChange(15:00) 1.5초 뒤 다시 읽음
+  const s = await open({ shell: true, install: true }); await s.f.waitForSelector('.ov-lb'); const a = s.todayCalls
+  await s.page.clock.runFor(39 * 60e3); const b = s.todayCalls
+  s.staff[7].status = 'office'; s.next = '2026-12-25T00:00:00+09:00'
+  await s.page.clock.runFor(63e3); await new Promise((r) => setTimeout(r, 300))
+  T('회의 끝나는 시각에 저절로 다시 읽음', b === a && s.todayCalls === a + 1 && (await s.f.locator('[data-ov=lu7]').innerText()).endsWith('사무실'), [a, b, s.todayCalls]); await s.ctx.close()
+}
+console.log(`\nPASS ${pass} · FAIL ${fail}`)
+await br.close(); srv.close(); process.exit(fail ? 1 : 0)
