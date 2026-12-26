@@ -1,10 +1,11 @@
 {
-  "_comment": "토목 영상 페이지(/videos/) 목록. 위에서부터 이 순서대로 보인다. 편 추가·교체 뒤 python tools/build_seo.py 를 실행한다. file = 영상 파일(/videos/file/<id>.mp4, 720p 10MB 이하), uploaded = 올린 날짜(YYYY-MM-DD). file 이 비어 있으면 「준비 중」으로 보인다. youtube 에 유튜브 영상 ID 를 넣으면 파일 대신 유튜브로 재생한다. 포스터 = /videos/poster/<id>.jpg (960x540).",
+  "_comment": "토목 영상 페이지(/videos/) 목록. 분야(topics) 순서로 묶이고, 분야 안에서는 위에서부터 이 순서대로 보인다. short = 분야 단추에 쓰는 짧은 이름. 편 추가·교체 뒤 python tools/build_seo.py 를 실행한다. file = 영상 파일(/videos/file/<id>.mp4, 720p 10MB 이하), uploaded = 올린 날짜(YYYY-MM-DD). file 이 비어 있으면 「준비 중」으로 보인다. youtube 에 유튜브 영상 ID 를 넣으면 파일 대신 유튜브로 재생한다. 포스터 = /videos/poster/<id>.jpg (960x540).",
   "seriesName": "알기 쉬운 토목 이야기",
   "topics": [
     {
       "key": "survey",
       "label": "측량",
+      "short": "측량",
       "link": {
         "label": "측량·드론측량 업무 보기",
         "url": "/service-survey.html"
@@ -13,6 +14,7 @@
     {
       "key": "geo",
       "label": "지하안전·지반",
+      "short": "지하안전",
       "link": {
         "label": "지하안전평가·지반 업무 보기",
         "url": "/service-geotech.html"
@@ -21,6 +23,7 @@
     {
       "key": "permit",
       "label": "인허가·개발",
+      "short": "인허가",
       "link": {
         "label": "개발행위허가 업무 보기",
         "url": "/service-permit.html"
@@ -29,6 +32,7 @@
     {
       "key": "design",
       "label": "토목설계",
+      "short": "토목설계",
       "link": {
         "label": "토목설계 업무 보기",
         "url": "/service-design.html"
@@ -37,6 +41,7 @@
     {
       "key": "cm",
       "label": "감리",
+      "short": "감리",
       "link": {
         "label": "건설사업관리(감리) 업무 보기",
         "url": "/service-cm.html"
@@ -45,6 +50,7 @@
     {
       "key": "utility",
       "label": "상수도·디자인",
+      "short": "상수도",
       "link": {
         "label": "상수도관망 관리 업무 보기",
         "url": "/service-utility.html"
@@ -52,110 +58,6 @@
     }
   ],
   "videos": [
-    {
-      "id": "retaining-wall",
-      "topic": "design",
-      "series": "",
-      "title": "옹벽은 왜 이렇게 생겼을까?",
-      "subject": "옹벽이 L자 모양인 이유",
-      "description": "흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.",
-      "duration": "1:27",
-      "file": "/videos/file/retaining-wall.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26",
-      "game": {
-        "label": "옹벽 설계 게임 해보기",
-        "url": "/games/retaining-wall.html"
-      }
-    },
-    {
-      "id": "underground-safety",
-      "topic": "geo",
-      "series": "",
-      "title": "내 땅 파는데 왜 옆집이?",
-      "subject": "지하안전평가를 하는 이유",
-      "description": "땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.",
-      "duration": "1:24",
-      "file": "/videos/file/underground-safety.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26"
-    },
-    {
-      "id": "development-permit",
-      "topic": "permit",
-      "series": "",
-      "title": "내 땅인데 왜 허가가 필요할까?",
-      "subject": "개발행위허가가 필요한 이유",
-      "description": "땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.",
-      "duration": "1:29",
-      "file": "/videos/file/development-permit.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26"
-    },
-    {
-      "id": "shoring-1",
-      "topic": "geo",
-      "series": "가시설 1편",
-      "title": "땅 파는데 왜 벽부터 세울까?",
-      "subject": "흙막이 벽이 필요한 이유",
-      "description": "땅을 파기 전에 벽부터 세웁니다. 벽 없이 파면 옆집에 무슨 일이 생기는지 보여 드립니다.",
-      "duration": "1:21",
-      "file": "/videos/file/shoring-1.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26",
-      "game": {
-        "label": "흙막이 굴착 게임 해보기",
-        "url": "/games/shoring.html"
-      }
-    },
-    {
-      "id": "shoring-2",
-      "topic": "geo",
-      "series": "가시설 2편",
-      "title": "땅마다 벽이 다르다",
-      "subject": "흙막이 벽의 종류와 고르는 법",
-      "description": "엄지말뚝, 강널말뚝, CIP, SCW, 지하연속벽. 땅의 성질과 물, 옆 건물에 따라 어울리는 벽이 다릅니다.",
-      "duration": "1:30",
-      "file": "/videos/file/shoring-2.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26",
-      "game": {
-        "label": "흙막이 굴착 게임 해보기",
-        "url": "/games/shoring.html"
-      }
-    },
-    {
-      "id": "shoring-3",
-      "topic": "geo",
-      "series": "가시설 3편",
-      "title": "벽은 누가 붙잡나?",
-      "subject": "버팀보와 어스앵커",
-      "description": "흙막이 벽을 붙잡아 주는 버팀보, 어스앵커, 레이커의 차이와 바닥이 솟아오르는 문제를 다룹니다.",
-      "duration": "1:26",
-      "file": "/videos/file/shoring-3.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26",
-      "game": {
-        "label": "흙막이 굴착 게임 해보기",
-        "url": "/games/shoring.html"
-      }
-    },
-    {
-      "id": "shoring-4",
-      "topic": "geo",
-      "series": "가시설 4편",
-      "title": "거꾸로 짓고 흙에 침놓고",
-      "subject": "탑다운과 소일네일링",
-      "description": "지하를 위에서 아래로 지어 내려가는 탑다운과, 흙에 철근을 박아 비탈을 붙드는 소일네일링을 소개합니다.",
-      "duration": "1:33",
-      "file": "/videos/file/shoring-4.mp4",
-      "youtube": "",
-      "uploaded": "2026-12-26",
-      "game": {
-        "label": "흙막이 굴착 게임 해보기",
-        "url": "/games/shoring.html"
-      }
-    },
     {
       "id": "survey-1",
       "topic": "survey",
@@ -229,6 +131,362 @@
       "description": "실제 현장 사진 위에 지을 건물을 얹어 미리 봅니다. 완성된 뒤의 예상 모습을 이웃과 함께 확인할 수 있습니다.",
       "duration": "1:15",
       "file": "/videos/file/survey-6.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "underground-safety",
+      "topic": "geo",
+      "series": "지하안전평가",
+      "title": "내 땅 파는데 왜 옆집이?",
+      "subject": "지하안전평가를 하는 이유",
+      "description": "땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.",
+      "duration": "1:24",
+      "file": "/videos/file/underground-safety.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "geo-1",
+      "topic": "geo",
+      "series": "지하안전 1편",
+      "title": "땅속엔 뭐가 있을까?",
+      "subject": "파기 전에 하는 지반조사",
+      "description": "케이크에 빨대를 꽂듯 땅을 뚫어 층층이 꺼내 봅니다. 땅이 얼마나 단단한지, 지하수는 어디 있는지 알아내는 방법입니다.",
+      "duration": "1:12",
+      "file": "/videos/file/geo-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "geo-2",
+      "topic": "geo",
+      "series": "지하안전 2편",
+      "title": "컴퓨터로 먼저 파 보기",
+      "subject": "공사 전에 하는 3차원 지반 해석",
+      "description": "땅을 파면 벽은 얼마나 밀리고 옆 땅은 얼마나 내려앉을까요? 컴퓨터 안에서 먼저 파 보며 미리 계산합니다.",
+      "duration": "1:10",
+      "file": "/videos/file/geo-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "geo-3",
+      "topic": "geo",
+      "series": "지하안전 3편",
+      "title": "19.9미터면 괜찮을까?",
+      "subject": "지하안전평가와 소규모 지하안전평가",
+      "description": "20미터가 안 되면 그냥 파도 될까요? 두 평가를 가르는 깊이와, 살펴보는 내용이 어떻게 다른지 알려 드립니다.",
+      "duration": "1:05",
+      "file": "/videos/file/geo-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "geo-4",
+      "topic": "geo",
+      "series": "지하안전 4편",
+      "title": "평가 받았으니 끝?",
+      "subject": "착공후지하안전조사",
+      "description": "평가가 일기예보라면 이 조사는 창밖을 직접 보는 일입니다. 땅을 파는 동안 무엇을 재고 어떻게 보고하는지 봅니다.",
+      "duration": "1:03",
+      "file": "/videos/file/geo-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "geo-5",
+      "topic": "geo",
+      "series": "지하안전 5편",
+      "title": "두더지는 억울하다",
+      "subject": "땅이 꺼지는 이유와 지반침하위험도평가",
+      "description": "길이 꺼지는 건 두더지 탓이 아닙니다. 땅속에 빈 곳이 생기는 까닭과, 찾아서 메우는 과정을 따라갑니다.",
+      "duration": "1:07",
+      "file": "/videos/file/geo-5.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "shoring-1",
+      "topic": "geo",
+      "series": "가시설 1편",
+      "title": "땅 파는데 왜 벽부터 세울까?",
+      "subject": "흙막이 벽이 필요한 이유",
+      "description": "땅을 파기 전에 벽부터 세웁니다. 벽 없이 파면 옆집에 무슨 일이 생기는지 보여 드립니다.",
+      "duration": "1:21",
+      "file": "/videos/file/shoring-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26",
+      "game": {
+        "label": "흙막이 굴착 게임 해보기",
+        "url": "/games/shoring.html"
+      }
+    },
+    {
+      "id": "shoring-2",
+      "topic": "geo",
+      "series": "가시설 2편",
+      "title": "땅마다 벽이 다르다",
+      "subject": "흙막이 벽의 종류와 고르는 법",
+      "description": "엄지말뚝, 강널말뚝, CIP, SCW, 지하연속벽. 땅의 성질과 물, 옆 건물에 따라 어울리는 벽이 다릅니다.",
+      "duration": "1:30",
+      "file": "/videos/file/shoring-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26",
+      "game": {
+        "label": "흙막이 굴착 게임 해보기",
+        "url": "/games/shoring.html"
+      }
+    },
+    {
+      "id": "shoring-3",
+      "topic": "geo",
+      "series": "가시설 3편",
+      "title": "벽은 누가 붙잡나?",
+      "subject": "버팀보와 어스앵커",
+      "description": "흙막이 벽을 붙잡아 주는 버팀보, 어스앵커, 레이커의 차이와 바닥이 솟아오르는 문제를 다룹니다.",
+      "duration": "1:26",
+      "file": "/videos/file/shoring-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26",
+      "game": {
+        "label": "흙막이 굴착 게임 해보기",
+        "url": "/games/shoring.html"
+      }
+    },
+    {
+      "id": "shoring-4",
+      "topic": "geo",
+      "series": "가시설 4편",
+      "title": "거꾸로 짓고 흙에 침놓고",
+      "subject": "탑다운과 소일네일링",
+      "description": "지하를 위에서 아래로 지어 내려가는 탑다운과, 흙에 철근을 박아 비탈을 붙드는 소일네일링을 소개합니다.",
+      "duration": "1:33",
+      "file": "/videos/file/shoring-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26",
+      "game": {
+        "label": "흙막이 굴착 게임 해보기",
+        "url": "/games/shoring.html"
+      }
+    },
+    {
+      "id": "development-permit",
+      "topic": "permit",
+      "series": "개발행위허가",
+      "title": "내 땅인데 왜 허가가 필요할까?",
+      "subject": "개발행위허가가 필요한 이유",
+      "description": "땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.",
+      "duration": "1:29",
+      "file": "/videos/file/development-permit.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-1",
+      "topic": "permit",
+      "series": "인허가 1편",
+      "title": "우리 산은 몇 도일까",
+      "subject": "산을 개발할 때 보는 경사도",
+      "description": "산의 경사는 한 곳만 재서는 모릅니다. 평균경사도를 구하는 방법과, 도시마다 다른 기준을 알아봅니다.",
+      "duration": "1:28",
+      "file": "/videos/file/permit-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-2",
+      "topic": "permit",
+      "series": "인허가 2편",
+      "title": "산과 논밭에 집을 지으려면",
+      "subject": "산지전용허가와 농지전용허가",
+      "description": "산이나 논밭에 집을 지으려면 열어야 할 문이 하나 더 있습니다. 땅을 사기 전에 무엇을 확인할지 알려 드립니다.",
+      "duration": "1:24",
+      "file": "/videos/file/permit-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-3",
+      "topic": "permit",
+      "series": "인허가 3편",
+      "title": "내 땅인데 왜 못 나눌까",
+      "subject": "토지 분할에 허가가 필요한 때",
+      "description": "길이 없는 땅, 집이 안 들어가는 땅. 마구 쪼개면 생기는 문제와 분할 허가가 필요한 세 가지 경우를 봅니다.",
+      "duration": "1:27",
+      "file": "/videos/file/permit-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-4",
+      "topic": "permit",
+      "series": "인허가 4편",
+      "title": "인허가 비용은 어디에 쓰일까",
+      "subject": "인허가 비용을 이루는 네 가지",
+      "description": "같은 크기의 땅도 인허가 비용은 다릅니다. 돈이 어디에 쓰이고, 무엇에 따라 달라지는지 하나씩 열어 봅니다.",
+      "duration": "1:31",
+      "file": "/videos/file/permit-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-5",
+      "topic": "permit",
+      "series": "인허가 5편",
+      "title": "허가증은 출발선",
+      "subject": "허가받은 뒤 준공까지",
+      "description": "허가가 나면 끝일까요? 허가 조건 확인부터 공사, 변경허가, 준공검사까지 남은 길을 함께 달려 봅니다.",
+      "duration": "1:20",
+      "file": "/videos/file/permit-5.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-6",
+      "topic": "permit",
+      "series": "인허가 6편",
+      "title": "허가 없이 바꾼 땅은 어떻게 될까",
+      "subject": "무허가 개발행위와 원상회복",
+      "description": "조금 깎았을 뿐인데 괜찮을까요? 허가 없이 땅을 바꾸면 생기는 일과, 이미 바꿨다면 먼저 할 일을 알려 드립니다.",
+      "duration": "1:23",
+      "file": "/videos/file/permit-6.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-7",
+      "topic": "permit",
+      "series": "인허가 7편",
+      "title": "학교가 문을 닫으면 그 땅은",
+      "subject": "학교 터로 보는 도시계획 변경",
+      "description": "학교가 문을 닫아도 도시계획 도면에는 학교가 남아 있습니다. 땅의 쓰임을 바꾸는 절차를 차례로 봅니다.",
+      "duration": "1:24",
+      "file": "/videos/file/permit-7.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-8",
+      "topic": "permit",
+      "series": "인허가 8편",
+      "title": "동네의 규칙, 지구단위계획",
+      "subject": "지구단위계획이 정하는 것",
+      "description": "저마다 마음대로 지으면 동네는 어떻게 될까요? 길과 건물의 쓰임, 크기를 한 장의 그림으로 맞추는 계획입니다.",
+      "duration": "1:23",
+      "file": "/videos/file/permit-8.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "permit-9",
+      "topic": "permit",
+      "series": "인허가 9편",
+      "title": "아파트보다 먼저 짓는 것",
+      "subject": "건물이 서기 전, 부지 조성",
+      "description": "아파트도 공장도 땅이 먼저입니다. 깎고 메우고, 관을 묻고, 길을 내는 보이지 않는 공사를 보여 드립니다.",
+      "duration": "1:27",
+      "file": "/videos/file/permit-9.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "retaining-wall",
+      "topic": "design",
+      "series": "옹벽",
+      "title": "옹벽은 왜 이렇게 생겼을까?",
+      "subject": "옹벽이 L자 모양인 이유",
+      "description": "흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.",
+      "duration": "1:27",
+      "file": "/videos/file/retaining-wall.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26",
+      "game": {
+        "label": "옹벽 설계 게임 해보기",
+        "url": "/games/retaining-wall.html"
+      }
+    },
+    {
+      "id": "design-1",
+      "topic": "design",
+      "series": "토목설계 1편",
+      "title": "도로는 왜 똑바로 안 가나",
+      "subject": "도로가 휘어진 이유",
+      "description": "산을 뚫고 똑바로 가면 안 될까요? 흙의 균형, 차의 속도, 앞이 보이는 거리가 길의 모양을 정합니다.",
+      "duration": "1:12",
+      "file": "/videos/file/design-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "design-2",
+      "topic": "design",
+      "series": "토목설계 2편",
+      "title": "턱 2cm의 비밀",
+      "subject": "누구나 걷기 편한 보행로",
+      "description": "휠체어와 유모차가 지나갈 폭, 낮춘 턱, 노란 블록, 옆 기울기. 편한 보도에 숨은 숫자들을 찾아봅니다.",
+      "duration": "1:09",
+      "file": "/videos/file/design-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "design-3",
+      "topic": "design",
+      "series": "토목설계 3편",
+      "title": "수돗물은 어떻게 언덕 위까지 오나",
+      "subject": "배수지와 상수도관",
+      "description": "언덕 위 집까지 물을 보내는 힘은 어디서 나올까요? 배수지와 압력, 땅속 깊이까지 수돗물의 길을 따라갑니다.",
+      "duration": "1:14",
+      "file": "/videos/file/design-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "design-4",
+      "topic": "design",
+      "series": "토목설계 4편",
+      "title": "하수는 왜 저절로 흐르나",
+      "subject": "하수관의 기울기와 맨홀",
+      "description": "하수관 속에는 보통 펌프가 없습니다. 너무 느려도, 너무 빨라도 안 되는 기울기의 비밀을 오리와 함께 봅니다.",
+      "duration": "1:10",
+      "file": "/videos/file/design-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "design-5",
+      "topic": "design",
+      "series": "토목설계 5편",
+      "title": "비가 와도 동네가 잠기지 않으려면",
+      "subject": "빗물받이부터 제방까지",
+      "description": "빗물받이, 수문, 펌프, 제방으로 이어지는 빗물의 이어달리기입니다. 백 년 빈도 홍수의 뜻도 알려 드립니다.",
+      "duration": "1:10",
+      "file": "/videos/file/design-5.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "design-6",
+      "topic": "design",
+      "series": "토목설계 6편",
+      "title": "땅속 콘크리트 상자의 고민",
+      "subject": "도로 밑 암거와 철근",
+      "description": "길 아래에서 물길이 되는 콘크리트 상자, 암거. 얕아도 깊어도 고민인 까닭과 철근이 하는 일을 봅니다.",
+      "duration": "1:10",
+      "file": "/videos/file/design-6.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-26"
+    },
+    {
+      "id": "design-7",
+      "topic": "design",
+      "series": "토목설계 7편",
+      "title": "도면 따로, 돈 따로면 생기는 일",
+      "subject": "도면과 수량, 공사비 맞추기",
+      "description": "도면은 100미터인데 수량표는 90미터라면? 설계할 때 도면과 수량, 공사비를 서로 맞춰 보는 이유입니다.",
+      "duration": "1:08",
+      "file": "/videos/file/design-7.mp4",
       "youtube": "",
       "uploaded": "2026-12-26"
     }
