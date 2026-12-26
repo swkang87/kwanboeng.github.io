@@ -1,5 +1,5 @@
 {
-  "_comment": "토목 영상 페이지(/videos/) 목록. 위에서부터 이 순서대로 보인다. 편 추가·교체 뒤 python tools/build_seo.py 를 실행한다. youtube = 유튜브 영상 ID(주소의 v= 뒤 11자), uploaded = 올린 날짜(YYYY-MM-DD). youtube 가 비어 있으면 「준비 중」으로 보인다. 포스터 = /videos/poster/<id>.jpg (960x540).",
+  "_comment": "토목 영상 페이지(/videos/) 목록. 위에서부터 이 순서대로 보인다. 편 추가·교체 뒤 python tools/build_seo.py 를 실행한다. file = 영상 파일(/videos/file/<id>.mp4, 720p 10MB 이하), uploaded = 올린 날짜(YYYY-MM-DD). file 이 비어 있으면 「준비 중」으로 보인다. youtube 에 유튜브 영상 ID 를 넣으면 파일 대신 유튜브로 재생한다. 포스터 = /videos/poster/<id>.jpg (960x540).",
   "seriesName": "알기 쉬운 토목 이야기",
   "topics": [
     {
@@ -60,8 +60,9 @@
       "subject": "옹벽이 L자 모양인 이유",
       "description": "흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.",
       "duration": "1:27",
+      "file": "/videos/file/retaining-wall.mp4",
       "youtube": "",
-      "uploaded": "",
+      "uploaded": "2026-12-26",
       "game": {
         "label": "옹벽 설계 게임 해보기",
         "url": "/games/retaining-wall.html"
@@ -75,8 +76,9 @@
       "subject": "지하안전평가를 하는 이유",
       "description": "땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.",
       "duration": "1:24",
+      "file": "/videos/file/underground-safety.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     },
     {
       "id": "development-permit",
@@ -86,8 +88,9 @@
       "subject": "개발행위허가가 필요한 이유",
       "description": "땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.",
       "duration": "1:29",
+      "file": "/videos/file/development-permit.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     },
     {
       "id": "shoring-1",
@@ -97,8 +100,9 @@
       "subject": "흙막이 벽이 필요한 이유",
       "description": "땅을 파기 전에 벽부터 세웁니다. 벽 없이 파면 옆집에 무슨 일이 생기는지 보여 드립니다.",
       "duration": "1:21",
+      "file": "/videos/file/shoring-1.mp4",
       "youtube": "",
-      "uploaded": "",
+      "uploaded": "2026-12-26",
       "game": {
         "label": "흙막이 굴착 게임 해보기",
         "url": "/games/shoring.html"
@@ -112,8 +116,9 @@
       "subject": "흙막이 벽의 종류와 고르는 법",
       "description": "엄지말뚝, 강널말뚝, CIP, SCW, 지하연속벽. 땅의 성질과 물, 옆 건물에 따라 어울리는 벽이 다릅니다.",
       "duration": "1:30",
+      "file": "/videos/file/shoring-2.mp4",
       "youtube": "",
-      "uploaded": "",
+      "uploaded": "2026-12-26",
       "game": {
         "label": "흙막이 굴착 게임 해보기",
         "url": "/games/shoring.html"
@@ -127,8 +132,9 @@
       "subject": "버팀보와 어스앵커",
       "description": "흙막이 벽을 붙잡아 주는 버팀보, 어스앵커, 레이커의 차이와 바닥이 솟아오르는 문제를 다룹니다.",
       "duration": "1:26",
+      "file": "/videos/file/shoring-3.mp4",
       "youtube": "",
-      "uploaded": "",
+      "uploaded": "2026-12-26",
       "game": {
         "label": "흙막이 굴착 게임 해보기",
         "url": "/games/shoring.html"
@@ -142,8 +148,9 @@
       "subject": "탑다운과 소일네일링",
       "description": "지하를 위에서 아래로 지어 내려가는 탑다운과, 흙에 철근을 박아 비탈을 붙드는 소일네일링을 소개합니다.",
       "duration": "1:33",
+      "file": "/videos/file/shoring-4.mp4",
       "youtube": "",
-      "uploaded": "",
+      "uploaded": "2026-12-26",
       "game": {
         "label": "흙막이 굴착 게임 해보기",
         "url": "/games/shoring.html"
@@ -157,8 +164,9 @@
       "subject": "측량 장비가 걸어온 길",
       "description": "평판에서 광파기와 토털스테이션, GPS까지. 위치를 재는 방법이 어떻게 달라졌는지 따라가 봅니다.",
       "duration": "1:24",
+      "file": "/videos/file/survey-1.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     },
     {
       "id": "survey-2",
@@ -168,8 +176,9 @@
       "subject": "드론 사진측량과 라이다 비교",
       "description": "드론으로 땅을 재는 두 가지 방법의 장단점을 비교합니다. 나무가 우거진 곳에서는 무엇이 다를까요?",
       "duration": "1:23",
+      "file": "/videos/file/survey-2.mp4",
       "youtube": "",
-      "uploaded": "",
+      "uploaded": "2026-12-26",
       "game": {
         "label": "드론 측량 게임 해보기",
         "url": "/games/drone-survey.html"
@@ -183,8 +192,9 @@
       "subject": "공공측량과 기준점",
       "description": "양쪽에서 놓은 다리가 가운데서 어긋난다면? 모두가 같은 기준점에서 재야 하는 이유입니다.",
       "duration": "1:18",
+      "file": "/videos/file/survey-3.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     },
     {
       "id": "survey-4",
@@ -194,8 +204,9 @@
       "subject": "땅속 관로를 찾는 지하시설물 측량",
       "description": "땅속에는 수도, 가스, 전기, 통신이 얽혀 있습니다. 파 보지 않고 위치와 깊이를 찾는 방법을 봅니다.",
       "duration": "1:17",
+      "file": "/videos/file/survey-4.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     },
     {
       "id": "survey-5",
@@ -205,8 +216,9 @@
       "subject": "컴퓨터가 읽는 지도, 수치지도",
       "description": "종이지도와 수치지도는 무엇이 다를까요? 선 하나하나에 뜻을 붙여 컴퓨터가 알아듣게 만드는 과정입니다.",
       "duration": "1:13",
+      "file": "/videos/file/survey-5.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     },
     {
       "id": "survey-6",
@@ -216,8 +228,9 @@
       "subject": "드론 사진으로 만드는 조감도",
       "description": "실제 현장 사진 위에 지을 건물을 얹어 미리 봅니다. 완성된 뒤의 예상 모습을 이웃과 함께 확인할 수 있습니다.",
       "duration": "1:15",
+      "file": "/videos/file/survey-6.mp4",
       "youtube": "",
-      "uploaded": ""
+      "uploaded": "2026-12-26"
     }
   ]
 }

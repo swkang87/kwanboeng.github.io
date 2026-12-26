@@ -31,6 +31,7 @@ build_seo.py — kwanboeng.com 공개 홈페이지 SEO/GEO 생성기
 """
 
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -323,13 +324,24 @@ def load_videos():
             warn("videos.json: %s 의 topic 이 목록에 없음 — %s" % (v["id"], v["topic"]))
         if not os.path.exists(os.path.join(ROOT, "videos", "poster", v["id"] + ".jpg")):
             warn("영상 포스터 없음: videos/poster/%s.jpg" % v["id"])
-        if v.get("youtube") and not v.get("uploaded"):
+        if v.get("file") and not os.path.exists(os.path.join(ROOT, v["file"].lstrip("/"))):
+            warn("영상 파일 없음: %s" % v["file"])
+            v["file"] = ""
+        if (v.get("youtube") or v.get("file")) and not v.get("uploaded"):
             warn("videos.json: %s 의 uploaded 가 비어 검색용 영상 정보에서 빠짐" % v["id"])
     return data
 
 
 def video_poster(v):
     return "/videos/poster/%s.jpg" % v["id"]
+
+
+def video_file(v):
+    """영상 파일 주소. 내용이 바뀌면 ?v= 도 바뀌어 브라우저에 남은 옛 영상이 나오지 않는다."""
+    if not v.get("file"):
+        return ""
+    with open(os.path.join(ROOT, v["file"].lstrip("/")), "rb") as f:
+        return "%s?v=%s" % (v["file"], hashlib.sha256(f.read()).hexdigest()[:8])
 
 
 def video_page_nodes(profile, page):
@@ -344,8 +356,12 @@ def video_page_nodes(profile, page):
     }]
     data = load_videos()
     for v in (data["videos"] if data else []):
-        if not (v.get("youtube") and v.get("uploaded")):
+        if not ((v.get("youtube") or v.get("file")) and v.get("uploaded")):
             continue
+        if v.get("youtube"):
+            source = {"embedUrl": "https://www.youtube-nocookie.com/embed/" + v["youtube"]}
+        else:
+            source = {"contentUrl": base + video_file(v)}
         minutes, seconds = v["duration"].split(":")
         nodes.append({
             "@type": "VideoObject",
@@ -355,7 +371,7 @@ def video_page_nodes(profile, page):
             "thumbnailUrl": base + video_poster(v),
             "uploadDate": v["uploaded"],
             "duration": "PT%dM%dS" % (int(minutes), int(seconds)),
-            "embedUrl": "https://www.youtube-nocookie.com/embed/" + v["youtube"],
+            **source,
             "publisher": {"@id": base + "/#org"},
         })
     return nodes
@@ -401,7 +417,7 @@ def build_videolist(data):
         links = [x for x in (topics.get(v["topic"], {}).get("link"), v.get("game")) if x]
         items.append({"id": v["id"], "title": v["title"], "subject": v["subject"],
                       "description": v["description"], "youtube": v.get("youtube") or "",
-                      "file": v.get("file") or "", "poster": video_poster(v), "links": links})
+                      "file": video_file(v), "poster": video_poster(v), "links": links})
     body = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
     lines.append('<script type="application/json" id="vdData">%s</script>' % body)
     return "\n".join(lines)

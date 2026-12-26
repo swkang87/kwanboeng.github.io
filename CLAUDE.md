@@ -274,9 +274,10 @@
 
 ### 홈페이지 「영상보기」 — 토목 영상 페이지 /videos/ (2026-12-26, 홈페이지만 — 웹 버전 번호 변경 없음)
 - **목록 = `site-content/videos.json` 하나**(순서 = 화면 순서, 분야 = `topics`). 화면 `videos/index.html` 의 `VIDEOLIST` 블록은 `python tools/build_seo.py` 가 만든다 — 직접 고치지 말 것.
-- **편 추가** = videos.json 에 한 묶음 + 포스터 `videos/poster/<id>.jpg`(960×540, 영상 제목 카드 화면) → build_seo.py 실행. **영상 교체** = 유튜브에 새로 올리고 그 편의 `youtube`(ID)·`uploaded`(날짜)만 바꿈(유튜브는 같은 주소에서 파일을 바꿀 수 없음). 길이가 바뀌면 `duration` 도.
-- `youtube` 가 비면 「준비 중」(누를 수 없음). `id` 는 공유 주소(`/videos/#<id>`)이므로 한 번 공개하면 바꾸지 말 것.
-- **영상 파일(mp4)은 저장소에 넣지 않는다** — GitHub Pages 는 사이트 1GB · 월 전송량 100GB 권고 한도가 있고, 교체해도 커밋 기록에 옛 파일이 계속 남는다.
+- **영상은 홈페이지 저장소에 직접 넣는다**(2026-12-26 승우 결정) — `videos/file/<id>.mp4`(720p, 10MB 이하, 앞부분부터 재생되게 faststart). `file` 이 비면 「준비 중」(누를 수 없음). `youtube` 에 ID 를 넣으면 그 편만 유튜브로 재생.
+- **편 추가** = videos.json 에 한 묶음 + `videos/file/<id>.mp4` + 포스터 `videos/poster/<id>.jpg`(960×540, 영상 제목 카드 화면) → build_seo.py 실행. **영상 교체** = 같은 이름으로 mp4 를 덮어쓰고 `uploaded`(날짜)·`duration`(길이)·필요하면 포스터를 고친 뒤 build_seo.py(주소 뒤 `?v=` 가 파일 내용에 맞춰 바뀌어 옛 영상이 남지 않음).
+- `id` 는 공유 주소(`/videos/#<id>`)이므로 한 번 공개하면 바꾸지 말 것.
+- **용량 한도**: GitHub Pages 권고 = 사이트 1GB · 월 전송량 100GB. 13편이 약 117MB, 한 번 재생에 약 9MB(월 약 1만 회). 교체해도 커밋 기록에 옛 파일이 남으므로 완성본만 올릴 것. 편수나 재생이 크게 늘면 유튜브로 옮기는 것을 검토.
 - 메뉴 이름은 index.html(PC·휴대폰 메뉴)과 page-common.js 두 곳. 메뉴가 7개라 961~1120px 에서는 간격 16px(index.html·page.css 같은 규칙).
 
 ### 수금관리 — 예상 수금 전체 보기 + 외주계약 바로 입력 (2026-12-23, v2.51.0, sysbar.js `?v=2026122301`)
