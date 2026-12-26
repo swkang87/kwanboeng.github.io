@@ -481,6 +481,7 @@ var APP_CONFIG = {
         '/service-design.html':       '토목설계',
         '/service-cm.html':           '건설사업관리(감리)',
         '/service-utility.html':      '상수도관망 관리',
+        '/videos/':                   '토목 영상',
         '/games/':                    '체험하기 첫 화면',
         '/games/drone-survey.html':   '체험하기 · 드론 측량',
         '/games/shoring.html':        '체험하기 · 흙막이 굴착',

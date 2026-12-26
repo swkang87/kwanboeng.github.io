@@ -187,6 +187,14 @@
       "priority": 0.5
     },
     {
+      "path": "/videos/",
+      "file": "videos/index.html",
+      "type": "videos",
+      "title": "토목 영상 | 1분 30초로 보는 알기 쉬운 토목 이야기",
+      "description": "옹벽, 흙막이, 지하안전평가, 개발행위허가, 측량까지. 어렵게 느껴지는 토목 일을 1분 30초 안팎의 애니메이션으로 쉽게 풀었습니다.",
+      "priority": 0.5
+    },
+    {
       "path": "/games/",
       "file": "games/index.html",
       "type": "games",
