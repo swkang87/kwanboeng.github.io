@@ -46,6 +46,7 @@ OMITTED = []    # null이라 생략된 항목
 CHANGED = []    # 변경된 파일
 
 GAME_TYPES = ("game", "games")   # 토목 체험관 페이지
+PLAIN_TYPES = GAME_TYPES + ("videos",)   # LEAD·FAQ 가 없는 페이지(체험관·토목 영상)
 
 
 def warn(msg):
@@ -304,6 +305,108 @@ def game_breadcrumb_node(profile, page):
     return {"@type": "BreadcrumbList", "itemListElement": items}
 
 
+# ---------------------------------------------------------------- 토목 영상 (/videos/)
+
+def load_videos():
+    """site-content/videos.json. 없거나 토픽·포스터가 틀린 편은 경고."""
+    path = os.path.join(CONTENT_DIR, "videos.json")
+    if not os.path.exists(path):
+        return None
+    data = read_json(path)
+    topics = {t["key"] for t in data["topics"]}
+    seen = set()
+    for v in data["videos"]:
+        if v["id"] in seen:
+            warn("videos.json: id 중복 — %s" % v["id"])
+        seen.add(v["id"])
+        if v["topic"] not in topics:
+            warn("videos.json: %s 의 topic 이 목록에 없음 — %s" % (v["id"], v["topic"]))
+        if not os.path.exists(os.path.join(ROOT, "videos", "poster", v["id"] + ".jpg")):
+            warn("영상 포스터 없음: videos/poster/%s.jpg" % v["id"])
+        if v.get("youtube") and not v.get("uploaded"):
+            warn("videos.json: %s 의 uploaded 가 비어 검색용 영상 정보에서 빠짐" % v["id"])
+    return data
+
+
+def video_poster(v):
+    return "/videos/poster/%s.jpg" % v["id"]
+
+
+def video_page_nodes(profile, page):
+    base = profile["site"]["baseUrl"]
+    url = page_url(base, page["path"])
+    nodes = [game_page_node(profile, page), {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "홈", "item": base + "/"},
+            {"@type": "ListItem", "position": 2, "name": "토목 영상", "item": url},
+        ],
+    }]
+    data = load_videos()
+    for v in (data["videos"] if data else []):
+        if not (v.get("youtube") and v.get("uploaded")):
+            continue
+        minutes, seconds = v["duration"].split(":")
+        nodes.append({
+            "@type": "VideoObject",
+            "@id": url + "#" + v["id"],
+            "name": "%s | %s" % (v["title"], v["subject"]),
+            "description": v["description"],
+            "thumbnailUrl": base + video_poster(v),
+            "uploadDate": v["uploaded"],
+            "duration": "PT%dM%dS" % (int(minutes), int(seconds)),
+            "embedUrl": "https://www.youtube-nocookie.com/embed/" + v["youtube"],
+            "publisher": {"@id": base + "/#org"},
+        })
+    return nodes
+
+
+def build_videolist(data):
+    topics = {t["key"]: t for t in data["topics"]}
+    videos = data["videos"]
+    lines = ['<div class="vd-chips" role="group" aria-label="분야 고르기">']
+    lines.append('  <button type="button" class="vd-chip" data-topic="" aria-pressed="true">전체 <span>%d</span></button>' % len(videos))
+    for t in data["topics"]:
+        n = sum(1 for v in videos if v["topic"] == t["key"])
+        if n:
+            lines.append('  <button type="button" class="vd-chip" data-topic="%s" aria-pressed="false">%s <span>%d</span></button>' % (
+                esc_attr(t["key"]), esc_text(t["label"]), n))
+    lines.append('</div>')
+    lines.append('<div class="vd-list">')
+    for v in videos:
+        topic = topics.get(v["topic"], {"label": ""})
+        ready = bool(v.get("youtube") or v.get("file"))
+        tag = "a" if ready else "div"
+        attrs = ' href="#%s"' % esc_attr(v["id"]) if ready else ""
+        lines.append('<%s class="vd-card%s"%s data-id="%s" data-topic="%s">' % (
+            tag, "" if ready else " soon", attrs, esc_attr(v["id"]), esc_attr(v["topic"])))
+        lines.append('  <div class="vd-thumb">')
+        lines.append('    <img src="%s" alt="%s" loading="lazy" width="960" height="540">' % (
+            esc_attr(video_poster(v)), esc_attr(v["title"])))
+        lines.append('    <span class="vd-time">%s</span>' % esc_text(v["duration"] if ready else "준비 중"))
+        lines.append('  </div>')
+        lines.append('  <div class="vd-body">')
+        label = topic["label"] + (" · " + v["series"] if v.get("series") else "")
+        lines.append('    <span class="vd-tag">%s</span>' % esc_text(label))
+        lines.append('    <h2>%s</h2>' % esc_text(v["subject"]))
+        lines.append('    <p>%s</p>' % esc_text(v["description"]))
+        lines.append('  </div>')
+        lines.append('</%s>' % tag)
+    lines.append('</div>')
+    # 재생 창이 읽는 자료 (재생할 수 있는 편만)
+    items = []
+    for v in videos:
+        if not (v.get("youtube") or v.get("file")):
+            continue
+        links = [x for x in (topics.get(v["topic"], {}).get("link"), v.get("game")) if x]
+        items.append({"id": v["id"], "title": v["title"], "subject": v["subject"],
+                      "description": v["description"], "youtube": v.get("youtube") or "",
+                      "file": v.get("file") or "", "poster": video_poster(v), "links": links})
+    body = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
+    lines.append('<script type="application/json" id="vdData">%s</script>' % body)
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- SEO 블록
 
 def build_seo(profile, page, faq_map):
@@ -355,6 +458,8 @@ def build_seo(profile, page, faq_map):
     elif page["type"] in GAME_TYPES:
         graph.append(game_page_node(profile, page))
         graph.append(game_breadcrumb_node(profile, page))
+    elif page["type"] == "videos":
+        graph.extend(video_page_nodes(profile, page))
     else:
         graph.append(service_node(profile, page))
         graph.append(breadcrumb_node(profile, page))
@@ -718,6 +823,11 @@ def build_llms(profile):
             lines.append("- [%s](%s): %s" % (
                 p["gameName"], page_url(base, p["path"]), p["description"]))
         lines.append("")
+    for p in existing_pages(profile):
+        if p["type"] == "videos":
+            lines.append("## 토목 영상")
+            lines.append("- [%s](%s): %s" % (p["title"], page_url(base, p["path"]), p["description"]))
+            lines.append("")
     lines.append("## 보유 등록·신고")
     for r in profile["registrations"]:
         if r.get("number"):
@@ -750,8 +860,8 @@ def process_pages(profile, lead_map, faq_map):
         else:
             warn("%s: SEO 블록 없음 — 삽입하지 않음" % page["file"])
 
-        # LEAD (체험관 페이지는 대상 아님)
-        if page["type"] in GAME_TYPES:
+        # LEAD (체험관·영상 페이지는 대상 아님)
+        if page["type"] in PLAIN_TYPES:
             pass
         elif has_block(text, "LEAD"):
             lead = build_lead(lead_map, page)
@@ -762,8 +872,8 @@ def process_pages(profile, lead_map, faq_map):
         else:
             warn("%s: LEAD 블록 없음 — 삽입하지 않음" % page["file"])
 
-        # FAQ (체험관 페이지는 대상 아님)
-        if page["type"] in GAME_TYPES:
+        # FAQ (체험관·영상 페이지는 대상 아님)
+        if page["type"] in PLAIN_TYPES:
             pass
         elif has_block(text, "FAQ"):
             faqs = faq_map.get(page["file"])
@@ -817,6 +927,14 @@ def process_pages(profile, lead_map, faq_map):
                     warn("%s: 설명글 없음(games.json)" % page["file"])
             else:
                 warn("%s: GAMEINFO 블록 없음 — 삽입하지 않음" % page["file"])
+        if page["type"] == "videos":
+            videos = load_videos()
+            if videos is None:
+                warn("%s: videos.json 없음" % page["file"])
+            elif has_block(text, "VIDEOLIST"):
+                text, _ = replace_block(text, "VIDEOLIST", build_videolist(videos))
+            else:
+                warn("%s: VIDEOLIST 블록 없음 — 삽입하지 않음" % page["file"])
         if page["type"] == "games":
             if has_block(text, "GAMELIST"):
                 text, _ = replace_block(text, "GAMELIST", build_gamelist(profile))

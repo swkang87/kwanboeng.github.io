@@ -101,6 +101,8 @@ ul { list-style:none; }
 .nav-link:hover { color:#fff; }
 .nav-link:hover::after { transform:scaleX(1); }
 
+@media (max-width:1120px) { .nav-center { gap:16px; } }
+
 /* Nav right */
 .nav-right { display:flex; align-items:center; gap:10px; }
 

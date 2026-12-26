@@ -272,6 +272,13 @@
 
 ## ✅ 완료된 작업
 
+### 홈페이지 「영상보기」 — 토목 영상 페이지 /videos/ (2026-12-26, 홈페이지만 — 웹 버전 번호 변경 없음)
+- **목록 = `site-content/videos.json` 하나**(순서 = 화면 순서, 분야 = `topics`). 화면 `videos/index.html` 의 `VIDEOLIST` 블록은 `python tools/build_seo.py` 가 만든다 — 직접 고치지 말 것.
+- **편 추가** = videos.json 에 한 묶음 + 포스터 `videos/poster/<id>.jpg`(960×540, 영상 제목 카드 화면) → build_seo.py 실행. **영상 교체** = 유튜브에 새로 올리고 그 편의 `youtube`(ID)·`uploaded`(날짜)만 바꿈(유튜브는 같은 주소에서 파일을 바꿀 수 없음). 길이가 바뀌면 `duration` 도.
+- `youtube` 가 비면 「준비 중」(누를 수 없음). `id` 는 공유 주소(`/videos/#<id>`)이므로 한 번 공개하면 바꾸지 말 것.
+- **영상 파일(mp4)은 저장소에 넣지 않는다** — GitHub Pages 는 사이트 1GB · 월 전송량 100GB 권고 한도가 있고, 교체해도 커밋 기록에 옛 파일이 계속 남는다.
+- 메뉴 이름은 index.html(PC·휴대폰 메뉴)과 page-common.js 두 곳. 메뉴가 7개라 961~1120px 에서는 간격 16px(index.html·page.css 같은 규칙).
+
 ### 수금관리 — 예상 수금 전체 보기 + 외주계약 바로 입력 (2026-12-23, v2.51.0, sysbar.js `?v=2026122301`)
 - **예상 수금 계산 = admin-perf.html `forecastItems` 한 곳**(입력 = 완료 전 `expected_collections`, 자동 = 종료일 · 미수 전액, 입력이 있는 프로젝트는 자동에서 뺌). 카드 = `forecastMonth`(숫자 규칙 예전 그대로), 전체 보기 창 = `forecastAll` → `ForecastModal`.
   창은 계약금액·미수 > 0 인 건만(계약취소 제외). 입력 합계 < 미수 = 남은 금액이 「날짜 미정 · 입력 후 남은 미수」, 입력 합계 > 미수 = 입력 그대로 + 안내. **전체 + 중지 − 초과 입력 = 현황 「받을 돈(미수 합계)」**.
