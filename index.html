@@ -762,6 +762,13 @@ a.svc {
 .svc-more .ar { display:inline-block; transition:transform .25s var(--ease); }
 .svc:hover .svc-more .ar { transform:translateX(4px); }
 
+/* 사업분야 아래 영상 안내 */
+.svc-video { display:flex; flex-wrap:wrap; align-items:center; gap:12px 24px; max-width:1100px; margin:16px auto 0; padding:20px 26px; background:#fff; border:1px solid var(--border); border-radius:10px; }
+.svc-video p { flex:1 1 260px; font-size:.92rem; font-weight:600; color:var(--navy); }
+.svc-video div { display:flex; flex-wrap:wrap; gap:8px; }
+.svc-video a { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:1px solid var(--border); border-radius:22px; background:#fff; font-size:.86rem; font-weight:600; color:var(--navy2); }
+.svc-video a:hover { border-color:var(--navy2); }
+
 /* ══════════════════════════════════
    ── DRONE ──
 ══════════════════════════════════ */
@@ -1326,6 +1333,18 @@ footer {
     <a class="svc sr" href="service-cm.html" style="transition-delay:.25s"><div class="svc-no">05</div><h3>건설사업관리 (감리)</h3><ul><li>토목공사 건설사업관리</li><li>설계·사업관리 (일반)</li><li>공정·품질·안전 관리</li></ul><div class="svc-more">자세히 보기 <span class="ar">&rarr;</span></div></a>
     <a class="svc sr" href="service-utility.html" style="transition-delay:.3s"><div class="svc-no">06</div><h3>상수도 &amp; 기타</h3><ul><li>상수도관망 세척·누수탐사</li><li>산업디자인</li><li>기업부설연구소</li><li>소프트웨어사업자</li></ul><div class="svc-more">자세히 보기 <span class="ar">&rarr;</span></div></a>
   </div>
+
+  <!-- VIDEOBAND:START -->
+  <div class="svc-video sr">
+    <p>토목이 낯설다면, 1분 남짓한 영상으로 먼저 보세요.</p>
+    <div>
+      <a href="/videos/#survey">측량</a>
+      <a href="/videos/#geo">지하안전·지반</a>
+      <a href="/videos/#permit">인허가·개발</a>
+      <a href="/videos/#design">토목설계</a>
+    </div>
+  </div>
+  <!-- VIDEOBAND:END -->
 </section>
 
 <!-- ════════════════ ⑤ DRONE ════════════════ -->

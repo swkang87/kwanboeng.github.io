@@ -377,38 +377,45 @@ def video_page_nodes(profile, page):
     return nodes
 
 
+def video_card(v):
+    ready = bool(v.get("youtube") or v.get("file"))
+    tag = "a" if ready else "div"
+    attrs = ' href="#%s"' % esc_attr(v["id"]) if ready else ""
+    lines = ['<%s class="vd-card%s"%s data-id="%s">' % (tag, "" if ready else " soon", attrs, esc_attr(v["id"]))]
+    lines.append('  <div class="vd-thumb">')
+    lines.append('    <img src="%s" alt="" loading="lazy" width="960" height="540">' % esc_attr(video_poster(v)))
+    lines.append('    <span class="vd-time">%s</span>' % esc_text(v["duration"] if ready else "준비 중"))
+    lines.append('  </div>')
+    lines.append('  <div class="vd-body">')
+    if v.get("series"):
+        lines.append('    <span class="vd-tag">%s</span>' % esc_text(v["series"]))
+    lines.append('    <h3>%s</h3>' % esc_text(v["title"]))
+    lines.append('    <p class="vd-sub">%s</p>' % esc_text(v["subject"]))
+    lines.append('    <p class="vd-desc">%s</p>' % esc_text(v["description"]))
+    lines.append('  </div>')
+    lines.append('</%s>' % tag)
+    return lines
+
+
 def build_videolist(data):
     topics = {t["key"]: t for t in data["topics"]}
     videos = data["videos"]
+    groups = [(t, [v for v in videos if v["topic"] == t["key"]]) for t in data["topics"]]
+    groups = [(t, vs) for t, vs in groups if vs]
     lines = ['<div class="vd-chips" role="group" aria-label="분야 고르기">']
-    lines.append('  <button type="button" class="vd-chip" data-topic="" aria-pressed="true">전체 <span>%d</span></button>' % len(videos))
-    for t in data["topics"]:
-        n = sum(1 for v in videos if v["topic"] == t["key"])
-        if n:
-            lines.append('  <button type="button" class="vd-chip" data-topic="%s" aria-pressed="false">%s <span>%d</span></button>' % (
-                esc_attr(t["key"]), esc_text(t["label"]), n))
+    lines.append('  <button type="button" class="vd-chip" data-topic="" aria-pressed="true">전체</button>')
+    for t, vs in groups:
+        lines.append('  <button type="button" class="vd-chip" data-topic="%s" aria-pressed="false">%s</button>' % (
+            esc_attr(t["key"]), esc_text(t.get("short") or t["label"])))
     lines.append('</div>')
-    lines.append('<div class="vd-list">')
-    for v in videos:
-        topic = topics.get(v["topic"], {"label": ""})
-        ready = bool(v.get("youtube") or v.get("file"))
-        tag = "a" if ready else "div"
-        attrs = ' href="#%s"' % esc_attr(v["id"]) if ready else ""
-        lines.append('<%s class="vd-card%s"%s data-id="%s" data-topic="%s">' % (
-            tag, "" if ready else " soon", attrs, esc_attr(v["id"]), esc_attr(v["topic"])))
-        lines.append('  <div class="vd-thumb">')
-        lines.append('    <img src="%s" alt="%s" loading="lazy" width="960" height="540">' % (
-            esc_attr(video_poster(v)), esc_attr(v["title"])))
-        lines.append('    <span class="vd-time">%s</span>' % esc_text(v["duration"] if ready else "준비 중"))
-        lines.append('  </div>')
-        lines.append('  <div class="vd-body">')
-        label = topic["label"] + (" · " + v["series"] if v.get("series") else "")
-        lines.append('    <span class="vd-tag">%s</span>' % esc_text(label))
-        lines.append('    <h2>%s</h2>' % esc_text(v["subject"]))
-        lines.append('    <p>%s</p>' % esc_text(v["description"]))
-        lines.append('  </div>')
-        lines.append('</%s>' % tag)
-    lines.append('</div>')
+    for t, vs in groups:
+        lines.append('<section class="vd-sec" data-topic="%s" aria-labelledby="vd-%s">' % (esc_attr(t["key"]), esc_attr(t["key"])))
+        lines.append('<h2 class="vd-sech" id="vd-%s">%s <span>%d편</span></h2>' % (esc_attr(t["key"]), esc_text(t["label"]), len(vs)))
+        lines.append('<div class="vd-list">')
+        for v in vs:
+            lines.extend(video_card(v))
+        lines.append('</div>')
+        lines.append('</section>')
     # 재생 창이 읽는 자료 (재생할 수 있는 편만)
     items = []
     for v in videos:
@@ -421,6 +428,36 @@ def build_videolist(data):
     body = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
     lines.append('<script type="application/json" id="vdData">%s</script>' % body)
     return "\n".join(lines)
+
+
+def fill_video_links(text, page, data):
+    """사업분야 페이지·첫 화면의 관련 영상 링크.
+    VIDEO:<영상 id> = 그 편 링크(준비 중이면 비움), VIDEOMORE:<분야> = 분야 전체 보기, VIDEOBAND = 첫 화면 안내."""
+    by_id = {v["id"]: v for v in data["videos"]}
+    ready = lambda v: bool(v.get("youtube") or v.get("file"))
+    counts = [(t, sum(1 for v in data["videos"] if v["topic"] == t["key"] and ready(v))) for t in data["topics"]]
+    for vid in re.findall(r"<!-- VIDEO:([\w-]+):START -->", text):
+        v = by_id.get(vid)
+        if v is None:
+            warn("%s: 영상 id 없음 — %s" % (page["file"], vid))
+        html = ""
+        if v and ready(v):
+            html = "\n".join([
+                '<a class="vlink" href="/videos/#%s">' % esc_attr(vid),
+                '  <span class="vlink-th"><img src="%s" alt="" loading="lazy" width="960" height="540"></span>' % esc_attr(video_poster(v)),
+                '  <span class="vlink-tx"><small>영상 %s</small>%s</span>' % (esc_text(v["duration"]), esc_text(v["title"])),
+                '</a>'])
+        text, _ = replace_block(text, "VIDEO:" + vid, html)
+    for t, n in counts:
+        if has_block(text, "VIDEOMORE:" + t["key"]):
+            text, _ = replace_block(text, "VIDEOMORE:" + t["key"], (
+                '<p class="vmore"><a href="/videos/#%s">%s 영상 %d편 모두 보기</a></p>' % (
+                    esc_attr(t["key"]), esc_text(t["label"]), n)) if n else "")
+    if has_block(text, "VIDEOBAND"):
+        lines = ['<div class="svc-video sr">', '  <p>토목이 낯설다면, 1분 남짓한 영상으로 먼저 보세요.</p>', '  <div>']
+        lines += ['    <a href="/videos/#%s">%s</a>' % (esc_attr(t["key"]), esc_text(t["label"])) for t, n in counts if n]
+        text, _ = replace_block(text, "VIDEOBAND", "\n".join(lines + ['  </div>', '</div>']))
+    return text
 
 
 # ---------------------------------------------------------------- SEO 블록
@@ -943,6 +980,10 @@ def process_pages(profile, lead_map, faq_map):
                     warn("%s: 설명글 없음(games.json)" % page["file"])
             else:
                 warn("%s: GAMEINFO 블록 없음 — 삽입하지 않음" % page["file"])
+        if "<!-- VIDEO" in text and page["type"] != "videos":
+            videos = load_videos()
+            if videos:
+                text = fill_video_links(text, page, videos)
         if page["type"] == "videos":
             videos = load_videos()
             if videos is None:

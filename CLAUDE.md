@@ -274,10 +274,12 @@
 
 ### 홈페이지 「영상보기」 — 토목 영상 페이지 /videos/ (2026-12-26, 홈페이지만 — 웹 버전 번호 변경 없음)
 - **목록 = `site-content/videos.json` 하나**(순서 = 화면 순서, 분야 = `topics`). 화면 `videos/index.html` 의 `VIDEOLIST` 블록은 `python tools/build_seo.py` 가 만든다 — 직접 고치지 말 것.
-- **영상은 홈페이지 저장소에 직접 넣는다**(2026-12-26 승우 결정) — `videos/file/<id>.mp4`(720p, 10MB 이하, 앞부분부터 재생되게 faststart). `file` 이 비면 「준비 중」(누를 수 없음). `youtube` 에 ID 를 넣으면 그 편만 유튜브로 재생.
+- **영상은 홈페이지 저장소에 직접 넣는다**(2026-12-26 승우 결정) — `videos/file/<id>.mp4`(720p, 앞부분부터 재생되게 faststart. 새 편은 홈페이지용 1080p 원본에서 `-vf scale=-2:720 -crf 27 -preset slow`, 음성 80k = 한 편 약 5MB, 글자 읽힘은 9MB 폰용과 비슷). `file` 이 비면 「준비 중」(누를 수 없음). `youtube` 에 ID 를 넣으면 그 편만 유튜브로 재생.
+- **분야별 묶음** — 분야 = videos.json `topics`(`label` 화면 이름 · `short` 고르기 단추). 분야 주소 `/videos/#<분야 key>`(survey · geo · permit · design)는 그 분야만 보이게 연다. 토목설계는 7편(보도육교 안전점검 편은 안전점검 파트에서 따로 다루기로 해서 뺌 — 2026-12-26 승우 결정).
+- **사업분야 페이지 ↔ 영상 연결** — `service-*.html` 의 `<!-- VIDEO:<영상 id>:START/END -->`(그 편 링크, 준비 중이면 비움) · `<!-- VIDEOMORE:<분야> … -->`(분야 전체 보기) · index.html `<!-- VIDEOBAND … -->` 안을 build_seo.py 가 채운다. 다른 자리에 붙이려면 빈 표시만 넣고 실행. 모양 = page.css `.vlink` · `.vmore`(page.css 를 고치면 다섯 페이지의 `page.css?v=` 도 올릴 것).
 - **편 추가** = videos.json 에 한 묶음 + `videos/file/<id>.mp4` + 포스터 `videos/poster/<id>.jpg`(960×540, 영상 제목 카드 화면) → build_seo.py 실행. **영상 교체** = 같은 이름으로 mp4 를 덮어쓰고 `uploaded`(날짜)·`duration`(길이)·필요하면 포스터를 고친 뒤 build_seo.py(주소 뒤 `?v=` 가 파일 내용에 맞춰 바뀌어 옛 영상이 남지 않음).
 - `id` 는 공유 주소(`/videos/#<id>`)이므로 한 번 공개하면 바꾸지 말 것.
-- **용량 한도**: GitHub Pages 권고 = 사이트 1GB · 월 전송량 100GB. 13편이 약 117MB, 한 번 재생에 약 9MB(월 약 1만 회). 교체해도 커밋 기록에 옛 파일이 남으므로 완성본만 올릴 것. 편수나 재생이 크게 늘면 유튜브로 옮기는 것을 검토.
+- **용량 한도**: GitHub Pages 권고 = 사이트 1GB · 월 전송량 100GB. 34편이 약 210MB, 한 번 재생에 5~9MB(월 약 1만~2만 회). 교체해도 커밋 기록에 옛 파일이 남으므로 완성본만 올릴 것. 편수나 재생이 크게 늘면 유튜브로 옮기는 것을 검토.
 - 메뉴 이름은 index.html(PC·휴대폰 메뉴)과 page-common.js 두 곳. 메뉴가 7개라 961~1120px 에서는 간격 16px(index.html·page.css 같은 규칙).
 
 ### 수금관리 — 예상 수금 전체 보기 + 외주계약 바로 입력 (2026-12-23, v2.51.0, sysbar.js `?v=2026122301`)
