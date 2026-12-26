@@ -347,6 +347,7 @@ footer {
 }
 .vlink-tx { min-width:0; font-size:.88rem; font-weight:600; line-height:1.4; word-break:keep-all; }
 .vlink-tx small { display:block; font-size:.78rem; font-weight:500; color:var(--gray); }
+.vlink-tx em { display:block; font-style:normal; font-size:.82rem; font-weight:500; color:var(--gray); }
 .vlink:hover .vlink-tx { text-decoration:underline; text-underline-offset:3px; }
 .pg-inner > .vlink { max-width:420px; margin-top:24px; padding:12px; border:1px solid var(--border); border-radius:8px; background:#fff; }
 .vmore { margin-top:24px; }

@@ -137,7 +137,7 @@
     {
       "id": "underground-safety",
       "topic": "geo",
-      "series": "",
+      "series": "지하안전평가",
       "title": "내 땅 파는데 왜 옆집이?",
       "subject": "지하안전평가를 하는 이유",
       "description": "땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.",
@@ -273,7 +273,7 @@
     {
       "id": "development-permit",
       "topic": "permit",
-      "series": "",
+      "series": "개발행위허가",
       "title": "내 땅인데 왜 허가가 필요할까?",
       "subject": "개발행위허가가 필요한 이유",
       "description": "땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.",
@@ -393,7 +393,7 @@
     {
       "id": "retaining-wall",
       "topic": "design",
-      "series": "",
+      "series": "옹벽",
       "title": "옹벽은 왜 이렇게 생겼을까?",
       "subject": "옹벽이 L자 모양인 이유",
       "description": "흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.",

@@ -547,21 +547,26 @@
   .vd-card h3{font-size:1.12rem;font-weight:700;letter-spacing:-.02em;line-height:1.4;word-break:keep-all}
   .vd-card .vd-sub{color:#1b2333;font-weight:600}
   .vd-card p{color:#5a6476;font-size:.92rem;line-height:1.6}
-  :is(.vd-card,.vd-chip,.vd-dlg button,.vd-dlg a):focus-visible{outline:3px solid #c9a54a;outline-offset:2px}
+  :is(.vd-card,.vd-chip,.vd-dlg button,.vd-dlg a,.vd-auto input):focus-visible{outline:3px solid #c9a54a;outline-offset:2px}
 
   .vd-dlg{margin:auto;width:min(960px,100vw - 32px);max-height:calc(100dvh - 32px);border:0;border-radius:14px;padding:0;background:#fff;color:#1b2333;overflow:auto}
   .vd-dlg::backdrop{background:rgba(8,14,28,.82)}
-  .vd-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 20px}
-  .vd-top h2{font-size:1.1rem;font-weight:800;letter-spacing:-.02em}
+  .vd-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 8px 12px 20px}
+  .vd-top h2{font-size:1.1rem;font-weight:800;letter-spacing:-.02em;line-height:1.35}
+  .vd-top p{color:#5a6476;font-size:.92rem;font-weight:600;line-height:1.45}
+  .vd-top .vd-tag{display:block}
+  .vd-top .vd-tag:empty{display:none}
   .vd-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#1b2333;font-size:1.7rem;line-height:1;cursor:pointer}
   .vd-x:hover{background:#eef1f5}
   .vd-play{position:relative;background:#000;aspect-ratio:16/9;max-height:calc(100dvh - 90px);width:100%}
   .vd-play iframe,.vd-play video{position:absolute;inset:0;width:100%;height:100%;border:0}
   .vd-info{padding:18px 20px 20px}
-  .vd-info h3{font-size:1rem;font-weight:700;margin-bottom:6px}
   .vd-info p{color:#5a6476;font-size:.94rem;line-height:1.65}
   .vd-links{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}
   .vd-links a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;font-size:.92rem;color:#1d3557;text-decoration:underline;text-underline-offset:4px}
+  .vd-auto{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:.92rem;font-weight:600;cursor:pointer}
+  .vd-auto input{flex:none;width:20px;height:20px;margin:0;accent-color:#1d3557}
+  .vd-auto[hidden]{display:none}
   .vd-move{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
   .vd-move button{flex:1;min-width:0;min-height:48px;padding:8px 14px;border:1px solid #cfd6e3;border-radius:8px;background:#fff;color:#1b2333;font:600 .88rem/1.35 'Pretendard',sans-serif;text-align:left;cursor:pointer}
   .vd-move button small{display:block;font-size:.8rem;font-weight:500;color:#5a6476}
@@ -587,7 +592,6 @@
     .vd-body{flex:1;min-width:0;padding:0;gap:3px}
     .vd-card h3{font-size:1rem;line-height:1.35}
     .vd-card p{font-size:.86rem;line-height:1.45}
-    .vd-card .vd-sub{color:#5a6476;font-weight:500}
     .vd-desc{display:none}
     .vd-dlg{width:100vw;max-width:100vw;max-height:100dvh;margin:auto 0 0;border-radius:14px 14px 0 0}
     .vd-top{padding-left:16px}
@@ -703,6 +707,7 @@
     <span class="vd-time">1:24</span>
   </div>
   <div class="vd-body">
+    <span class="vd-tag">지하안전평가</span>
     <h3>내 땅 파는데 왜 옆집이?</h3>
     <p class="vd-sub">지하안전평가를 하는 이유</p>
     <p class="vd-desc">땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.</p>
@@ -827,6 +832,7 @@
     <span class="vd-time">1:29</span>
   </div>
   <div class="vd-body">
+    <span class="vd-tag">개발행위허가</span>
     <h3>내 땅인데 왜 허가가 필요할까?</h3>
     <p class="vd-sub">개발행위허가가 필요한 이유</p>
     <p class="vd-desc">땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.</p>
@@ -951,6 +957,7 @@
     <span class="vd-time">1:27</span>
   </div>
   <div class="vd-body">
+    <span class="vd-tag">옹벽</span>
     <h3>옹벽은 왜 이렇게 생겼을까?</h3>
     <p class="vd-sub">옹벽이 L자 모양인 이유</p>
     <p class="vd-desc">흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.</p>
@@ -1042,20 +1049,24 @@
 </a>
 </div>
 </section>
-<script type="application/json" id="vdData">[{"id": "survey-1", "title": "여기가 정확히 어디지?", "subject": "측량 장비가 걸어온 길", "description": "평판에서 광파기와 토털스테이션, GPS까지. 위치를 재는 방법이 어떻게 달라졌는지 따라가 봅니다.", "youtube": "", "file": "/videos/file/survey-1.mp4?v=aac22a2c", "poster": "/videos/poster/survey-1.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-2", "title": "사진이냐 레이저냐", "subject": "드론 사진측량과 라이다 비교", "description": "드론으로 땅을 재는 두 가지 방법의 장단점을 비교합니다. 나무가 우거진 곳에서는 무엇이 다를까요?", "youtube": "", "file": "/videos/file/survey-2.mp4?v=bb65115d", "poster": "/videos/poster/survey-2.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}, {"label": "드론 측량 게임 해보기", "url": "/games/drone-survey.html"}]}, {"id": "survey-3", "title": "이 돌, 의자 아닙니다", "subject": "공공측량과 기준점", "description": "양쪽에서 놓은 다리가 가운데서 어긋난다면? 모두가 같은 기준점에서 재야 하는 이유입니다.", "youtube": "", "file": "/videos/file/survey-3.mp4?v=462eeb68", "poster": "/videos/poster/survey-3.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-4", "title": "잠깐, 거기 뭐 있어요", "subject": "땅속 관로를 찾는 지하시설물 측량", "description": "땅속에는 수도, 가스, 전기, 통신이 얽혀 있습니다. 파 보지 않고 위치와 깊이를 찾는 방법을 봅니다.", "youtube": "", "file": "/videos/file/survey-4.mp4?v=edda75e6", "poster": "/videos/poster/survey-4.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-5", "title": "지도, 접지 마세요", "subject": "컴퓨터가 읽는 지도, 수치지도", "description": "종이지도와 수치지도는 무엇이 다를까요? 선 하나하나에 뜻을 붙여 컴퓨터가 알아듣게 만드는 과정입니다.", "youtube": "", "file": "/videos/file/survey-5.mp4?v=12b42859", "poster": "/videos/poster/survey-5.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-6", "title": "짓기 전에 미리 보기", "subject": "드론 사진으로 만드는 조감도", "description": "실제 현장 사진 위에 지을 건물을 얹어 미리 봅니다. 완성된 뒤의 예상 모습을 이웃과 함께 확인할 수 있습니다.", "youtube": "", "file": "/videos/file/survey-6.mp4?v=8d80c527", "poster": "/videos/poster/survey-6.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "underground-safety", "title": "내 땅 파는데 왜 옆집이?", "subject": "지하안전평가를 하는 이유", "description": "땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.", "youtube": "", "file": "/videos/file/underground-safety.mp4?v=97776ed9", "poster": "/videos/poster/underground-safety.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-1", "title": "땅속엔 뭐가 있을까?", "subject": "파기 전에 하는 지반조사", "description": "케이크에 빨대를 꽂듯 땅을 뚫어 층층이 꺼내 봅니다. 땅이 얼마나 단단한지, 지하수는 어디 있는지 알아내는 방법입니다.", "youtube": "", "file": "/videos/file/geo-1.mp4?v=6f980160", "poster": "/videos/poster/geo-1.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-2", "title": "컴퓨터로 먼저 파 보기", "subject": "공사 전에 하는 3차원 지반 해석", "description": "땅을 파면 벽은 얼마나 밀리고 옆 땅은 얼마나 내려앉을까요? 컴퓨터 안에서 먼저 파 보며 미리 계산합니다.", "youtube": "", "file": "/videos/file/geo-2.mp4?v=c58ada37", "poster": "/videos/poster/geo-2.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-3", "title": "19.9미터면 괜찮을까?", "subject": "지하안전평가와 소규모 지하안전평가", "description": "20미터가 안 되면 그냥 파도 될까요? 두 평가를 가르는 깊이와, 살펴보는 내용이 어떻게 다른지 알려 드립니다.", "youtube": "", "file": "/videos/file/geo-3.mp4?v=256f5959", "poster": "/videos/poster/geo-3.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-4", "title": "평가 받았으니 끝?", "subject": "착공후지하안전조사", "description": "평가가 일기예보라면 이 조사는 창밖을 직접 보는 일입니다. 땅을 파는 동안 무엇을 재고 어떻게 보고하는지 봅니다.", "youtube": "", "file": "/videos/file/geo-4.mp4?v=e5606f68", "poster": "/videos/poster/geo-4.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-5", "title": "두더지는 억울하다", "subject": "땅이 꺼지는 이유와 지반침하위험도평가", "description": "길이 꺼지는 건 두더지 탓이 아닙니다. 땅속에 빈 곳이 생기는 까닭과, 찾아서 메우는 과정을 따라갑니다.", "youtube": "", "file": "/videos/file/geo-5.mp4?v=607bf143", "poster": "/videos/poster/geo-5.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "shoring-1", "title": "땅 파는데 왜 벽부터 세울까?", "subject": "흙막이 벽이 필요한 이유", "description": "땅을 파기 전에 벽부터 세웁니다. 벽 없이 파면 옆집에 무슨 일이 생기는지 보여 드립니다.", "youtube": "", "file": "/videos/file/shoring-1.mp4?v=38ced3be", "poster": "/videos/poster/shoring-1.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "shoring-2", "title": "땅마다 벽이 다르다", "subject": "흙막이 벽의 종류와 고르는 법", "description": "엄지말뚝, 강널말뚝, CIP, SCW, 지하연속벽. 땅의 성질과 물, 옆 건물에 따라 어울리는 벽이 다릅니다.", "youtube": "", "file": "/videos/file/shoring-2.mp4?v=1c5f0a7e", "poster": "/videos/poster/shoring-2.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "shoring-3", "title": "벽은 누가 붙잡나?", "subject": "버팀보와 어스앵커", "description": "흙막이 벽을 붙잡아 주는 버팀보, 어스앵커, 레이커의 차이와 바닥이 솟아오르는 문제를 다룹니다.", "youtube": "", "file": "/videos/file/shoring-3.mp4?v=5eaf2dca", "poster": "/videos/poster/shoring-3.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "shoring-4", "title": "거꾸로 짓고 흙에 침놓고", "subject": "탑다운과 소일네일링", "description": "지하를 위에서 아래로 지어 내려가는 탑다운과, 흙에 철근을 박아 비탈을 붙드는 소일네일링을 소개합니다.", "youtube": "", "file": "/videos/file/shoring-4.mp4?v=fbb70e9d", "poster": "/videos/poster/shoring-4.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "development-permit", "title": "내 땅인데 왜 허가가 필요할까?", "subject": "개발행위허가가 필요한 이유", "description": "땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.", "youtube": "", "file": "/videos/file/development-permit.mp4?v=0d7fe111", "poster": "/videos/poster/development-permit.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-1", "title": "우리 산은 몇 도일까", "subject": "산을 개발할 때 보는 경사도", "description": "산의 경사는 한 곳만 재서는 모릅니다. 평균경사도를 구하는 방법과, 도시마다 다른 기준을 알아봅니다.", "youtube": "", "file": "/videos/file/permit-1.mp4?v=60c3573c", "poster": "/videos/poster/permit-1.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-2", "title": "산과 논밭에 집을 지으려면", "subject": "산지전용허가와 농지전용허가", "description": "산이나 논밭에 집을 지으려면 열어야 할 문이 하나 더 있습니다. 땅을 사기 전에 무엇을 확인할지 알려 드립니다.", "youtube": "", "file": "/videos/file/permit-2.mp4?v=f531ba4b", "poster": "/videos/poster/permit-2.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-3", "title": "내 땅인데 왜 못 나눌까", "subject": "토지 분할에 허가가 필요한 때", "description": "길이 없는 땅, 집이 안 들어가는 땅. 마구 쪼개면 생기는 문제와 분할 허가가 필요한 세 가지 경우를 봅니다.", "youtube": "", "file": "/videos/file/permit-3.mp4?v=6394e08e", "poster": "/videos/poster/permit-3.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-4", "title": "인허가 비용은 어디에 쓰일까", "subject": "인허가 비용을 이루는 네 가지", "description": "같은 크기의 땅도 인허가 비용은 다릅니다. 돈이 어디에 쓰이고, 무엇에 따라 달라지는지 하나씩 열어 봅니다.", "youtube": "", "file": "/videos/file/permit-4.mp4?v=0137577d", "poster": "/videos/poster/permit-4.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-5", "title": "허가증은 출발선", "subject": "허가받은 뒤 준공까지", "description": "허가가 나면 끝일까요? 허가 조건 확인부터 공사, 변경허가, 준공검사까지 남은 길을 함께 달려 봅니다.", "youtube": "", "file": "/videos/file/permit-5.mp4?v=79999355", "poster": "/videos/poster/permit-5.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-6", "title": "허가 없이 바꾼 땅은 어떻게 될까", "subject": "무허가 개발행위와 원상회복", "description": "조금 깎았을 뿐인데 괜찮을까요? 허가 없이 땅을 바꾸면 생기는 일과, 이미 바꿨다면 먼저 할 일을 알려 드립니다.", "youtube": "", "file": "/videos/file/permit-6.mp4?v=ce1c82f3", "poster": "/videos/poster/permit-6.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-7", "title": "학교가 문을 닫으면 그 땅은", "subject": "학교 터로 보는 도시계획 변경", "description": "학교가 문을 닫아도 도시계획 도면에는 학교가 남아 있습니다. 땅의 쓰임을 바꾸는 절차를 차례로 봅니다.", "youtube": "", "file": "/videos/file/permit-7.mp4?v=b8f59af0", "poster": "/videos/poster/permit-7.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-8", "title": "동네의 규칙, 지구단위계획", "subject": "지구단위계획이 정하는 것", "description": "저마다 마음대로 지으면 동네는 어떻게 될까요? 길과 건물의 쓰임, 크기를 한 장의 그림으로 맞추는 계획입니다.", "youtube": "", "file": "/videos/file/permit-8.mp4?v=a38a309c", "poster": "/videos/poster/permit-8.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-9", "title": "아파트보다 먼저 짓는 것", "subject": "건물이 서기 전, 부지 조성", "description": "아파트도 공장도 땅이 먼저입니다. 깎고 메우고, 관을 묻고, 길을 내는 보이지 않는 공사를 보여 드립니다.", "youtube": "", "file": "/videos/file/permit-9.mp4?v=57d8f3cc", "poster": "/videos/poster/permit-9.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "retaining-wall", "title": "옹벽은 왜 이렇게 생겼을까?", "subject": "옹벽이 L자 모양인 이유", "description": "흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.", "youtube": "", "file": "/videos/file/retaining-wall.mp4?v=80f139e0", "poster": "/videos/poster/retaining-wall.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}, {"label": "옹벽 설계 게임 해보기", "url": "/games/retaining-wall.html"}]}, {"id": "design-1", "title": "도로는 왜 똑바로 안 가나", "subject": "도로가 휘어진 이유", "description": "산을 뚫고 똑바로 가면 안 될까요? 흙의 균형, 차의 속도, 앞이 보이는 거리가 길의 모양을 정합니다.", "youtube": "", "file": "/videos/file/design-1.mp4?v=dbc3fe21", "poster": "/videos/poster/design-1.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-2", "title": "턱 2cm의 비밀", "subject": "누구나 걷기 편한 보행로", "description": "휠체어와 유모차가 지나갈 폭, 낮춘 턱, 노란 블록, 옆 기울기. 편한 보도에 숨은 숫자들을 찾아봅니다.", "youtube": "", "file": "/videos/file/design-2.mp4?v=674d0569", "poster": "/videos/poster/design-2.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-3", "title": "수돗물은 어떻게 언덕 위까지 오나", "subject": "배수지와 상수도관", "description": "언덕 위 집까지 물을 보내는 힘은 어디서 나올까요? 배수지와 압력, 땅속 깊이까지 수돗물의 길을 따라갑니다.", "youtube": "", "file": "/videos/file/design-3.mp4?v=89f49581", "poster": "/videos/poster/design-3.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-4", "title": "하수는 왜 저절로 흐르나", "subject": "하수관의 기울기와 맨홀", "description": "하수관 속에는 보통 펌프가 없습니다. 너무 느려도, 너무 빨라도 안 되는 기울기의 비밀을 오리와 함께 봅니다.", "youtube": "", "file": "/videos/file/design-4.mp4?v=421ac78d", "poster": "/videos/poster/design-4.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-5", "title": "비가 와도 동네가 잠기지 않으려면", "subject": "빗물받이부터 제방까지", "description": "빗물받이, 수문, 펌프, 제방으로 이어지는 빗물의 이어달리기입니다. 백 년 빈도 홍수의 뜻도 알려 드립니다.", "youtube": "", "file": "/videos/file/design-5.mp4?v=fcd288bf", "poster": "/videos/poster/design-5.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-6", "title": "땅속 콘크리트 상자의 고민", "subject": "도로 밑 암거와 철근", "description": "길 아래에서 물길이 되는 콘크리트 상자, 암거. 얕아도 깊어도 고민인 까닭과 철근이 하는 일을 봅니다.", "youtube": "", "file": "/videos/file/design-6.mp4?v=cb4edcd9", "poster": "/videos/poster/design-6.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-7", "title": "도면 따로, 돈 따로면 생기는 일", "subject": "도면과 수량, 공사비 맞추기", "description": "도면은 100미터인데 수량표는 90미터라면? 설계할 때 도면과 수량, 공사비를 서로 맞춰 보는 이유입니다.", "youtube": "", "file": "/videos/file/design-7.mp4?v=d98e0b9c", "poster": "/videos/poster/design-7.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}]</script>
+<script type="application/json" id="vdData">[{"id": "survey-1", "topic": "survey", "series": "측량 1편", "title": "여기가 정확히 어디지?", "subject": "측량 장비가 걸어온 길", "description": "평판에서 광파기와 토털스테이션, GPS까지. 위치를 재는 방법이 어떻게 달라졌는지 따라가 봅니다.", "youtube": "", "file": "/videos/file/survey-1.mp4?v=aac22a2c", "poster": "/videos/poster/survey-1.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-2", "topic": "survey", "series": "측량 2편", "title": "사진이냐 레이저냐", "subject": "드론 사진측량과 라이다 비교", "description": "드론으로 땅을 재는 두 가지 방법의 장단점을 비교합니다. 나무가 우거진 곳에서는 무엇이 다를까요?", "youtube": "", "file": "/videos/file/survey-2.mp4?v=bb65115d", "poster": "/videos/poster/survey-2.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}, {"label": "드론 측량 게임 해보기", "url": "/games/drone-survey.html"}]}, {"id": "survey-3", "topic": "survey", "series": "측량 3편", "title": "이 돌, 의자 아닙니다", "subject": "공공측량과 기준점", "description": "양쪽에서 놓은 다리가 가운데서 어긋난다면? 모두가 같은 기준점에서 재야 하는 이유입니다.", "youtube": "", "file": "/videos/file/survey-3.mp4?v=462eeb68", "poster": "/videos/poster/survey-3.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-4", "topic": "survey", "series": "측량 4편", "title": "잠깐, 거기 뭐 있어요", "subject": "땅속 관로를 찾는 지하시설물 측량", "description": "땅속에는 수도, 가스, 전기, 통신이 얽혀 있습니다. 파 보지 않고 위치와 깊이를 찾는 방법을 봅니다.", "youtube": "", "file": "/videos/file/survey-4.mp4?v=edda75e6", "poster": "/videos/poster/survey-4.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-5", "topic": "survey", "series": "측량 5편", "title": "지도, 접지 마세요", "subject": "컴퓨터가 읽는 지도, 수치지도", "description": "종이지도와 수치지도는 무엇이 다를까요? 선 하나하나에 뜻을 붙여 컴퓨터가 알아듣게 만드는 과정입니다.", "youtube": "", "file": "/videos/file/survey-5.mp4?v=12b42859", "poster": "/videos/poster/survey-5.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "survey-6", "topic": "survey", "series": "측량 6편", "title": "짓기 전에 미리 보기", "subject": "드론 사진으로 만드는 조감도", "description": "실제 현장 사진 위에 지을 건물을 얹어 미리 봅니다. 완성된 뒤의 예상 모습을 이웃과 함께 확인할 수 있습니다.", "youtube": "", "file": "/videos/file/survey-6.mp4?v=8d80c527", "poster": "/videos/poster/survey-6.jpg", "links": [{"label": "측량·드론측량 업무 보기", "url": "/service-survey.html"}]}, {"id": "underground-safety", "topic": "geo", "series": "지하안전평가", "title": "내 땅 파는데 왜 옆집이?", "subject": "지하안전평가를 하는 이유", "description": "땅을 깊이 파면 지하수와 흙이 움직여 옆 건물까지 영향을 받습니다. 어떤 공사가 지하안전평가를 받는지, 무엇을 살피는지 알아봅니다.", "youtube": "", "file": "/videos/file/underground-safety.mp4?v=97776ed9", "poster": "/videos/poster/underground-safety.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-1", "topic": "geo", "series": "지하안전 1편", "title": "땅속엔 뭐가 있을까?", "subject": "파기 전에 하는 지반조사", "description": "케이크에 빨대를 꽂듯 땅을 뚫어 층층이 꺼내 봅니다. 땅이 얼마나 단단한지, 지하수는 어디 있는지 알아내는 방법입니다.", "youtube": "", "file": "/videos/file/geo-1.mp4?v=6f980160", "poster": "/videos/poster/geo-1.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-2", "topic": "geo", "series": "지하안전 2편", "title": "컴퓨터로 먼저 파 보기", "subject": "공사 전에 하는 3차원 지반 해석", "description": "땅을 파면 벽은 얼마나 밀리고 옆 땅은 얼마나 내려앉을까요? 컴퓨터 안에서 먼저 파 보며 미리 계산합니다.", "youtube": "", "file": "/videos/file/geo-2.mp4?v=c58ada37", "poster": "/videos/poster/geo-2.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-3", "topic": "geo", "series": "지하안전 3편", "title": "19.9미터면 괜찮을까?", "subject": "지하안전평가와 소규모 지하안전평가", "description": "20미터가 안 되면 그냥 파도 될까요? 두 평가를 가르는 깊이와, 살펴보는 내용이 어떻게 다른지 알려 드립니다.", "youtube": "", "file": "/videos/file/geo-3.mp4?v=256f5959", "poster": "/videos/poster/geo-3.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-4", "topic": "geo", "series": "지하안전 4편", "title": "평가 받았으니 끝?", "subject": "착공후지하안전조사", "description": "평가가 일기예보라면 이 조사는 창밖을 직접 보는 일입니다. 땅을 파는 동안 무엇을 재고 어떻게 보고하는지 봅니다.", "youtube": "", "file": "/videos/file/geo-4.mp4?v=e5606f68", "poster": "/videos/poster/geo-4.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "geo-5", "topic": "geo", "series": "지하안전 5편", "title": "두더지는 억울하다", "subject": "땅이 꺼지는 이유와 지반침하위험도평가", "description": "길이 꺼지는 건 두더지 탓이 아닙니다. 땅속에 빈 곳이 생기는 까닭과, 찾아서 메우는 과정을 따라갑니다.", "youtube": "", "file": "/videos/file/geo-5.mp4?v=607bf143", "poster": "/videos/poster/geo-5.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}]}, {"id": "shoring-1", "topic": "geo", "series": "가시설 1편", "title": "땅 파는데 왜 벽부터 세울까?", "subject": "흙막이 벽이 필요한 이유", "description": "땅을 파기 전에 벽부터 세웁니다. 벽 없이 파면 옆집에 무슨 일이 생기는지 보여 드립니다.", "youtube": "", "file": "/videos/file/shoring-1.mp4?v=38ced3be", "poster": "/videos/poster/shoring-1.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "shoring-2", "topic": "geo", "series": "가시설 2편", "title": "땅마다 벽이 다르다", "subject": "흙막이 벽의 종류와 고르는 법", "description": "엄지말뚝, 강널말뚝, CIP, SCW, 지하연속벽. 땅의 성질과 물, 옆 건물에 따라 어울리는 벽이 다릅니다.", "youtube": "", "file": "/videos/file/shoring-2.mp4?v=1c5f0a7e", "poster": "/videos/poster/shoring-2.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "shoring-3", "topic": "geo", "series": "가시설 3편", "title": "벽은 누가 붙잡나?", "subject": "버팀보와 어스앵커", "description": "흙막이 벽을 붙잡아 주는 버팀보, 어스앵커, 레이커의 차이와 바닥이 솟아오르는 문제를 다룹니다.", "youtube": "", "file": "/videos/file/shoring-3.mp4?v=5eaf2dca", "poster": "/videos/poster/shoring-3.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "shoring-4", "topic": "geo", "series": "가시설 4편", "title": "거꾸로 짓고 흙에 침놓고", "subject": "탑다운과 소일네일링", "description": "지하를 위에서 아래로 지어 내려가는 탑다운과, 흙에 철근을 박아 비탈을 붙드는 소일네일링을 소개합니다.", "youtube": "", "file": "/videos/file/shoring-4.mp4?v=fbb70e9d", "poster": "/videos/poster/shoring-4.jpg", "links": [{"label": "지하안전평가·지반 업무 보기", "url": "/service-geotech.html"}, {"label": "흙막이 굴착 게임 해보기", "url": "/games/shoring.html"}]}, {"id": "development-permit", "topic": "permit", "series": "개발행위허가", "title": "내 땅인데 왜 허가가 필요할까?", "subject": "개발행위허가가 필요한 이유", "description": "땅을 깎고 돋우고 건물을 앉히기 전에 허가부터 받는 이유를, 땅주인과 아랫집 이야기로 풀었습니다.", "youtube": "", "file": "/videos/file/development-permit.mp4?v=0d7fe111", "poster": "/videos/poster/development-permit.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-1", "topic": "permit", "series": "인허가 1편", "title": "우리 산은 몇 도일까", "subject": "산을 개발할 때 보는 경사도", "description": "산의 경사는 한 곳만 재서는 모릅니다. 평균경사도를 구하는 방법과, 도시마다 다른 기준을 알아봅니다.", "youtube": "", "file": "/videos/file/permit-1.mp4?v=60c3573c", "poster": "/videos/poster/permit-1.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-2", "topic": "permit", "series": "인허가 2편", "title": "산과 논밭에 집을 지으려면", "subject": "산지전용허가와 농지전용허가", "description": "산이나 논밭에 집을 지으려면 열어야 할 문이 하나 더 있습니다. 땅을 사기 전에 무엇을 확인할지 알려 드립니다.", "youtube": "", "file": "/videos/file/permit-2.mp4?v=f531ba4b", "poster": "/videos/poster/permit-2.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-3", "topic": "permit", "series": "인허가 3편", "title": "내 땅인데 왜 못 나눌까", "subject": "토지 분할에 허가가 필요한 때", "description": "길이 없는 땅, 집이 안 들어가는 땅. 마구 쪼개면 생기는 문제와 분할 허가가 필요한 세 가지 경우를 봅니다.", "youtube": "", "file": "/videos/file/permit-3.mp4?v=6394e08e", "poster": "/videos/poster/permit-3.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-4", "topic": "permit", "series": "인허가 4편", "title": "인허가 비용은 어디에 쓰일까", "subject": "인허가 비용을 이루는 네 가지", "description": "같은 크기의 땅도 인허가 비용은 다릅니다. 돈이 어디에 쓰이고, 무엇에 따라 달라지는지 하나씩 열어 봅니다.", "youtube": "", "file": "/videos/file/permit-4.mp4?v=0137577d", "poster": "/videos/poster/permit-4.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-5", "topic": "permit", "series": "인허가 5편", "title": "허가증은 출발선", "subject": "허가받은 뒤 준공까지", "description": "허가가 나면 끝일까요? 허가 조건 확인부터 공사, 변경허가, 준공검사까지 남은 길을 함께 달려 봅니다.", "youtube": "", "file": "/videos/file/permit-5.mp4?v=79999355", "poster": "/videos/poster/permit-5.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-6", "topic": "permit", "series": "인허가 6편", "title": "허가 없이 바꾼 땅은 어떻게 될까", "subject": "무허가 개발행위와 원상회복", "description": "조금 깎았을 뿐인데 괜찮을까요? 허가 없이 땅을 바꾸면 생기는 일과, 이미 바꿨다면 먼저 할 일을 알려 드립니다.", "youtube": "", "file": "/videos/file/permit-6.mp4?v=ce1c82f3", "poster": "/videos/poster/permit-6.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-7", "topic": "permit", "series": "인허가 7편", "title": "학교가 문을 닫으면 그 땅은", "subject": "학교 터로 보는 도시계획 변경", "description": "학교가 문을 닫아도 도시계획 도면에는 학교가 남아 있습니다. 땅의 쓰임을 바꾸는 절차를 차례로 봅니다.", "youtube": "", "file": "/videos/file/permit-7.mp4?v=b8f59af0", "poster": "/videos/poster/permit-7.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-8", "topic": "permit", "series": "인허가 8편", "title": "동네의 규칙, 지구단위계획", "subject": "지구단위계획이 정하는 것", "description": "저마다 마음대로 지으면 동네는 어떻게 될까요? 길과 건물의 쓰임, 크기를 한 장의 그림으로 맞추는 계획입니다.", "youtube": "", "file": "/videos/file/permit-8.mp4?v=a38a309c", "poster": "/videos/poster/permit-8.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "permit-9", "topic": "permit", "series": "인허가 9편", "title": "아파트보다 먼저 짓는 것", "subject": "건물이 서기 전, 부지 조성", "description": "아파트도 공장도 땅이 먼저입니다. 깎고 메우고, 관을 묻고, 길을 내는 보이지 않는 공사를 보여 드립니다.", "youtube": "", "file": "/videos/file/permit-9.mp4?v=57d8f3cc", "poster": "/videos/poster/permit-9.jpg", "links": [{"label": "개발행위허가 업무 보기", "url": "/service-permit.html"}]}, {"id": "retaining-wall", "topic": "design", "series": "옹벽", "title": "옹벽은 왜 이렇게 생겼을까?", "subject": "옹벽이 L자 모양인 이유", "description": "흙을 막는 벽은 왜 넘어지고 꺾이고 밀려날까요? 바닥판과 철근, 배수구멍이 하나씩 붙는 이유를 차례로 봅니다.", "youtube": "", "file": "/videos/file/retaining-wall.mp4?v=80f139e0", "poster": "/videos/poster/retaining-wall.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}, {"label": "옹벽 설계 게임 해보기", "url": "/games/retaining-wall.html"}]}, {"id": "design-1", "topic": "design", "series": "토목설계 1편", "title": "도로는 왜 똑바로 안 가나", "subject": "도로가 휘어진 이유", "description": "산을 뚫고 똑바로 가면 안 될까요? 흙의 균형, 차의 속도, 앞이 보이는 거리가 길의 모양을 정합니다.", "youtube": "", "file": "/videos/file/design-1.mp4?v=dbc3fe21", "poster": "/videos/poster/design-1.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-2", "topic": "design", "series": "토목설계 2편", "title": "턱 2cm의 비밀", "subject": "누구나 걷기 편한 보행로", "description": "휠체어와 유모차가 지나갈 폭, 낮춘 턱, 노란 블록, 옆 기울기. 편한 보도에 숨은 숫자들을 찾아봅니다.", "youtube": "", "file": "/videos/file/design-2.mp4?v=674d0569", "poster": "/videos/poster/design-2.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-3", "topic": "design", "series": "토목설계 3편", "title": "수돗물은 어떻게 언덕 위까지 오나", "subject": "배수지와 상수도관", "description": "언덕 위 집까지 물을 보내는 힘은 어디서 나올까요? 배수지와 압력, 땅속 깊이까지 수돗물의 길을 따라갑니다.", "youtube": "", "file": "/videos/file/design-3.mp4?v=89f49581", "poster": "/videos/poster/design-3.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-4", "topic": "design", "series": "토목설계 4편", "title": "하수는 왜 저절로 흐르나", "subject": "하수관의 기울기와 맨홀", "description": "하수관 속에는 보통 펌프가 없습니다. 너무 느려도, 너무 빨라도 안 되는 기울기의 비밀을 오리와 함께 봅니다.", "youtube": "", "file": "/videos/file/design-4.mp4?v=421ac78d", "poster": "/videos/poster/design-4.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-5", "topic": "design", "series": "토목설계 5편", "title": "비가 와도 동네가 잠기지 않으려면", "subject": "빗물받이부터 제방까지", "description": "빗물받이, 수문, 펌프, 제방으로 이어지는 빗물의 이어달리기입니다. 백 년 빈도 홍수의 뜻도 알려 드립니다.", "youtube": "", "file": "/videos/file/design-5.mp4?v=fcd288bf", "poster": "/videos/poster/design-5.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-6", "topic": "design", "series": "토목설계 6편", "title": "땅속 콘크리트 상자의 고민", "subject": "도로 밑 암거와 철근", "description": "길 아래에서 물길이 되는 콘크리트 상자, 암거. 얕아도 깊어도 고민인 까닭과 철근이 하는 일을 봅니다.", "youtube": "", "file": "/videos/file/design-6.mp4?v=cb4edcd9", "poster": "/videos/poster/design-6.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}, {"id": "design-7", "topic": "design", "series": "토목설계 7편", "title": "도면 따로, 돈 따로면 생기는 일", "subject": "도면과 수량, 공사비 맞추기", "description": "도면은 100미터인데 수량표는 90미터라면? 설계할 때 도면과 수량, 공사비를 서로 맞춰 보는 이유입니다.", "youtube": "", "file": "/videos/file/design-7.mp4?v=d98e0b9c", "poster": "/videos/poster/design-7.jpg", "links": [{"label": "토목설계 업무 보기", "url": "/service-design.html"}]}]</script>
 <!-- VIDEOLIST:END -->
 </main>
 
 <dialog class="vd-dlg" id="vdDlg" aria-labelledby="vdTitle">
   <div class="vd-top">
-    <h2 id="vdTitle"></h2>
+    <div>
+      <span class="vd-tag" id="vdSeries"></span>
+      <h2 id="vdTitle"></h2>
+      <p id="vdSubject"></p>
+    </div>
     <button type="button" class="vd-x" id="vdClose" aria-label="닫기">&times;</button>
   </div>
   <div class="vd-play" id="vdPlay"></div>
   <div class="vd-info">
-    <h3 id="vdSubject"></h3>
     <p id="vdDesc"></p>
     <div class="vd-links" id="vdLinks"></div>
+    <label class="vd-auto" id="vdAutoBox"><input type="checkbox" id="vdAuto" checked>끝나면 다음 편 이어서 재생</label>
     <div class="vd-move">
       <button type="button" id="vdPrev"></button>
       <button type="button" id="vdNext"></button>
@@ -1077,6 +1088,7 @@
   var secs = Array.prototype.slice.call(document.querySelectorAll('.vd-sec'));
   var chips = Array.prototype.slice.call(document.querySelectorAll('.vd-chip'));
   var dlg = $('vdDlg'), play = $('vdPlay');
+  var current = null;   // 지금 열린 편
   var pushed = false;   // 이 창이 기록을 한 칸 쌓았는가
 
   /* ── 분야 거르기 ── */
@@ -1097,14 +1109,26 @@
   function find(id) {
     return items.filter(function (v) { return v.id === id; })[0] || null;
   }
-  /* 지금 보이는(거른) 목록 안에서 앞뒤 편 */
-  function neighbour(id, step) {
-    var ids = cards.filter(function (c) { return !c.closest('.vd-sec').hidden && find(c.dataset.id); }).map(function (c) { return c.dataset.id; });
-    var i = ids.indexOf(id);
-    return i < 0 ? null : find(ids[i + step]);
+  /* 같은 분야 묶음 안에서 앞뒤 편 */
+  function neighbour(v, step) {
+    var group = items.filter(function (x) { return x.topic === v.topic; });
+    return group[group.indexOf(v) + step] || null;
+  }
+  /* 창은 그대로 두고 다른 편으로 */
+  function moveTo(v) {
+    history.replaceState(history.state, '', '#' + v.id);
+    show(v, true);
   }
   function player(v, autoplay) {
-    var el;
+    var el = play.querySelector('video');
+    /* 전체 화면과 소리 재생 허락이 이어지도록 같은 video 를 그대로 쓴다 */
+    if (el && !v.youtube) {
+      el.poster = v.poster;
+      el.src = v.file;
+      if (autoplay) el.play().catch(function () {});   // 브라우저가 막으면 재생 단추를 누르면 된다
+      return;
+    }
+    play.textContent = '';
     if (v.youtube) {
       el = document.createElement('iframe');
       el.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.youtube) +
@@ -1122,8 +1146,9 @@
       el.poster = v.poster;
       el.autoplay = autoplay;
       el.src = v.file;
+      el.addEventListener('ended', playNext);
     }
-    return el;
+    play.appendChild(el);
   }
   function moveButton(btn, v, label) {
     btn.hidden = !v;
@@ -1134,12 +1159,21 @@
       btn.appendChild(small);
       btn.appendChild(document.createTextNode(v.title));
     }
-    btn.onclick = v ? function () {
-      history.replaceState(history.state, '', '#' + v.id);
-      show(v, true);
-    } : null;
+    btn.onclick = v ? function () { moveTo(v); dlg.scrollTop = 0; } : null;
+  }
+  /* ── 이어서 재생 ── 한 편이 끝나면 같은 묶음의 다음 편으로. 끈 것은 이 기기에 기억한다 */
+  var auto = $('vdAuto'), AUTO_KEY = 'videos_auto_off';
+  try { auto.checked = !localStorage.getItem(AUTO_KEY); } catch (e) { /* 저장소를 못 쓰면 켠 채로 */ }
+  auto.addEventListener('change', function () {
+    try { if (auto.checked) localStorage.removeItem(AUTO_KEY); else localStorage.setItem(AUTO_KEY, '1'); } catch (e) { /* 이번에만 적용 */ }
+  });
+  function playNext() {
+    var next = auto.checked && neighbour(current, 1);
+    if (next) moveTo(next);
   }
   function show(v, autoplay) {
+    current = v;
+    $('vdSeries').textContent = v.series;
     $('vdTitle').textContent = v.title;
     $('vdSubject').textContent = v.subject;
     $('vdDesc').textContent = v.description;
@@ -1151,12 +1185,11 @@
       a.textContent = l.label;
       links.appendChild(a);
     });
-    moveButton($('vdPrev'), neighbour(v.id, -1), '이전 편');
-    moveButton($('vdNext'), neighbour(v.id, 1), '다음 편');
-    play.textContent = '';
-    play.appendChild(player(v, autoplay));
-    if (!dlg.open) dlg.showModal();
-    dlg.scrollTop = 0;
+    moveButton($('vdPrev'), neighbour(v, -1), '이전 편');
+    moveButton($('vdNext'), neighbour(v, 1), '다음 편');
+    $('vdAutoBox').hidden = !neighbour(v, 1) || !!v.youtube;
+    player(v, autoplay);
+    if (!dlg.open) { dlg.showModal(); dlg.scrollTop = 0; }
     document.documentElement.classList.add('vd-lock');
   }
   function hide() {

@@ -422,7 +422,7 @@ def build_videolist(data):
         if not (v.get("youtube") or v.get("file")):
             continue
         links = [x for x in (topics.get(v["topic"], {}).get("link"), v.get("game")) if x]
-        items.append({"id": v["id"], "title": v["title"], "subject": v["subject"],
+        items.append({"id": v["id"], "topic": v["topic"], "series": v.get("series") or "", "title": v["title"], "subject": v["subject"],
                       "description": v["description"], "youtube": v.get("youtube") or "",
                       "file": video_file(v), "poster": video_poster(v), "links": links})
     body = json.dumps(items, ensure_ascii=False).replace("</", "<\\/")
@@ -445,7 +445,8 @@ def fill_video_links(text, page, data):
             html = "\n".join([
                 '<a class="vlink" href="/videos/#%s">' % esc_attr(vid),
                 '  <span class="vlink-th"><img src="%s" alt="" loading="lazy" width="960" height="540"></span>' % esc_attr(video_poster(v)),
-                '  <span class="vlink-tx"><small>영상 %s</small>%s</span>' % (esc_text(v["duration"]), esc_text(v["title"])),
+                '  <span class="vlink-tx"><small>영상 %s</small>%s<em>%s</em></span>' % (
+                    esc_text(v["duration"]), esc_text(v["title"]), esc_text(v["subject"])),
                 '</a>'])
         text, _ = replace_block(text, "VIDEO:" + vid, html)
     for t, n in counts:
