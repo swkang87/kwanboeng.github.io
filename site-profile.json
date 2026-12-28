@@ -230,6 +230,19 @@
       "priority": 0.8
     },
     {
+      "path": "/guide-repair.html",
+      "file": "guide-repair.html",
+      "type": "guide",
+      "title": "옹벽·석축·비탈면 보수보강 설계 의뢰 안내 (부산) | (주)관보종합기술단",
+      "guideName": "시설물 보수·보강 설계 의뢰 안내",
+      "description": "옹벽·석축·비탈면·복개구조물·배수시설 보수보강을 누구에게 맡기는지, 안전점검과 설계·공사의 차이, 진행 순서, 공공기관 수의계약 금액 기준, D등급 시설물의 보수 기한을 정리했습니다.",
+      "published": "2026-12-28",
+      "checked": "2026-12-28",
+      "checkedNote": "법령은 바뀔 수 있으므로 계약 전에 현행 기준을 다시 확인해야 합니다.",
+      "parent": "service-design.html",
+      "priority": 0.8
+    },
+    {
       "path": "/videos/",
       "file": "videos/index.html",
       "type": "videos",
