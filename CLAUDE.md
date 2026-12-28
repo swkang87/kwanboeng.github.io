@@ -272,6 +272,12 @@
 
 ## ✅ 완료된 작업
 
+### 홈페이지 「개발행위허가 기준·부담금」 안내 페이지 guide-permit.html (2026-12-28, 홈페이지만 — 웹 버전 번호 변경 없음)
+- 고객이 AI·검색에 묻는 숫자(허가 규모, 50cm, 부담금, 굴착깊이)에 답하는 페이지. site-profile.json `type: "guide"`(Article + FAQPage, llms.txt 「기준 안내」).
+- **숫자는 법제처 원문으로 확인한 것만** 넣고 표 아래에 조문 링크를 둔다. 다시 확인하면 `checked`(화면의 확인일 · dateModified)를 고친 뒤 build_seo.py.
+- **해마다 1월 말** 산림청 「대체산림자원조성비 부과기준」 고시가 바뀐다 — 표·예시·lead.json·faq.json·site-profile.json 설명의 연도와 금액을 함께 고칠 것.
+- 요약 = lead.json, 자주 묻는 질문 = faq.json, 표 = guide-permit.html 본문.
+
 ### 홈페이지 「영상보기」 — 토목 영상 페이지 /videos/ (2026-12-26, 홈페이지만 — 웹 버전 번호 변경 없음)
 - **목록 = `site-content/videos.json` 하나**(순서 = 화면 순서, 분야 = `topics`). 화면 `videos/index.html` 의 `VIDEOLIST` 블록은 `python tools/build_seo.py` 가 만든다 — 직접 고치지 말 것.
 - **영상은 홈페이지 저장소에 직접 넣는다**(2026-12-26 승우 결정) — `videos/file/<id>.mp4`(720p, 앞부분부터 재생되게 faststart. 새 편은 홈페이지용 1080p 원본에서 `-vf scale=-2:720 -crf 27 -preset slow`, 음성 80k = 한 편 약 5MB, 글자 읽힘은 9MB 폰용과 비슷). `file` 이 비면 「준비 중」(누를 수 없음). `youtube` 에 ID 를 넣으면 그 편만 유튜브로 재생.
