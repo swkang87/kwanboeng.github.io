@@ -280,7 +280,14 @@
 - **숫자는 법제처 원문으로 확인한 것만** 넣고 표 아래에 조문 링크를 둔다. 다시 확인하면 `checked`(화면의 확인일 · dateModified)를 고친 뒤 build_seo.py.
 - **해마다 1월 말** 산림청 「대체산림자원조성비 부과기준」 고시가 바뀐다 — 표·예시·lead.json·faq.json·site-profile.json 설명의 연도와 금액을 함께 고칠 것.
 - **지역별 경사도(2026-12-28 승우 결정으로 실음)** = 부산·울산·김해·양산 도시계획 조례. 조례가 개정되면 표·링크(ordinSeq)·시행일·lead.json·faq.json 을 함께 고친다. 허가 페이지 사례 그림·글에는 평균경사도 값을 넣지 말 것(부산 기준과 비교돼 오해를 줌).
+- 진입도로 폭(`#road`) = 개발행위허가운영지침 3-3-2-1, 이행보증금(`#bond`) = 국토계획법 시행령 제59조.
 - 요약 = lead.json, 자주 묻는 질문 = faq.json, 표 = guide-permit.html 본문.
+
+### 홈페이지 「지하안전평가 대상·절차」 안내 페이지 guide-underground.html + 전국 수행 표시 (2026-12-28, 홈페이지만 — 웹 버전 번호 변경 없음)
+- **지하안전평가·소규모·착공후지하안전조사만 전국 수행**(2026-12-28 승우 확인). 지반조사·가시설 등 나머지와 개발행위허가는 부산·울산·경남 그대로 — `site-profile.json` 최상위 `areaServed` 를 전국으로 바꾸지 말 것.
+  전국 표시 = service-geotech 의 `subServices`(별도 Service, areaServed Country, llms.txt 「서비스 지역」 줄), lead.json · faq.json.
+- 공식 이름은 「지하안전평가」. 「지하안전영향평가」(2022. 1. 28. 이전 이름) · 「지하영향평가」 · 「지안평」은 고객이 찾는 말이라 별칭으로만 쓴다.
+- 근거 = 지하안전법 제14~25조 · 제56조, 시행령 제2·13·17·20·21·23·24조, 별표 1·2·6. 다시 확인하면 `checked` 를 고친 뒤 build_seo.py. 통상 기간(약 180일·300일)은 회사 값(service-geotech FAQ 와 같게).
 
 ### 홈페이지 「영상보기」 — 토목 영상 페이지 /videos/ (2026-12-26, 홈페이지만 — 웹 버전 번호 변경 없음)
 - **목록 = `site-content/videos.json` 하나**(순서 = 화면 순서, 분야 = `topics`). 화면 `videos/index.html` 의 `VIDEOLIST` 블록은 `python tools/build_seo.py` 가 만든다 — 직접 고치지 말 것.
