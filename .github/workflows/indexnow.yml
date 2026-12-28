@@ -1,0 +1,29 @@
+# 공개 페이지가 바뀌면 검색엔진(Bing·네이버 등)에 IndexNow 로 알린다. 내용은 tools/indexnow.py.
+name: IndexNow
+on:
+  push:
+    branches: [main]
+    paths: ["index.html", "service-*.html", "videos/index.html", "games/*.html", "*.txt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: indexnow
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 바뀐 페이지 알리기
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            python3 tools/indexnow.py --all
+          else
+            python3 tools/indexnow.py "$BEFORE" "$AFTER"
+          fi
