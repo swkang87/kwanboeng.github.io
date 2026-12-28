@@ -199,6 +199,14 @@ def org_node(profile):
             "latitude": geo["latitude"],
             "longitude": geo["longitude"],
         }
+    oh = ct.get("openingHours")
+    if oh:
+        node["openingHoursSpecification"] = {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": oh["days"],
+            "opens": oh["opens"],
+            "closes": oh["closes"],
+        }
 
     services = existing_service_pages(profile)
     node["hasOfferCatalog"] = {
@@ -934,6 +942,10 @@ def build_llms(profile):
     lines.append("- 팩스: %s" % ct["fax"])
     lines.append("- 이메일: %s" % emails)
     lines.append("- 주소: %s" % addr_line)
+    if ct.get("openingHours"):
+        lines.append("- 업무시간: %s" % ct["openingHours"]["text"])
+    if ct.get("parking"):
+        lines.append("- 주차: %s" % ct["parking"])
     lines.append("")
     lines.append("## 서비스 지역")
     lines.append(", ".join(profile["areaServed"]))
