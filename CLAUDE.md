@@ -272,6 +272,9 @@
 
 ## ✅ 완료된 작업
 
+### 메인메뉴 home.html 검색 제외 (2026-12-28, 화면 동작 변경 없음)
+- 검색 결과에 home.html 이 나와 `noindex` 를 넣고 robots.txt 차단(site-profile `privatePaths`)에서는 뺐다. **차단하면 로봇이 noindex 를 읽지 못하므로 `/home.html` 을 privatePaths 에 다시 넣지 말 것.**
+
 ### 홈페이지 「개발행위허가 기준·부담금」 안내 페이지 guide-permit.html (2026-12-28, 홈페이지만 — 웹 버전 번호 변경 없음)
 - 고객이 AI·검색에 묻는 숫자(허가 규모, 50cm, 부담금, 굴착깊이)에 답하는 페이지. site-profile.json `type: "guide"`(Article + FAQPage, llms.txt 「기준 안내」).
 - **숫자는 법제처 원문으로 확인한 것만** 넣고 표 아래에 조문 링크를 둔다. 다시 확인하면 `checked`(화면의 확인일 · dateModified)를 고친 뒤 build_seo.py.

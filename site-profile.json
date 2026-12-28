@@ -278,7 +278,7 @@
   ],
 
   "privatePaths": [
-    "/home.html", "/erp.html", "/leave.html", "/project.html", "/worklog.html",
+    "/erp.html", "/leave.html", "/project.html", "/worklog.html",
     "/admin-", "/payslip.html", "/import_weekly.html",
     "/desktop/", "/galpi/", "/app/", "/docs.html", "/contrib.html", "/tools/", "/offline.html"
   ]
