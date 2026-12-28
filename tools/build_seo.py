@@ -267,6 +267,25 @@ def service_node(profile, page):
     }
 
 
+def sub_service_nodes(profile, page):
+    """페이지 서비스 중 수행 지역이 다른 것(예: 지하안전평가 = 전국). site-profile.json subServices."""
+    base = profile["site"]["baseUrl"]
+    url = page_url(base, page["path"])
+    nodes = []
+    for s in page.get("subServices") or []:
+        nodes.append({
+            "@type": "Service",
+            "@id": url + "#" + s["id"],
+            "name": s["name"],
+            "alternateName": s["alternateName"],
+            "serviceType": s["serviceType"],
+            "url": url,
+            "provider": {"@id": base + "/#org"},
+            "areaServed": {"@type": "Country", "name": s["country"]},
+        })
+    return nodes
+
+
 def guide_nodes(profile, page):
     """기준 안내 페이지(type guide) — Article + BreadcrumbList. checked = 법령을 마지막으로 확인한 날."""
     base = profile["site"]["baseUrl"]
@@ -285,7 +304,7 @@ def guide_nodes(profile, page):
         "dateModified": page["checked"],
         "author": {"@id": base + "/#org"},
         "publisher": {"@id": base + "/#org"},
-        "about": {"@id": page_url(base, parent["path"]) + "#service"},
+        "about": {"@id": page_url(base, parent["path"]) + "#" + page.get("about", "service")},
     }, {
         "@type": "BreadcrumbList",
         "itemListElement": [
@@ -300,8 +319,9 @@ def guide_nodes(profile, page):
 def build_checked(page):
     y, m, d = (int(x) for x in page["checked"].split("-"))
     return ('<p class="gd-note"><time datetime="%s">%d년 %d월 %d일</time>에 법령·고시 원문을 확인했습니다. '
-            '법령은 바뀔 수 있으므로 신청 전에 현행 기준과 대상지 조례를 다시 확인해야 합니다.</p>'
-            % (page["checked"], y, m, d))
+            '%s</p>'
+            % (page["checked"], y, m, d, page.get("checkedNote")
+               or "법령은 바뀔 수 있으므로 신청 전에 현행 기준과 대상지 조례를 다시 확인해야 합니다."))
 
 
 def breadcrumb_node(profile, page):
@@ -564,6 +584,7 @@ def build_seo(profile, page, faq_map):
             graph.append(faqpage_node(faqs))
     else:
         graph.append(service_node(profile, page))
+        graph.extend(sub_service_nodes(profile, page))
         graph.append(breadcrumb_node(profile, page))
         faqs = faq_map.get(page["file"])
         if faqs:
@@ -916,6 +937,9 @@ def build_llms(profile):
     lines.append("")
     lines.append("## 서비스 지역")
     lines.append(", ".join(profile["areaServed"]))
+    for p in existing_service_pages(profile):
+        for s in p.get("subServices") or []:
+            lines.append("- %s(%s)는 전국에서 수행합니다." % (s["name"], ", ".join(s["alternateName"])))
     lines.append("")
     lines.append("## 서비스")
     for p in existing_service_pages(profile):
