@@ -37,7 +37,14 @@
       "postalCode": "47521",
       "addressCountry": "KR"
     },
-    "geo": { "latitude": 35.1901644, "longitude": 129.0773355 }
+    "geo": { "latitude": 35.1901644, "longitude": 129.0773355 },
+    "openingHours": {
+      "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      "opens": "09:00",
+      "closes": "18:00",
+      "text": "평일 09:00~18:00 (점심 12:00~13:00, 토·일·공휴일 휴무)"
+    },
+    "parking": "방문자 주차 가능"
   },
 
   "areaServed": ["부산광역시", "울산광역시", "경상남도"],
