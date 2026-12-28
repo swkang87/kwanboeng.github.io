@@ -267,6 +267,43 @@ def service_node(profile, page):
     }
 
 
+def guide_nodes(profile, page):
+    """기준 안내 페이지(type guide) — Article + BreadcrumbList. checked = 법령을 마지막으로 확인한 날."""
+    base = profile["site"]["baseUrl"]
+    url = page_url(base, page["path"])
+    parent = next(p for p in profile["pages"] if p["file"] == page["parent"])
+    return [{
+        "@type": "Article",
+        "@id": url + "#article",
+        "headline": page["guideName"],
+        "description": page["description"],
+        "url": url,
+        "mainEntityOfPage": url,
+        "image": base + (page.get("ogImage") or profile["site"]["ogImage"]),
+        "inLanguage": profile["site"]["language"],
+        "datePublished": page["published"],
+        "dateModified": page["checked"],
+        "author": {"@id": base + "/#org"},
+        "publisher": {"@id": base + "/#org"},
+        "about": {"@id": page_url(base, parent["path"]) + "#service"},
+    }, {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "홈", "item": base + "/"},
+            {"@type": "ListItem", "position": 2, "name": parent["serviceName"],
+             "item": page_url(base, parent["path"])},
+            {"@type": "ListItem", "position": 3, "name": page["guideName"], "item": url},
+        ],
+    }]
+
+
+def build_checked(page):
+    y, m, d = (int(x) for x in page["checked"].split("-"))
+    return ('<p class="gd-note"><time datetime="%s">%d년 %d월 %d일</time>에 법령·고시 원문을 확인했습니다. '
+            '법령은 바뀔 수 있으므로 신청 전에 현행 기준과 대상지 조례를 다시 확인해야 합니다.</p>'
+            % (page["checked"], y, m, d))
+
+
 def breadcrumb_node(profile, page):
     base = profile["site"]["baseUrl"]
     return {
@@ -520,6 +557,11 @@ def build_seo(profile, page, faq_map):
         graph.append(game_breadcrumb_node(profile, page))
     elif page["type"] == "videos":
         graph.extend(video_page_nodes(profile, page))
+    elif page["type"] == "guide":
+        graph.extend(guide_nodes(profile, page))
+        faqs = faq_map.get(page["file"])
+        if faqs:
+            graph.append(faqpage_node(faqs))
     else:
         graph.append(service_node(profile, page))
         graph.append(breadcrumb_node(profile, page))
@@ -785,6 +827,10 @@ def existing_service_pages(profile):
     return [p for p in profile["pages"] if p["type"] == "service" and page_exists(p)]
 
 
+def guide_pages(profile):
+    return [p for p in profile["pages"] if p["type"] == "guide" and page_exists(p)]
+
+
 # ---------------------------------------------------------------- 생성 파일: robots
 
 def build_robots(profile):
@@ -876,6 +922,13 @@ def build_llms(profile):
         lines.append("- [%s](%s): %s" % (
             p["serviceName"], page_url(base, p["path"]), p["description"]))
     lines.append("")
+    guides = guide_pages(profile)
+    if guides:
+        lines.append("## 기준 안내 (법령 원문 확인)")
+        for p in guides:
+            lines.append("- [%s](%s): %s (확인일 %s)" % (
+                p["guideName"], page_url(base, p["path"]), p["description"], p["checked"]))
+        lines.append("")
     games = game_pages(profile)
     if games:
         lines.append("## 토목 체험관 (미니게임)")
@@ -943,6 +996,13 @@ def process_pages(profile, lead_map, faq_map):
                 warn("%s: FAQ 데이터 없음(faq.json)" % page["file"])
         else:
             warn("%s: FAQ 블록 없음 — 삽입하지 않음" % page["file"])
+
+        # 법령 확인일 (기준 안내 페이지)
+        if page["type"] == "guide":
+            if has_block(text, "CHECKED"):
+                text, _ = replace_block(text, "CHECKED", build_checked(page))
+            else:
+                warn("%s: CHECKED 블록 없음 — 삽입하지 않음" % page["file"])
 
         # COUNTERS / COPYRIGHT (index 만)
         if page["type"] == "home":
