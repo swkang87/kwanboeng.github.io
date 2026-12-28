@@ -500,6 +500,12 @@ def build_seo(profile, page, faq_map):
             lines.append('<meta name="naver-site-verification" content="%s">' % esc_attr(nv))
         else:
             omit("index.html: 네이버 소유확인 meta (naverSiteVerification=null)")
+        # Bing 소유확인 (index 만, 값 있을 때만)
+        bv = site.get("bingSiteVerification")
+        if bv:
+            lines.append('<meta name="msvalidate.01" content="%s">' % esc_attr(bv))
+        else:
+            omit("index.html: Bing 소유확인 meta (bingSiteVerification=null)")
 
     # JSON-LD
     graph = []
