@@ -108,11 +108,13 @@
   - 셋째 자리(2.0.**x**): 오류 수정 · 작은 화면 정리
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
-- **release/3.0.0-home — 홈 대시보드·3.0.0 준비 브랜치. 실장 확인 전 main 병합·푸시 금지** (2026-12-11 — 홈 대시보드 파일·절차는 그 브랜치에만 있다. 직원 납품 반영 `/home-dashboard-import` 도 그 브랜치에서)
+- **claude/erp-3.0.0 — 3.0.0 준비 브랜치(release/3.0.0-home · 프로젝트 대화 · 발주처 약칭을 합친 것). 실장 확인 전 main 병합·푸시 금지** (2026-12-29)
 - **두 줄 체계(2026-12-14~)**: **웹 화면 v2.x** = 위 `APP_VERSION`(sysbar.js — 화면 코드), **ERP 셸 v3.x** = `erp.html` 맨 위 `ERP_SHELL_VERSION`(관보ERP 앱이 여는 셸 — 텍스트 트리·나의메뉴·화면 탭).
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 3.0.0 · (공개 = 실장 확인 뒤 main 병합 때, 브랜치 claude/erp-3.0.0) · 셸 3.1.0 · 관보ERP 앱 3.0.0 · 홈 대시보드(직원 화면 모듈 — 앱·휴대폰만, config HOME_DASHBOARD) · 프로젝트 대화 + NAS 첨부(앱 저장소 claude/chat-attach-3.0.0) · 셸에 대화 메뉴·숫자·앱 다리 · 「파일」은 관리포털 권한만(config DESK_FILES). 시험 = docs/release-3.0.0/shell_test.js.
+    공개 순서: ① 운영 DB docs/project-folder/db/02_apply.sql ② main 병합(설정은 그대로 — 관리팀만 새 홈) ③ 앱 3.0.0 배포·직원 PC 1대 확인 ④ config CHAT.ENABLED true · OFFICE_VIEW/HOME_DASHBOARD STAGE 'all'(대화 알림이 이때부터 직원에게 나감). 홈 대시보드 모듈 버전(v1.0.x)은 별개(docs/home-dashboard-imports.md)
   - 2.56.0 · 2026-12-29 · 공정관리 「발주처 약칭」(projects.client_short — 등록·수정 칸, 같은 발주처 자동 채움·표기만 다르면 추천, 「전체 용역」 일괄 입력·찾기·엑셀) · 용역 폴더 이름 규칙 {관리번호}_{약칭}_{용역명 40자}(DB project_folder_name 한 곳, config PROJECT_FOLDER) · 상세 창 「폴더 이름 복사」. NAS 에 폴더를 만드는 기능은 아직 없음
   - 2.55.0 · 2026-12-29 · 홈 「오늘 사무실」 「자리배치」 메뉴(home_manage — 직원 옮기기·서로 바꾸기·비우기·앉히기·머리 모양, 저장 전에는 안 바뀜, 먼저 저장한 사람이 있으면 덮어쓰지 않음) · 빈 책상 4개에 의자, 임원실 책상 고정(fixed)
   - 2.54.0 · 2026-12-29 · 홈 「🏢 오늘 사무실」(office-view.js — 사무실 그림 + 이름표 · 휴대폰은 팀별 목록) · 상태 외근·회의 추가, 직원 누구나 서로 바꿈 · 변경 기록 = 근무시간 중 것만, 직원 누구나 봄 · 자리 배치 = DB office_layouts · config OFFICE_VIEW(지금은 관보ERP 앱만 SHOW_ON app · 관리팀만 STAGE manage, 휴대폰은 나중에 'mobile' 을 더해 켬) · 접기/펼치기 = user_prefs `home.office`
@@ -139,7 +141,6 @@
   - 2.40.0 · 2026-12-11 · 입찰관리 2단계 — 공고문 AI 판독(Edge Function bid-ai, Claude 구조화 출력, 표 bid_ai_reads, 확신도 높음이면 판정 「공고문 기준」, 사람 「맞음/틀림」, 하루 건수·월 비용 한도, 키 = Secret ANTHROPIC_API_KEY) · 공고 탭 ±5일 간이달력(bid_calendar) · 다른 분야 키워드를 업종 없는 출처에도 · 설정 저장 다시 판정 = 8조각(bid_judge_part — bid_judge_all 은 8초 제한에 걸렸음)
   - 2.39.0 · 2026-12-11 · 공정관리 「과거 용역」 → 「전체 용역」(대장 + projects 전부, 기본 연도 = 올해, 상태 거르기·정렬 고르기, 번호 없음 표시, 요약 2026 이후 = 수금관리 계약금액) · 「전체 프로젝트」 메뉴·탭 삭제(예전 주소 #projects[/id] → #archive + 상세 창) · 공용 프로젝트 상세 창 ProjectDetailModal(전체 용역·주간보고·내 프로젝트·월간달력에서 탭 이동 없이, 닫기 ✕·Esc·바깥·뒤로, 저장하면 닫을 때 목록 다시 읽음)
   - 2.38.0 · 2026-12-11 · 공정관리 「외부 PM」 — 시스템 계정 없는 담당자(감리 등) 이름 칸 projects.pm_external_name(30자 · pm_id 와 둘 중 하나 · 변경 기록 「PM(외부)」) · PM 고르기 끝 「외부 인력(이름 직접 입력)」(등록·관리 탭 수정·수정 창) · 표시 「이름(외부)」(목록·상세·주간보고·전체 프로젝트·과거 용역·엑셀) · 계정 기능(참여인원·기여도·결재·알림)은 PM 없음과 같음 · 26-306 나재철 · 26-307 안병욱 이관(메모 앞머리 삭제)
-  - 3.0.0 · (공개 = 실장 확인 뒤 main 병합 때, 브랜치 release/3.0.0-home) · 홈 대시보드(직원 화면 모듈) 도입, 오늘 현황·투표·날씨, 연차 시간 연동 — 홈 대시보드 모듈 버전(home-dashboard v1.0.x, 직원 납품)과 ERP 버전은 별개다(모듈 버전은 docs/home-dashboard-imports.md)
   - 2.36.0 · 2026-12-10 · 자기 결재 방지(연차 최종 승인·반려·직접 승인 = 본인 건 불가 · 결재 숫자·푸시에서 본인 건 제외 · 기여도 본인 PM·참여 용역 최종 입력·확정 불가) + 관리자 「직원 화면으로 보기」 · 실장 계정 관리자 전환은 멈춤 조건(결재자 없어짐)으로 보류
   - 2.35.1 · 2026-12-10 · 입찰관리 보완1(첫 실수집) — LH 0건(EUC-KR 응답을 UTF-8 로 읽어 「용역」 거르기에 전부 빠짐) · 표준데이터 오류 07(조회 기간 = 하루 안) · 국방 상세로 면허·지역·하한율·예가범위·추정가격 · 출처별 시간 몫 · 시각 미상·금액 모름 표시 · 「확인 필요」 중 다른 시도만 보이는 공고 = 「지역 확인」 + 뒤로(bid_settings.near_regions) · 우리 업무 키워드 14개 추가
   - 2.35.0 · 2026-12-10 · 홈 대시보드 1차(데이터만 — 화면 교체는 다음 작업) — home-data.js(HomeData 규격 docs/home-data-contract.md) · DB home_prefs · staff_status(+기록) · polls·poll_options·poll_votes · 조회 함수 home_me·home_today·home_polls·home_poll_create · Edge Function weather(기상청 단기예보, 캐시 weather_cache 30분) · config WEATHER · 권한 키 home_manage
