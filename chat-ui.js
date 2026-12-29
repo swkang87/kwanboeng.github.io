@@ -263,11 +263,34 @@
       }
       return desk._feat;
     },
-    // req = { projectId, mgmtNo, projectName, pick: 'files'|'folder', dropToken } → { ok, items, folder } 또는 { ok:false, code, message }
+    // req = { projectId, mgmtNo, folderName, pick: 'files'|'folder'|'drop', dropToken } → { ok, items, folder } 또는 { ok:false, code, message }
     attach: function (req) { return S.deskInvoke('desk_chat_attach', { req: req }); },
+    // 끌어다 놓은 파일 → 앱에 파일 객체만 넘긴다(웹은 경로를 모른다). 앱이 경로를 보관하고 __kbDeskDrop({ token, count, names }) 로 답한다.
+    //   WebView2 의 postMessageWithAdditionalObjects — 앱은 맨 위 창(ERP 셸)의 메시지만 받는다.
+    drop: function (files) {
+      var top = global;
+      try { if (S && S.isEmbed && S.isEmbed()) top = global.parent; } catch (e) {}
+      try {
+        var wv = top.chrome && top.chrome.webview;
+        if (!wv || !wv.postMessageWithAdditionalObjects) return false;
+        wv.postMessageWithAdditionalObjects({ kbDrop: 1 }, files);
+        return true;
+      } catch (e) { if (S && S.logError) S.logError(e, '끌어다 놓기'); return false; }
+    },
     // req = { path, mode: 'reveal'|'fetch' } → { ok, dest } 또는 { ok:false, code, message }
     open: function (req) { return S.deskInvoke('desk_chat_open', { req: req }); },
   };
+  // 용역 폴더 이름은 DB 함수 한 곳에서만 만든다(project_folder_names — docs/project-folder/README.md). 앱은 폴더가 없을 때만 이 이름으로 만든다.
+  function folderName(sb, pid) {
+    return Promise.resolve(sb.from('projects').select('mgmt_no,name,client_short').eq('id', pid).maybeSingle()).then(function (r) {
+      if (r.error || !r.data) throw r.error || new Error('용역을 찾을 수 없어요.');
+      return sb.rpc('project_folder_names', { p_rows: [{ k: 'p', no: r.data.mgmt_no, short: r.data.client_short || '', name: r.data.name || '' }] });
+    }).then(function (r) {
+      var f = !r.error && r.data && r.data[0] && r.data[0].folder;
+      if (!f) throw r.error || new Error('폴더 이름을 만들지 못했어요.');
+      return f;
+    });
+  }
   function deskErr(res, fb) {
     var m = {
       no_nas:    '사무실 네트워크에서만 첨부할 수 있어요(NAS 에 연결되지 않음).',
@@ -861,13 +884,19 @@
     function doAttach(pick, dropToken) {
       var why = attachBlocked();
       if (why) { toast(why, true); return; }
+      if (attachSt) return;   // 복사 중
       setAttachMenu(false);
       setAttachSt({ done: 0, total: 0, name: '' });
       global.__kbChatProgress = function (p) {
         if (aliveRef.current && p) setAttachSt({ done: p.done || 0, total: p.total || 0, name: p.name || '' });
       };
       var caption = text.replace(/\r\n?/g, '\n').trim();
-      desk.attach({ projectId: pid, mgmtNo: project.mgmt_no, projectName: project.name || '', pick: pick || 'files', dropToken: dropToken || null }).then(function (res) {
+      folderName(sb, pid).then(function (fn) {
+        return desk.attach({ projectId: pid, mgmtNo: project.mgmt_no, folderName: fn, pick: pick || 'files', dropToken: dropToken || null });
+      }, function (err) {
+        if (S && S.logError) S.logError(err, '용역 폴더 이름');
+        return { ok: false, code: 'name', message: '용역 폴더 이름을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.' };
+      }).then(function (res) {
         global.__kbChatProgress = null;
         if (!aliveRef.current) return;
         setAttachSt(null); setDropAsk(null);
@@ -903,7 +932,9 @@
     function onDrop(e) {
       if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
       e.preventDefault();
-      toast(attachBlocked() || '파일은 첨부 단추로 올려 주세요.', true);
+      var why = attachBlocked();
+      if (why) { toast(why, true); return; }
+      if (!desk.drop(e.dataTransfer.files)) toast('파일은 첨부 단추로 올려 주세요.', true);
     }
 
     // ── 그리기 ──

@@ -113,6 +113,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.56.0 · 2026-12-29 · 공정관리 「발주처 약칭」(projects.client_short — 등록·수정 칸, 같은 발주처 자동 채움·표기만 다르면 추천, 「전체 용역」 일괄 입력·찾기·엑셀) · 용역 폴더 이름 규칙 {관리번호}_{약칭}_{용역명 40자}(DB project_folder_name 한 곳, config PROJECT_FOLDER) · 상세 창 「폴더 이름 복사」. NAS 에 폴더를 만드는 기능은 아직 없음
   - 2.55.0 · 2026-12-29 · 홈 「오늘 사무실」 「자리배치」 메뉴(home_manage — 직원 옮기기·서로 바꾸기·비우기·앉히기·머리 모양, 저장 전에는 안 바뀜, 먼저 저장한 사람이 있으면 덮어쓰지 않음) · 빈 책상 4개에 의자, 임원실 책상 고정(fixed)
   - 2.54.0 · 2026-12-29 · 홈 「🏢 오늘 사무실」(office-view.js — 사무실 그림 + 이름표 · 휴대폰은 팀별 목록) · 상태 외근·회의 추가, 직원 누구나 서로 바꿈 · 변경 기록 = 근무시간 중 것만, 직원 누구나 봄 · 자리 배치 = DB office_layouts · config OFFICE_VIEW(지금은 관보ERP 앱만 SHOW_ON app · 관리팀만 STAGE manage, 휴대폰은 나중에 'mobile' 을 더해 켬) · 접기/펼치기 = user_prefs `home.office`
   - 2.53.0 · 2026-12-23 · 수금관리 [외주계약·지급 입력/수정] 창에 「시스템 전에 지급한 외주비」 칸(contracts.prior_outsource, 기수금의 짝 — 지급할 외주비에서만 빼고 그해 지급·순수익·실적에는 안 넣음)
@@ -560,6 +561,13 @@
 - 창: 공문 대장을 한 번 다 읽어(1000건씩) 화면에서 거름·최신순(시행일 → 만든 시각), 50건씩 「더 보기」, 고르면 오른쪽(휴대폰 아래 — `html.sys-m .lt-pick` 1칸) A4 미리보기, 두 번 누르기 = 쓰기.
 - **DB 변경 없음** — `official_letters_select` = `has_perm('docs_letter')`(공문 메뉴 권한자 전체 조회), 고치기 = 작성자 또는 `letter_admin`, 직접 삭제 권한 없음 그대로. 확인 시험(역할 흉내, 전부 되돌림) 27/27 — 저장소 밖 `security-fix/240_letter_copy_test.sql`.
   헤드리스(가짜 DB) 32/32 — `security-fix/letter_copy_test/`. 백업 `backup/docs_20261204.html` · `sysbar_20261204_3.js` · `CLAUDE_20261204_3.md`.
+
+### 발주처 약칭 · 용역 폴더 이름 (2026-12-29, v2.56.0, sysbar.js `?v=2026122903`)
+- **폴더 이름 = `{관리번호}_{발주처약칭}_{용역명 앞 40자}`**, 약칭이 비면 뺌, 관리번호가 없으면 없음(NULL). 예전 규칙 `{관리번호}_{용역명}` 을 대체. **찾을 때는 `{관리번호}_` 로 시작하는 폴더**(약칭·용역명이 바뀌어도 같은 폴더).
+- **만드는 곳은 DB `project_folder_name(번호, 약칭, 용역명)` 하나**(서버용 — service_role 만). 화면은 `project_folder_names([{k,no,short,name}])`(내부 직원)로 받아 보이기만 한다 — JS·앱·에이전트에서 따로 조립하지 말 것. 구분자·길이 = config `PROJECT_FOLDER` → `app_settings.project_folder`(`syncAppSettings`).
+- `projects.client_short`(최대 20자): 트리거가 폴더 금지 글자·밑줄 → 공백, 빈 값 → NULL. 변경 기록 「발주처 약칭」도 트리거가 남긴다(화면에서 또 남기지 말 것). 권한 = 기존 projects 수정 정책, 일괄 입력 단추만 `project_no`.
+- 화면 project.html: `ClientShortField`(등록·관리 탭 수정·수정 창 공통) · `FolderNameCopy`(상세) · `ClientShortBulk`(「전체 용역」). 자동 채움은 발주처 글자가 똑같을 때만, 표기만 다른 것(config `SIMILAR`)은 추천 단추. 이미 등록된 용역은 발주처를 바꿀 때만 채움(열어서 저장만 해도 바뀌는 일 없게).
+- 규칙·붙일 곳(NAS 자동 저장·프로젝트 대화) = `docs/project-folder/README.md`, SQL·시험 = 같은 폴더 `db/`·`test/`.
 
 ### 용역 관리번호 (2026-12-04, v2.26.0, sysbar.js `?v=2026120402`)
 - **`projects.mgmt_no`** = `[계약연도 2자리]-[번호 3자리]`(UNIQUE · 형식 check · NULL 허용) · **`projects.contract_date`**(계약일 = 번호 연도 기준). 번호대 = config **`PROJECT_NO`**

@@ -268,6 +268,27 @@ var APP_CONFIG = {
     POLL_SECONDS:      60,             // 실시간 연결이 안 될 때 다시 읽는 주기
   },
 
+  // ── 발주처 약칭 · 용역 폴더 이름(2026-12-29, v2.56.0) ── 폴더 이름 = {관리번호}{SEP}{약칭}{SEP}{용역명 앞 NAME_MAX 자}
+  //   이름은 DB 함수 project_folder_name 한 곳에서만 만든다(화면은 project_folder_names 로 받아 보여 주기만). SEP·NAME_MAX 는 관리자가 직원관리 화면을 열면
+  //   DB app_settings.project_folder 로 복사된다(번호대 PROJECT_NO 와 같은 방식). 폴더를 찾을 때는 이름 전체가 아니라 「{관리번호}{SEP}」로 시작하는 것을 찾는다.
+  PROJECT_FOLDER: {
+    SEP: '_',
+    NAME_MAX: 40,                               // 폴더에 쓰는 용역명 길이(전체 이름은 시스템에 그대로)
+    SHORT_MAX: 20,                              // 약칭 길이 = DB 제약(projects_client_short_chk)과 같게 — 늘리려면 DB 도
+    SHORT_LABEL: '발주처 약칭',
+    SHORT_PLACEHOLDER: '폴더 이름에 쓸 짧은 이름',
+    SHORT_EMPTY: '비워 두면 폴더 이름에서 빠져요',
+    SHORT_USED: '예전 약칭',                    // 추천 단추 앞 글자
+    PREVIEW_LABEL: '폴더 이름',
+    NO_NUMBER: '(번호)',                        // 등록 전 미리보기의 번호 자리
+    NEED_NUMBER: '관리번호 부여 후 만들 수 있어요',
+    COPY: '폴더 이름 복사',
+    COPIED: '복사했어요',
+    BULK_BUTTON: '발주처 약칭 일괄 입력',
+    // 표기만 다른 같은 발주처 찾기(추천에만 씀 — 자동으로 넣지 않음). 위에서부터 [정규식 글자, 바꿀 글자]
+    SIMILAR: [['^\\S+(특별시|광역시|특별자치시|특별자치도|도)\\s+', ''], ['\\(주\\)|㈜|주식회사|\\(유\\)|유한회사', ''], ['\\s+', ''], ['청$', '']],
+  },
+
   // ── 서류작성 (상위 메뉴 docs.html — 공문 · 준공사진 · 착수계, 2026-11-30) ──────
   // 서식 HWPX 는 저장소에 두지 않고 TEMPLATE_BUCKET 에 올린다. 착수계는 우리 회사 전용 서류라 회사명·주소·연락처·결재란·대표이사는
   // 서식 HWPX 안에 글자로 들어 있다(여기 두지 않음). 보유 면허 목록·문서번호 접두어는 doc-defs.js.

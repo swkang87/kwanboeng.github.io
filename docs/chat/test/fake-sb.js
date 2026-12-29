@@ -252,6 +252,7 @@
       setTimeout(function () { emit('chat_messages', 'UPDATE', m); }, 20);
       return clone(m);
     },
+    project_folder_names: function (a) { return a.p_rows.map(function (r) { return { k: r.k, folder: [r.no, r.short, r.name].filter(Boolean).join('_') }; }); },   // 모양만 — 글자 정리는 DB 시험(docs/project-folder/db)
     chat_note_photo: function () { return true; },
   };
   function R(name, args) { this.name = name; this.args = args || {}; this.one = null; }

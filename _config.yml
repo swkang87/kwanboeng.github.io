@@ -6,3 +6,4 @@ include:
 exclude:
   - "docs/bid"
   - "docs/chat"
+  - "docs/release-3.0.0"

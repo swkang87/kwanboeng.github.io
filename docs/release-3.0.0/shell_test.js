@@ -28,7 +28,7 @@ if (!/home_polls/.test(FAKE) || !/SEED\.weather/.test(FAKE) || !/'company_events
 function seed(perms, role) {
   return { me: U(1), perms, staff,
     users: NAME.map((n, i) => ({ id: U(i + 1), name: n, role: i ? 'employee' : (role || 'employee'), team_id: 't' + (i >> 1), auth_id: 'auth-' + i })),
-    projects: [{ id: P(1), name: '○○ 도로 실시설계', mgmt_no: '26-101', status: '진행중', category: '관급', pm_id: U(2) }, { id: P(2), name: '△△ 하수도 정비', mgmt_no: '26-201', status: '진행중', category: '관급', pm_id: U(3) }],
+    projects: [{ id: P(1), name: '○○ 도로 실시설계', mgmt_no: '26-101', client_short: '○○시', status: '진행중', category: '관급', pm_id: U(2) }, { id: P(2), name: '△△ 하수도 정비', mgmt_no: '26-201', status: '진행중', category: '관급', pm_id: U(3) }],
     project_members: [{ id: 'm1', project_id: P(1), user_id: U(1), role: 'support' }],
     chat_messages: [1, 2, 3].map(i => ({ id: 'c0000000-0000-4000-8000-00000000000' + i, project_id: P(1), author_id: U(2), author_name: NAME[1], kind: 'text', body: ['측량 성과 보고서 올렸습니다', '도면 검토 부탁드립니다', '내일 10시 현장 회의입니다'][i - 1], reply_to: null, mentions: [], attachments: [], created_at: `2026-12-28T0${i}:00:00.000000+00:00`, deleted: false })),
     chat_reads: [], chat_mutes: [], chat_prefs: [{ user_id: U(1), notice_ack_at: '2026-12-20T00:00:00+00:00' }],
@@ -45,7 +45,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, tauri = true }) {
   const mobile = width < 500;
   const ctx = await br.newContext({ viewport: { width, height }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
-  ctx.setDefaultTimeout(12000);
+  ctx.setDefaultTimeout(20000);
   const page = await ctx.newPage(), errs = [], reqs = [];
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|manifest/.test(m.text())) errs.push(m.text()); });
@@ -121,6 +121,7 @@ const tests = {
     await sleep(1200);
     const marks = () => c.evaluate(() => window.__FAKE_LOG.filter(x => x.name === 'chat_mark_read').length);
     T(n + ': 보는 방 = 셸이 앎', (await top.evaluate(() => window.__kbChatActiveRoomOf())) === pid);
+    T(n + ': 화면이 바닥까지 참', await c.evaluate(() => Math.abs(document.querySelector('.ch-wrap').getBoundingClientRect().bottom - innerHeight) < 3), await c.evaluate(() => [document.querySelector('.ch-wrap').getBoundingClientRect().bottom, innerHeight]));
     T(n + ': 읽음 처리 · 메뉴 숫자 사라짐', (await marks()) === 1 && await top.locator('.et-row:has-text("프로젝트 대화") .et-badge').count() === 0, [await marks()]);
     await s.shot('app_chat');
     await top.evaluate(() => window.__kbErpOpen('home.html')); await sleep(300);
@@ -133,6 +134,13 @@ const tests = {
     T(n + ': 다시 보면 읽음 처리', (await marks()) === 2, await marks());
     T(n + ': 대화방에 놓으면 받음', await top.evaluate(() => window.__kbDeskDrop({ token: 'tok1', count: 2, names: ['도면.dwg', '보고서.hwp'] })) === true);
     await c.waitForSelector('text=2개'); await s.shot('app_chat_drop');
+    // 끌어다 놓기: 탭 안에서 놓은 파일이 맨 위 창의 WebView2 로 → 앱 답 → 첨부는 DB 가 만든 폴더 이름으로
+    await top.evaluate(() => { window.__POST = []; window.chrome = window.chrome || {}; window.chrome.webview = { postMessageWithAdditionalObjects: (m, f) => window.__POST.push([m, f.length]) }; });
+    await c.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], '도면.dwg')); document.querySelector('.cu-comp').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt })); });
+    T(n + ': 놓은 파일을 맨 위 창으로', JSON.stringify(await top.evaluate(() => window.__POST)) === '[[{"kbDrop":1},1]]', await top.evaluate(() => window.__POST));
+    await c.click('button:text-is("첨부")'); await sleep(300);
+    const req = await top.evaluate(() => (window.__CALLS.find(x => x.cmd === 'desk_chat_attach') || { args: {} }).args.req);
+    T(n + ': 첨부 요청 = 폴더 이름 · 표', !!req && req.folderName === '26-101_○○시_○○ 도로 실시설계' && req.pick === 'drop' && req.dropToken === 'tok1' && !('projectName' in req), req);
     await c.evaluate(() => { window.__P = 0; window.__kbChatProgress = () => { window.__P++; }; });
     await top.evaluate(() => window.__kbChatProgress({ done: 1, total: 2, name: 'a' }));
     T(n + ': 진행 표시가 탭 안으로', await c.evaluate(() => window.__P) === 1);

@@ -3706,6 +3706,11 @@
     if (!c || !c.RANGES) return null;
     return { bands: c.RANGES, size: c.SIZE || 99, work_type_bands: c.WORK_TYPE_BANDS || [] };
   }
+  // 용역 폴더 이름 규칙(config PROJECT_FOLDER) → DB app_settings.project_folder {sep, name_max}(함수 project_folder_name 이 읽음). 없으면 null
+  function projectFolderSetting() {
+    var c = global.APP_CONFIG && global.APP_CONFIG.PROJECT_FOLDER;
+    return c ? { sep: c.SEP || '_', name_max: c.NAME_MAX || 40 } : null;
+  }
   // 나라장터 API 설정(config G2B + COMPANY_BIZ_NO) → DB app_settings.g2b(Edge Function g2b-contract 가 읽음). 없으면 null
   function g2bSetting() {
     var c = global.APP_CONFIG || {}, g = c.G2B;
@@ -3742,6 +3747,8 @@
     if (g2b) row.g2b = g2b;
     var chat = chatSetting();
     if (chat) row.chat = chat;
+    var pfd = projectFolderSetting();
+    if (pfd) row.project_folder = pfd;
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
@@ -3749,7 +3756,8 @@
           && JSON.stringify(cur.doc_writer_teams || []) === JSON.stringify(row.doc_writer_teams)
           && (!pno || canonJson(cur.project_no) === canonJson(pno))
           && (!g2b || canonJson(cur.g2b) === canonJson(g2b))
-          && (!chat || canonJson(cur.chat) === canonJson(chat))) return { synced: true, changed: false, error: null };
+          && (!chat || canonJson(cur.chat) === canonJson(chat))
+          && (!pfd || canonJson(cur.project_folder) === canonJson(pfd))) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {
