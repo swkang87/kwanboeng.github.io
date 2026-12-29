@@ -28,7 +28,7 @@ const srv = createServer((q, r) => {
 const BASE = 'http://localhost:' + srv.address().port, cfg = readFileSync(ROOT + 'config.js', 'utf8'), REF = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg)[1], PRE = /SESSION_PREFIX:\s*'([^']+)'/.exec(cfg)[1]
 const CDN = { 'react.production.min.js': 'react/umd/', 'react-dom.production.min.js': 'react-dom/umd/', 'babel.min.js': '@babel/standalone/', 'supabase.js': '@supabase/supabase-js/dist/umd/' }
 const br = await pw.chromium.launch()
-async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, install = false, folded = false }) {
+async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, install = false, folded = false, showOn = "'app','web','mobile'" }) {
   const s = { staff: base(), log: [{ id: 1, user_id: 'u7', status: 'meet', destination: '회의실', return_at: D + 'T06:00:00+00:00', changed_by: 'u7', changed_at: D + 'T04:55:00+00:00' }], writes: [], prefs: [], errs: [], js: [], next: D + 'T15:00:00+09:00', todayCalls: 0 }
   const mobile = width < 500
   const ctx = await br.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul', hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block' })
@@ -60,6 +60,8 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
     if ((q.headers().accept || '').includes('vnd.pgrst.object')) body = Array.isArray(body) ? body[0] || null : body
     await rt.fulfill({ status: 200, body: JSON.stringify(body), contentType: 'application/json', headers: H }).catch(() => {})
   })
+  // 켜지 않은 곳(PC 웹·휴대폰)도 시험하려고 SHOW_ON 만 바꿔 준다. showOn: null = config.js 그대로
+  if (showOn) await ctx.route('**/config.js*', (rt) => rt.fulfill({ body: cfg.replace(/SHOW_ON:\s*\[[^\]]*\]/, `SHOW_ON: [${showOn}]`), contentType: 'text/javascript; charset=utf-8' }))
   ctx.setDefaultTimeout(8000)
   const page = await ctx.newPage()
   page.on('pageerror', (e) => s.errs.push(String(e)))
@@ -188,6 +190,10 @@ for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1
 for (const [n, o] of [['PC 웹 · 권한 없는 직원', { width: 1440, perms: {}, role: 'employee' }], ['앱 · 권한 없는 직원', { shell: true, perms: {}, role: 'employee' }], ['휴대폰 · 권한 없는 직원', { width: 390, perms: {}, role: 'employee' }]]) {
   const s = await open(o)
   T(`${n}: 안 보임 · 스크립트 안 부름 · 오류 0`, (await s.count('.ov')) === 0 && !(await s.f.locator('text=오늘 사무실').count()) && !s.js.length && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
+}
+for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width: 1440 }, false], ['휴대폰', { width: 390 }, false]]) {
+  const s = await open({ ...o, showOn: null })
+  T(`지금 config 그대로 · ${n}: ${shown ? '보임' : '안 보임 · 스크립트 안 부름'}`, shown ? (await s.count('.ov-lb')) === 10 : !(await s.count('.ov')) && !s.js.length && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
 }
 {
   const s = await open({ width: 1440, role: 'contractor' })
