@@ -316,6 +316,18 @@ var APP_CONFIG = {
     STAGE:   'manage',            // manage = 홈 관리 권한(home_manage)만, all = 내부 직원 전체
   },
 
+  // 데스크탑 앱의 「파일」(파일 탐색기 열기): 'manage' = 관리포털 권한이 있는 사람만, 'all' = 전체
+  DESK_FILES: 'manage',
+
+  // ── 홈 대시보드 (home-dashboard/ — 인사말·날씨·일정·공지·투표 카드, v3.0.0) ──
+  //   값의 뜻은 OFFICE_VIEW 와 같다. PC 웹 홈은 예전 그대로 둔다(2026-12-15 결정) → SHOW_ON 에 'web' 을 넣지 않는다.
+  //   「오늘 사무실」이 같이 보이는 화면에서는 같은 내용인 「오늘」 카드를 숨긴다.
+  HOME_DASHBOARD: {
+    ENABLED: true,
+    SHOW_ON: ['app', 'mobile'],
+    STAGE:   'manage',
+  },
+
   // ── 오류 안내 문구 ────────────────────────────────────────────
   // Sysbar.showError / Sysbar.writeFailed 가 쓰는 공통 문구.
   // 쓰기 실패(주로 RLS 차단) 시 사용자에게 보이는 텍스트라 여기서 관리한다.

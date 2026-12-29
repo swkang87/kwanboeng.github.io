@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.55.0';
+  var APP_VERSION = '3.0.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -521,6 +521,10 @@
     if (!r) return 0;
     return r.mb ? (r.u || 0) : (r.m || 0);
   }
+  function _chatChanged() {
+    try { global.dispatchEvent(new Event('sys-chat')); } catch(e) {}
+    _embedPost({ type: 'chat' });   // ERP 셸: 왼쪽 메뉴 숫자(같은 sessionStorage)를 다시 그리게
+  }
   function loadChatUnread(sbClient, force) {
     var u = _me();
     if (!sbClient || !sbClient.rpc || !chatAccess(u)) return Promise.resolve(chatUnread());
@@ -532,7 +536,7 @@
       var now = _me();
       if (!now || now.id !== u.id) return chatUnread();
       _ssSet(CHAT_KEY, { uid: u.id, at: Date.now(), data: r.data });
-      try { global.dispatchEvent(new Event('sys-chat')); } catch(e) {}
+      _chatChanged();
       return r.data;
     }, function(err) { logError(err, '안 읽은 대화 조회'); return chatUnread(); });
     _chatInflight = { uid: u.id, p: p };
@@ -550,7 +554,7 @@
     d.total = Math.max(0, (d.total || 0) - (hit.mb ? (hit.u || 0) : (hit.m || 0)));
     d.mentions = Math.max(0, (d.mentions || 0) - (hit.m || 0));
     _ssSet(CHAT_KEY, c);
-    try { global.dispatchEvent(new Event('sys-chat')); } catch(e) {}
+    _chatChanged();
   }
 
   // ── 데스크탑 앱(Tauri) 안에서만 — 연차 결재 대기 알림 · 로그인 유지 (2026-11-02) ──
@@ -647,6 +651,11 @@
   //   누르면 그 방(chat.html#p=용역 id) — 앱의 desk_notify 가 path 를 그대로 연다(연차 알림과 같은 명령).
   var DESK_CHAT_KEY = _prefix + '_desk_chat_last';   // {uid, rooms:{용역 id:{u, m}}}
   function _cut(t, n) { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+  // 지금 보고 있는 방 — ERP 셸에서는 보이는 탭(iframe) 것을 셸이 알려 준다(erp.html __kbChatActiveRoomOf)
+  function _chatActiveRoom() {
+    try { if (typeof global.__kbChatActiveRoomOf === 'function') return global.__kbChatActiveRoomOf(); } catch(e) {}
+    return global.__kbChatActiveRoom || null;
+  }
   function _deskChatCompare(uid, d) {
     var prev = _lsGet(DESK_CHAT_KEY);
     var first = !prev || prev.uid !== uid || !prev.rooms;
@@ -657,7 +666,7 @@
       var o = prev.rooms[r.p] || { u: 0, m: 0 };
       var mention = (r.m || 0) > (o.m || 0);
       var more = !!r.mb && (r.u || 0) > (o.u || 0);
-      if ((mention || more) && global.__kbChatActiveRoom !== r.p) news.push({ r: r, mention: mention });
+      if ((mention || more) && _chatActiveRoom() !== r.p) news.push({ r: r, mention: mention });
     });
     _lsSet(DESK_CHAT_KEY, cur);
     if (first) {
@@ -1591,9 +1600,11 @@
   //   왼쪽 메뉴 「파일」 · 트레이 「파일」(앱이 __kbDeskOpenFiles() 를 부름). 로그인 전이면 열지 않고(false → 앱이 이 창을 보여 줌),
   //   잠겨 있으면 해제한 뒤에 연다(잠금 중에는 파일 창을 열지 않는다 — 2026-11-03 작업지시서).
   var _filesPending = false;
+  // 「파일」을 누구에게 보일지 — config DESK_FILES: 'manage' = 관리포털 권한이 있는 사람만(기본), 'all' = 전체
+  function canDeskFiles() { return !!(global.APP_CONFIG && global.APP_CONFIG.DESK_FILES === 'all') || canPortal(); }
   function openDesktopFiles() {
     if (EMBED) { try { return !!(global.parent.__kbDeskOpenFiles && global.parent.__kbDeskOpenFiles()); } catch(e) { return false; } }
-    if (!isDesktopApp() || !_sessUser()) return false;
+    if (!isDesktopApp() || !_sessUser() || !canDeskFiles()) return false;
     if (_lockEl || _deskNeedsLock()) { _filesPending = true; return false; }
     _deskInvoke('desk_open_files');
     return true;
@@ -3201,7 +3212,7 @@
       });
 
       // 데스크탑 앱 안에서만: 「파일」(앱 내장 파일 탐색기 창을 연다 — 이동 없음). 협력업체 제외
-      if (isDesktopApp() && user && !contractor) {
+      if (isDesktopApp() && user && !contractor && canDeskFiles()) {
         sideItems.push(e('button', {key:'desk-files', type:'button', className:'sys-side-b', title:'파일 탐색기 창 열기(앱)',
           onClick:function() { openDesktopFiles(); }}, [sideIcon(React, 'folder'), e('span', {key:'l'}, '파일')]));
       }
@@ -3829,7 +3840,7 @@
   //   셸과의 약속(postMessage, 같은 출처만 — 받는 쪽도 event.origin·event.source 확인). 보내는 글 = { kbErp:1, type, ... }
   //     탭 → 셸: loc{file, hash, title}(화면을 열었을 때·탭(해시)이 바뀔 때) · open{file, hash}(다른 시스템 화면으로 가는 링크를 가로챔)
   //              logout(로그아웃·세션 만료 — clearSession) · nosession(세션 없이 열림) · activity(마우스·키 — 5초에 한 번)
-  //              key{key:'['|'close'|'next'|'prev'}(셸 단축키 — iframe 안 입력은 셸 창에 안 잡혀서) · appr(결재 숫자 다시 읽음) · band{en, title}(제목 띠 문구 — 셸 3.0.5~)
+  //              key{key:'['|'close'|'next'|'prev'}(셸 단축키 — iframe 안 입력은 셸 창에 안 잡혀서) · appr(결재 숫자 다시 읽음) · chat(안 읽은 대화 숫자가 바뀜) · band{en, title}(제목 띠 문구 — 셸 3.0.5~)
   //     셸 → 탭: 직접(같은 출처) — iframe.contentWindow.location.hash = 탭키 (화면은 hashchange/popstate 로 탭을 바꾼다)
   //   가로채지 못한 이동(location.href = … 등)은 셸이 iframe load 에서 알아채 탭 이름·종류를 바꾼다(같은 화면 탭이 있으면 그쪽으로).
   var _embedLastAct = 0;
@@ -3944,6 +3955,7 @@
     renderViewBand:   renderViewBand,
     Pwa:              Pwa,
     openDesktopFiles: openDesktopFiles,
+    canDeskFiles:     canDeskFiles,
     startDesktopWatch: startDesktopWatch,
     startKeepLoginGuard: startKeepLoginGuard,
     keepLoginOn:      keepLoginOn,

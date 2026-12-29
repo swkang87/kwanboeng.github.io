@@ -15,7 +15,7 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
-<script src="chat-ui.js?v=2026121201"></script>
+<script src="chat-ui.js?v=2026122910"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
@@ -115,7 +115,7 @@ html.sys-m .ch-wrap:not(.has-room) .ch-room{display:none;}
         patch(row.project_id, function (y) {
           y.last_id = row.id; y.last_at = row.created_at; y.last_kind = row.kind; y.last_author = row.author_name; y.last_body = snippet(row);
           if (row.author_id === user.id) { if (!y.is_member) { y.is_member = true; y.my_role = 'chat'; } }
-          else if (row.project_id !== selRef.current || document.visibilityState === 'hidden') {
+          else if (row.project_id !== selRef.current || ChatUI.viewHidden()) {
             if (y.is_member && !y.muted) y.unread = (y.unread || 0) + 1;
             if ((row.mentions || []).indexOf(user.id) >= 0) y.mentions = (y.mentions || 0) + 1;
           }

@@ -8,7 +8,7 @@
 <script>
 // ── ERP 셸 버전 (2026-12-14~) — 웹 화면 버전(sysbar.js APP_VERSION, v2.x)과 따로 가는 제품 값. 셸 파일 맨 위 이 한 곳.
 //   올리는 규칙은 CLAUDE.md 「버전」(웹 v2.x / ERP 셸 v3.x 두 줄). 회사 값이 아니므로 config.js 에 두지 않는다.
-window.ERP_SHELL_VERSION = '3.0.6';
+window.ERP_SHELL_VERSION = '3.1.0';
 // 탭 안 화면(sysbar.js)이 「ERP 셸 안 iframe」인지 판정하는 표시(embed 모드). 보안 경계 아님 — 화면 모양만.
 window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 </script>
@@ -212,6 +212,7 @@ function buildTree(user) {
   const out = [];
   Sysbar.SYS_MENUS.forEach(m => {
     if (m.adminOnly && !Sysbar.canPortal()) return;
+    if (m.chat && !Sysbar.chatOn(user)) return;   // 프로젝트 대화: config CHAT.ENABLED 전에는 숨김
     if (m.hideEmpty && (contractor || !Sysbar.sectionTabs(m.key, user).length)) return;
     const node = { id: m.key, key: m.key, label: m.label, file: fileOf(m.url), hash: '', subs: null, disabled: contractor && !Sysbar.contractorOk(m.key) };
     if (m.key === 'admin') {
@@ -327,6 +328,7 @@ function Shell({ user, onLogout }) {
   const [permTick, setPermTick] = useState(0);
   const [permsLoaded, setPermsLoaded] = useState(false);
   const [appr, setAppr] = useState(() => Sysbar.approvalCounts());
+  const [chat, setChat] = useState(() => Sysbar.chatUnread());   // 안 읽은 대화 { total, mentions, rooms }
   const [teamName, setTeamName] = useState(user.role === 'admin' ? '관리자' : '');
   const [sideOff, setSideOff] = useState(() => lsGet(OFF_KEY, false) === true);
   const [mode, setMode] = useState(() => lsGet(MODE_KEY, 'all') === 'fav' ? 'fav' : 'all');
@@ -363,12 +365,15 @@ function Shell({ user, onLogout }) {
     Sysbar.loadPerms(sb).then(() => { if (alive) { setPermsLoaded(true); setPermTick(t => t + 1); } });
     const f = () => setAppr(Sysbar.approvalCounts());
     window.addEventListener('sys-approvals', f);
+    const fc = () => setChat(Sysbar.chatUnread());
+    window.addEventListener('sys-chat', fc);
+    if (Sysbar.chatOn(user)) Sysbar.loadChatUnread(sb).then(fc);
     Sysbar.loadApprovals(sb).then(f);
     Sysbar.startDesktopWatch(sb);
     Sysbar.SessionManager.onLogin(() => onLogout());
     Sysbar.renderViewBand();
     if (user.role !== 'admin' && user.team_id) sb.from('teams').select('name').eq('id', user.team_id).single().then(r => { if (alive && r.data) setTeamName(r.data.name); }, () => {});
-    return () => { alive = false; window.removeEventListener('sys-approvals', f); };
+    return () => { alive = false; window.removeEventListener('sys-approvals', f); window.removeEventListener('sys-chat', fc); };
   }, []);
 
   // ── 나의메뉴(DB user_prefs) ──
@@ -517,6 +522,7 @@ function Shell({ user, onLogout }) {
       if (d.type === 'activity') { Sysbar.deskActivity(); return; }
       if (d.type === 'band') { const v = { en: String(d.en || '').slice(0, 120), title: String(d.title || '').slice(0, 120) }; setBands(b => Object.assign({}, b, { [tabFile]: v })); return; }
       if (d.type === 'appr') { setAppr(Sysbar.approvalCounts()); return; }
+      if (d.type === 'chat') { setChat(Sysbar.chatUnread()); return; }
       if (d.type === 'logout' || d.type === 'nosession') { h.onLogout(); return; }
       if (d.type === 'key') {
         Sysbar.deskActivity();
@@ -567,8 +573,18 @@ function Shell({ user, onLogout }) {
       for (const id in frames.current) { try { const w = frames.current[id].contentWindow; if (w && w.Sysbar && w.Sysbar.verBusy && w.Sysbar.verBusy()) return true; } catch (e) {} }
       return false;
     };
+    // 프로젝트 대화 다리: 앱(Rust)은 맨 위 창의 함수만 부르고, 대화방은 탭(iframe) 안에 있다 → 셸이 이어 준다
+    const winOf = file => { const fr = frameOf(file); try { return fr ? fr.contentWindow : null; } catch (e) { return null; } };
+    window.__kbChatActiveRoomOf = () => { if (document.visibilityState === 'hidden') return null; const w = winOf(activeRef.current); return (w && w.__kbChatActiveRoom) || null; };
+    window.__kbDeskDrop = d => { const w = winOf(activeRef.current); return !!(w && w.__kbDeskDrop && w.__kbDeskDrop(d)); };
+    window.__kbChatProgress = p => { for (const id in frames.current) { try { const w = frames.current[id].contentWindow; if (w && w.__kbChatProgress) w.__kbChatProgress(p); } catch (e) {} } };
     return () => { window.removeEventListener('message', onMsg); document.removeEventListener('keydown', onKey); };
   }, []);
+
+  // 보이는 탭이 바뀌면 화면들에 알린다(대화방의 읽음 처리 — 가려진 탭은 읽은 것으로 치지 않음)
+  useEffect(() => {
+    for (const id in frames.current) { try { const w = frames.current[id].contentWindow; w.dispatchEvent(new w.Event('kb-tab')); } catch (e) {} }
+  }, [active]);
 
   // ── 트리 ──
   const activeTab = tabs.filter(t => t.file === active)[0] || null;
@@ -581,7 +597,7 @@ function Shell({ user, onLogout }) {
     setOpenKeys(prev => { const nx = prev.indexOf(key) >= 0 ? prev.filter(k => k !== key) : prev.concat([key]); lsSet(OPEN_KEY, nx.length ? nx : null); return nx; });
   }
   const badges = Sysbar.approvalBadges();
-  function menuBadge(key) { if (key === 'leave') return (appr && appr.total > 0) ? appr.total : 0; if (key === 'docs') return Sysbar.letterBadge(appr); return 0; }
+  function menuBadge(key) { if (key === 'leave') return (appr && appr.total > 0) ? appr.total : 0; if (key === 'docs') return Sysbar.letterBadge(appr); if (key === 'chat') return (chat && chat.total) || 0; return 0; }
   function subBadge(n) { return ((n.parent === 'leave' || n.parent === 'docs') && badges[n.key] !== undefined) ? badges[n.key] : 0; }
   function isOn(n) {
     if (!activeTab || n.file !== activeTab.file) return false;
@@ -598,7 +614,7 @@ function Shell({ user, onLogout }) {
   }
   function row(n, isSub) {
     const on = isOn(n);
-    const b = isSub ? subBadge(n) : 0;
+    const b = isSub ? subBadge(n) : menuBadge(n.key);
     return (
       <div key={n.id} className={'et-row' + (isSub ? ' sub' : ' top') + (on ? ' on' : '') + (n.disabled ? ' dis' : '')} role="treeitem" aria-selected={on ? 'true' : 'false'}
         onClick={() => go(n)} title={n.label}>
@@ -729,7 +745,7 @@ function Shell({ user, onLogout }) {
               ))}
             </div>
           )}
-          {desk && <button type="button" className="eb-btn" title="파일 탐색기 열기(앱)" onClick={() => Sysbar.openDesktopFiles()}>파일</button>}
+          {desk && permsLoaded && Sysbar.canDeskFiles() && <button type="button" className="eb-btn" title="파일 탐색기 열기(앱)" onClick={() => Sysbar.openDesktopFiles()}>파일</button>}
         </div>
     );
   }

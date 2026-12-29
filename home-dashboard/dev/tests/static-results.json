@@ -1,0 +1,249 @@
+{
+  "passed": true,
+  "checks": 44,
+  "failures": [],
+  "details": [
+    {
+      "name": "file exists: index.html",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "UTF-8 without BOM: index.html",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "valid UTF-8: index.html",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CRLF only: index.html",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no personal PC path: index.html",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "file exists: dashboard.jsx",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "UTF-8 without BOM: dashboard.jsx",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "valid UTF-8: dashboard.jsx",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CRLF only: dashboard.jsx",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no personal PC path: dashboard.jsx",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "file exists: dashboard.css",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "UTF-8 without BOM: dashboard.css",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "valid UTF-8: dashboard.css",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CRLF only: dashboard.css",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no personal PC path: dashboard.css",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "file exists: home-data.mock.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "UTF-8 without BOM: home-data.mock.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "valid UTF-8: home-data.mock.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CRLF only: home-data.mock.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no personal PC path: home-data.mock.js",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "file exists: README.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "UTF-8 without BOM: README.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "valid UTF-8: README.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CRLF only: README.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no personal PC path: README.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "file exists: CHANGELOG.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "UTF-8 without BOM: CHANGELOG.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "valid UTF-8: CHANGELOG.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "CRLF only: CHANGELOG.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "no personal PC path: CHANGELOG.md",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "forbidden syntax: optional chaining",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: unbound catch",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: JSX async or await",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: HTML string injection",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: direct data storage or fetch",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: ES module or npm loader",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: UTC date splitting",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "forbidden syntax: JSX immediate arrow invocation",
+      "passed": true,
+      "detail": 0
+    },
+    {
+      "name": "product contains no real company or location",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "single documented dashboard entry point",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "JSX loaded with text/babel script",
+      "passed": true,
+      "detail": null
+    },
+    {
+      "name": "all CSS classes use hd- prefix",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "name": "literal palette colors remain in CSS variables",
+      "passed": true,
+      "detail": []
+    },
+    {
+      "name": "only three pinned permitted external libraries",
+      "passed": true,
+      "detail": [
+        "https://unpkg.com/react@18.3.1/umd/react.production.min.js",
+        "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js",
+        "https://unpkg.com/@babel/standalone@7.26.10/babel.min.js"
+      ]
+    }
+  ],
+  "forbiddenCounts": {
+    "optional chaining": 0,
+    "unbound catch": 0,
+    "JSX async or await": 0,
+    "HTML string injection": 0,
+    "direct data storage or fetch": 0,
+    "ES module or npm loader": 0,
+    "UTC date splitting": 0,
+    "JSX immediate arrow invocation": 0
+  },
+  "sourceHashes": {
+    "index.html": "844258e859953236649a9bdc3874886eac16a0e61c05cd5aebe8b6c9eb90f23c",
+    "dashboard.jsx": "34a27b4bdde4caeb54b2187176eb988916c5fb5f9f4367adc4102a3bc48f2d5c",
+    "dashboard.css": "544ad2b165e5a67b1ffae2897a084798d58424f686e826be0bc79bd7eea1822f",
+    "home-data.mock.js": "2390553518d1a2e28371b9e8e2cacbb353f4c83a104ab27add8772cd4ca5ec1a",
+    "README.md": "a5fbe71134d923699db3c8f415c67856befb21535210d4c856e18bc60050868a",
+    "CHANGELOG.md": "3bfd305498a1ecce7a7af0781990fb2622662e3e5e9bf4f1fbe7d01181ca51b9"
+  }
+}

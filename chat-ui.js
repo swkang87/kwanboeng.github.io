@@ -280,6 +280,13 @@
     return (res && (m[res.code] || res.message)) || fb;
   }
 
+  // 지금 눈에 보이는 화면인가 — ERP 셸의 가려진 탭(iframe display:none)은 visibilityState 가 visible 이라 따로 본다.
+  //   탭을 바꾸면 셸이 이 창에 'kb-tab' 이벤트를 보낸다.
+  function viewHidden() {
+    if (document.visibilityState === 'hidden') return true;
+    try { var fe = global.frameElement; return !!(fe && !fe.getClientRects().length); } catch (e) { return false; }
+  }
+
   // ── 실시간(hub): 화면 안에서 채널 하나를 같이 쓴다 ──
   var _hub = null;
   function hub(sb) {
@@ -573,11 +580,13 @@
     // 지금 보는 방(데스크탑 트레이 알림에서 뺀다)
     useEffect(function () {
       if (!pid) return;
-      function upd() { global.__kbChatActiveRoom = document.visibilityState === 'hidden' ? null : pid; if (document.visibilityState !== 'hidden') scheduleMark(); }
+      function upd() { var hid = viewHidden(); global.__kbChatActiveRoom = hid ? null : pid; if (!hid) scheduleMark(); }
       upd();
       document.addEventListener('visibilitychange', upd);
+      global.addEventListener('kb-tab', upd);
       return function () {
         document.removeEventListener('visibilitychange', upd);
+        global.removeEventListener('kb-tab', upd);
         if (global.__kbChatActiveRoom === pid) global.__kbChatActiveRoom = null;
         clearTimeout(markTimer.current);
       };
@@ -601,7 +610,7 @@
       markTimer.current = setTimeout(markRead, 600);
     }
     function markRead() {
-      if (!pid || newerRef.current || document.visibilityState === 'hidden' || !atBottomRef.current) return;
+      if (!pid || newerRef.current || viewHidden() || !atBottomRef.current) return;
       var arr = msgsRef.current, last = arr[arr.length - 1];
       var at = last ? last.created_at : null;
       if (!at || (markedRef.current && tsNum(markedRef.current) >= tsNum(at))) return;
@@ -1242,6 +1251,7 @@
   global.ChatUI = {
     Room: Room,
     RoomList: RoomList,
+    viewHidden: viewHidden,
     NoticeGate: NoticeGate,
     hub: hub,
     toast: toast,
