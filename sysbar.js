@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '2.55.0';
+  var APP_VERSION = '2.56.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -3569,6 +3569,11 @@
     if (!c || !c.RANGES) return null;
     return { bands: c.RANGES, size: c.SIZE || 99, work_type_bands: c.WORK_TYPE_BANDS || [] };
   }
+  // 용역 폴더 이름 규칙(config PROJECT_FOLDER) → DB app_settings.project_folder {sep, name_max}(함수 project_folder_name 이 읽음). 없으면 null
+  function projectFolderSetting() {
+    var c = global.APP_CONFIG && global.APP_CONFIG.PROJECT_FOLDER;
+    return c ? { sep: c.SEP || '_', name_max: c.NAME_MAX || 40 } : null;
+  }
   // 나라장터 API 설정(config G2B + COMPANY_BIZ_NO) → DB app_settings.g2b(Edge Function g2b-contract 가 읽음). 없으면 null
   function g2bSetting() {
     var c = global.APP_CONFIG || {}, g = c.G2B;
@@ -3594,13 +3599,16 @@
     if (pno) row.project_no = pno;
     var g2b = g2bSetting();
     if (g2b) row.g2b = g2b;
+    var pfd = projectFolderSetting();
+    if (pfd) row.project_folder = pfd;
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
       if (cur && cur.admin_team_name === row.admin_team_name
           && JSON.stringify(cur.doc_writer_teams || []) === JSON.stringify(row.doc_writer_teams)
           && (!pno || canonJson(cur.project_no) === canonJson(pno))
-          && (!g2b || canonJson(cur.g2b) === canonJson(g2b))) return { synced: true, changed: false, error: null };
+          && (!g2b || canonJson(cur.g2b) === canonJson(g2b))
+          && (!pfd || canonJson(cur.project_folder) === canonJson(pfd))) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {

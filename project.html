@@ -12,7 +12,7 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 — 그리면서 보낸 세션 확인 요청이 이동으로 중단되지 않게 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026122902"></script>
+<script src="sysbar.js?v=2026122903"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -158,6 +158,18 @@ button{cursor:pointer}
 html.sys-m .pa-dl,html.sys-m .pa-form{grid-template-columns:1fr}
 html.sys-m .pa-sum-g{grid-template-columns:repeat(2,minmax(0,1fr))}
 html.sys-m .pa-tbl td.pa-name{min-width:0}
+.pfd-box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:end;margin-bottom:12px}
+.pfd-side{min-width:0;font-size:12px;color:#475569;padding-bottom:4px;display:flex;flex-direction:column;gap:4px}
+.pfd-picks{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.pfd-picks span,.pfd-prev span,.pfd-l,.pfd-hint{font-size:11px;color:#64748b}
+.pfd-prev b,.pfd-detail b{font-weight:700;color:#0f172a;overflow-wrap:anywhere}.pfd-prev b.old{color:#94a3b8}
+.pfd-detail{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
+.modal-box.pfd-bulk{max-width:1120px;width:96vw;display:flex;flex-direction:column;max-height:92vh}
+.pfd-scroll{overflow:auto;min-height:0;flex:1}
+.pfd-tbl{width:100%}.pfd-tbl td{vertical-align:top}.pfd-tbl td.pfd-name{min-width:200px}.pfd-tbl td.pfd-in{width:190px}.pfd-tbl td.pfd-in .btn{margin-top:4px}.pfd-tbl td.pfd-in input{padding:4px 8px;font-size:12px;min-width:0}
+.pfd-tbl td.pfd-fn{min-width:200px;font-size:12px;color:#334155;overflow-wrap:anywhere}.pfd-tbl tr.pfd-dirty td{background:#fffbeb}
+.pfd-fail{font-size:11px;color:#b91c1c;margin-top:3px}.pfd-ask{font-size:12px;color:#b45309;margin-right:auto}.pfd-only{font-size:12px;color:#475569;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+html.sys-m .pfd-box{grid-template-columns:1fr;gap:6px}
+html.sys-m .pfd-tbl td.pfd-in{width:auto!important;flex-wrap:wrap}html.sys-m .pfd-tbl td.pfd-in input{flex:1 1 140px}html.sys-m .pfd-tbl td.pfd-name,html.sys-m .pfd-tbl td.pfd-fn{min-width:0}
 .pa-nono{font-size:11px;color:#94a3b8;white-space:nowrap}
 .pa-st{font-size:11px;color:#94a3b8;white-space:nowrap}
 .pa-tbl tr.pa-off td{color:#9ca3af}
@@ -575,6 +587,218 @@ function pcmFromPdf(r) {
 }
 function PcmHelp() { return PCM.HELP ? <span className="pcm-help">{PCM.HELP}</span> : null; }
 function PcmTag({ m }) { if (!m) return null; var c = (PCM.COLORS || {})[m] || '#64748b'; return <span className="pcm-tag" style={{ color: c, borderColor: c }}>{m}</span>; }
+// ── 발주처 약칭 · 용역 폴더 이름(2026-12-29, config PROJECT_FOLDER — DB projects.client_short, 폴더 이름 = DB 함수 project_folder_names) ──
+// 화면은 폴더 이름을 직접 조립하지 않는다. 약칭 정리(금지 글자·공백)와 변경 기록도 DB 트리거가 한다.
+const PFD = (window.APP_CONFIG && APP_CONFIG.PROJECT_FOLDER) || {};
+const PFD_SHORT = PFD.SHORT_LABEL || '발주처 약칭', PFD_MAX = PFD.SHORT_MAX || 20;
+// rows = [{ k, no, short, name }] → Promise<{ k: 폴더 이름 }>
+function pfdNames(rows) {
+  return sb.rpc('project_folder_names', { p_rows: rows }).then(function (r) {
+    if (r.error) throw r.error;
+    var m = {}; (r.data || []).forEach(function (x) { m[x.k] = x.folder; }); return m;
+  });
+}
+function pfdKey(client) {        // 표기만 다른 같은 발주처 견주기용(추천에만)
+  return (PFD.SIMILAR || []).reduce(function (t, r) { return t.replace(new RegExp(r[0], 'g'), r[1]); }, String(client || '').trim());
+}
+// 예전 약칭 찾기 → { exact: 같은 표기의 가장 최근 약칭 또는 '', others: 추천(표기만 다르거나 다른 약칭) }. hist = 최근 용역이 앞
+function pfdFind(hist, client) {
+  var c = String(client || '').trim(), k = pfdKey(c), exact = '', all = [];
+  if (!c) return { exact: '', others: [] };
+  (hist || []).forEach(function (h) {
+    var hc = String(h.client || '').trim();
+    if (!h.client_short || (hc !== c && (!k || pfdKey(hc) !== k))) return;
+    if (hc === c && !exact) exact = h.client_short;
+    if (all.indexOf(h.client_short) < 0) all.push(h.client_short);
+  });
+  return { exact: exact, others: all };
+}
+// 저장 값 — 바뀐 때만. 정리는 DB 가
+function pfdPatch(form, project) {
+  var n = String(form.client_short || '').trim() || null;
+  return n === (project.client_short || null) ? {} : { client_short: n };
+}
+function pfdSaveErr(error) {
+  return error && error.code === '23514' && String(error.message || '').indexOf('client_short') >= 0 ? PFD_SHORT + '은 ' + PFD_MAX + '자까지 넣을 수 있어요.' : '';
+}
+function pfdCopy(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(function () { return pfdCopyOld(text); });
+  return pfdCopyOld(text);
+}
+function pfdCopyOld(text) {
+  return new Promise(function (ok, no) {
+    var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select();
+    var done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; }
+    document.body.removeChild(t);
+    if (done) ok(); else no(new Error('복사하지 못했어요'));
+  });
+}
+// 등록·수정 폼 공통 칸: 약칭 + 추천 단추 + 폴더 이름 미리보기. form._cs = 'auto'(채워 준 값) · 'manual'(직접 고침), 저장 안 함
+//   새 등록 = 발주처가 똑같은 예전 용역이 있으면 자동 채움 / 수정 = 발주처를 바꿨고 약칭이 비어 있을 때만(열어 보기만 해도 바뀌지 않게)
+function ClientShortField({ form, setForm, project }) {
+  const [hist, setHist] = useState([]);
+  const [prev, setPrev] = useState({ key: '', text: '', err: false });
+  useEffect(() => {
+    let on = true;
+    sb.from('projects').select('id, client, client_short, created_at').not('client_short', 'is', null).order('created_at', { ascending: false })
+      .then(r => { if (on) setHist((r.data || []).filter(h => !project || h.id !== project.id)); });
+    return () => { on = false; };
+  }, [project && project.id]);
+  const found = useMemo(() => pfdFind(hist, form.client), [hist, form.client]);
+  const clientChanged = !project || String(form.client || '').trim() !== String(project.client || '').trim();
+  useEffect(() => {
+    if (form._cs === 'manual' || (project && project.client_short)) return;
+    if (!clientChanged) { if (form._cs === 'auto') setForm(f => Object.assign({}, f, { client_short: '', _cs: '' })); return; }   // 발주처를 도로 돌리면 채운 값도 거둠
+    if ((form.client_short || '') === found.exact) return;
+    setForm(f => f._cs === 'manual' ? f : Object.assign({}, f, { client_short: found.exact, _cs: 'auto' }));
+  }, [found, clientChanged, form._cs, form.client_short]);
+  const put = (v) => setForm(f => Object.assign({}, f, { client_short: v, _cs: 'manual' }));
+  const cur = String(form.client_short || '').trim(), no = String(form.mgmt_no || '').trim(), nm = String(form.name || '').trim();
+  const key = JSON.stringify([no, cur, nm]);
+  useEffect(() => {              // 입력이 멈춘 뒤 한 번, 늦게 온 응답은 버림
+    if (!nm) { setPrev({ key: key, text: '', err: false }); return; }
+    let on = true;
+    const t = setTimeout(() => {
+      pfdNames([{ k: 'p', no: no || PFD.NO_NUMBER || '(번호)', short: cur, name: nm }])
+        .then(m => { if (on) setPrev({ key: key, text: m.p || '', err: false }); }, () => { if (on) setPrev({ key: key, text: '', err: true }); });
+    }, 350);
+    return () => { on = false; clearTimeout(t); };
+  }, [key]);
+  const picks = found.others.filter(s => s !== cur);
+  return (
+    <div className="pfd-box">
+      <div className="form-group" style={{ marginBottom: 0 }}>
+        <label className="form-label">{PFD_SHORT}</label>
+        <input className="form-input pfd-short" value={form.client_short || ''} maxLength={PFD_MAX} placeholder={PFD.SHORT_PLACEHOLDER || ''} onChange={e => put(e.target.value)} />
+      </div>
+      <div className="pfd-side">
+        {picks.length > 0 && <div className="pfd-picks"><span>{PFD.SHORT_USED || '예전 약칭'}</span>{picks.slice(0, 5).map(s => <button key={s} type="button" className="btn btn-secondary btn-sm" onClick={() => put(s)}>{s}</button>)}</div>}
+        {!cur && <div className="pfd-hint">{PFD.SHORT_EMPTY || ''}</div>}
+        {nm && <div className="pfd-prev"><span>{PFD.PREVIEW_LABEL || '폴더 이름'}</span> {prev.err ? '미리보기를 불러오지 못했어요' : <b className={prev.key === key ? '' : 'old'}>{prev.text || '…'}</b>}</div>}
+      </div>
+    </div>
+  );
+}
+// 상세 창: 약칭 + 「폴더 이름 복사」(이름은 미리 받아 둔다 — 누른 뒤 서버를 기다리면 브라우저가 복사를 막을 수 있음)
+function FolderNameCopy({ p }) {
+  const [name, setName] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let on = true; setName(''); setMsg('');
+    if (p.mgmt_no) pfdNames([{ k: 'p', no: p.mgmt_no, short: p.client_short || '', name: p.name || '' }])
+      .then(m => { if (on) setName(m.p || ''); }, () => { if (on) setMsg('폴더 이름을 불러오지 못했어요'); });
+    return () => { on = false; };
+  }, [p.id, p.mgmt_no, p.client_short, p.name]);
+  const copy = () => pfdCopy(name).then(() => { setMsg(PFD.COPIED || '복사했어요'); setTimeout(() => setMsg(''), 2000); }, () => setMsg('복사하지 못했어요 — 이름을 끌어서 복사해 주세요'));
+  return (
+    <div className="pfd-detail">
+      <span className="pfd-l">{PFD.PREVIEW_LABEL || '폴더 이름'}</span>
+      {!p.mgmt_no ? <span className="pfd-hint">{PFD.NEED_NUMBER || '관리번호 부여 후 만들 수 있어요'}</span>
+        : name ? <React.Fragment><b>{name}</b><button type="button" className="btn btn-secondary btn-sm" onClick={copy}>{PFD.COPY || '폴더 이름 복사'}</button></React.Fragment>
+        : !msg && <span className="pfd-hint">…</span>}
+      {msg && <span className="pfd-hint">{msg}</span>}
+    </div>
+  );
+}
+// 일괄 입력(관리번호 권한 project_no) — 「전체 용역」 탭. 바뀐 줄만 저장, 그사이 다른 사람이 바꾼 줄은 덮지 않고 남긴다
+function pfdYear(p) { return p.mgmt_no ? paYearOfNo(p.mgmt_no) : paYearOfPj(p); }
+function ClientShortBulk({ projects, onClose, onSaved }) {
+  const years = useMemo(() => Array.from(new Set(projects.map(pfdYear).filter(y => y != null))).sort((a, b) => b - a), [projects]);
+  const [year, setYear] = useState(() => String(years.indexOf(new Date().getFullYear()) >= 0 || !years.length ? new Date().getFullYear() : years[0]));
+  const [only, setOnly] = useState(false);
+  const [q, setQ] = useState('');
+  const [edits, setEdits] = useState({});     // id → 입력 값
+  const [fails, setFails] = useState({});     // id → 저장 못 한 까닭
+  const [names, setNames] = useState({});     // [번호, 약칭, 용역명] → 폴더 이름
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [ask, setAsk] = useState(false);
+  const saved = (p) => p.client_short || '';
+  const val = (p) => edits[p.id] != null ? edits[p.id] : saved(p);
+  const dirty = projects.filter(p => edits[p.id] != null && edits[p.id].trim() !== saved(p));
+  const qq = q.trim().toLowerCase();
+  const shown = projects.filter(p => (year === 'all' || pfdYear(p) === Number(year)) && (!only || !saved(p) || edits[p.id] != null) &&
+    (!qq || [p.mgmt_no, p.name, p.client, val(p)].some(v => String(v || '').toLowerCase().indexOf(qq) >= 0)))
+    .sort((a, b) => (pfdYear(b) || 0) - (pfdYear(a) || 0) || !a.mgmt_no - !b.mgmt_no || String(a.mgmt_no || '').localeCompare(String(b.mgmt_no || '')) || String(a.name).localeCompare(String(b.name)));
+  const nk = (p) => JSON.stringify([p.mgmt_no, val(p).trim(), p.name]);
+  const need = shown.filter(p => p.mgmt_no && names[nk(p)] == null);
+  const needKey = need.map(nk).join('|');
+  useEffect(() => {
+    if (!need.length) return;
+    let on = true;
+    const t = setTimeout(() => {
+      pfdNames(need.slice(0, 1000).map(p => ({ k: nk(p), no: p.mgmt_no, short: val(p), name: p.name }))).then(m => { if (on) setNames(o => Object.assign({}, o, m)); }, () => {});
+    }, 350);
+    return () => { on = false; clearTimeout(t); };
+  }, [needKey]);
+  const put = (id, v) => setEdits(e => Object.assign({}, e, { [id]: v }));
+  const peers = (p) => shown.filter(x => x.id !== p.id && String(x.client || '').trim() === String(p.client || '').trim() && val(x).trim() !== val(p).trim());
+  const applyAll = (p) => setEdits(e => { const n = Object.assign({}, e); peers(p).forEach(x => { n[x.id] = val(p).trim(); }); return n; });
+  const save = async () => {
+    setBusy(true); setMsg(''); setAsk(false);
+    const bad = {}; let ok = 0;
+    for (const p of dirty) {
+      let u = sb.from('projects').update({ client_short: edits[p.id].trim() || null, updated_at: new Date().toISOString() }).eq('id', p.id);
+      u = p.client_short ? u.eq('client_short', p.client_short) : u.is('client_short', null);
+      const r = await u.select('id');
+      if (r.error) bad[p.id] = pfdSaveErr(r.error) || paErr(r.error);
+      else if (!r.data || !r.data.length) bad[p.id] = '그사이 다른 사람이 바꿨어요 — 그래도 이 값으로 하려면 다시 저장해 주세요';
+      else ok++;
+    }
+    setEdits(e => { const n = {}; Object.keys(bad).forEach(id => { n[id] = e[id]; }); return n; });
+    setFails(bad); setBusy(false);
+    setMsg(ok + '건 저장했습니다.' + (Object.keys(bad).length ? ' ' + Object.keys(bad).length + '건은 저장하지 못해 남겨 두었어요.' : ''));
+    onSaved();
+  };
+  const close = () => { if (dirty.length && !ask) setAsk(true); else onClose(); };
+  return (
+    <div className="modal-overlay">
+      <div className="modal-box pfd-bulk">
+        <div className="modal-title">{PFD.BULK_BUTTON || '발주처 약칭 일괄 입력'}</div>
+        <div className="pa-bar">
+          <select className="form-input" value={year} onChange={e => setYear(e.target.value)} style={{ width: 110, padding: '4px 8px', fontSize: 12 }}>
+            <option value="all">{PA.YEAR_ALL || '전체 연도'}</option>
+            {years.map(y => <option key={y} value={y}>{y}년</option>)}
+          </select>
+          <label className="pfd-only"><input type="checkbox" checked={only} onChange={e => setOnly(e.target.checked)} /> 약칭 없는 것만</label>
+          <input className="form-input" value={q} onChange={e => setQ(e.target.value)} placeholder="관리번호 · 용역명 · 발주처 · 약칭" style={{ flex: '1 1 180px', minWidth: 0, maxWidth: 300, padding: '4px 8px', fontSize: 12 }} />
+          <span className="num" style={{ fontSize: 11, color: '#64748b' }}>{shown.length}건 · 바뀐 것 {dirty.length}건</span>
+        </div>
+        {msg && <div className={Object.keys(fails).length ? 'pa-err' : 'pa-msg'}>{msg}</div>}
+        <div className="pfd-scroll">
+          <table className="tbl m-cards pfd-tbl">
+            <thead><tr><th>관리번호</th><th>발주처</th><th>용역명</th><th>{PFD_SHORT}</th><th>{PFD.PREVIEW_LABEL || '폴더 이름'}</th></tr></thead>
+            <tbody>
+              {shown.map(p => {
+                const n = val(p).trim() ? peers(p).length : 0;
+                return (
+                  <tr key={p.id} className={edits[p.id] != null && edits[p.id].trim() !== saved(p) ? 'pfd-dirty' : ''}>
+                    <td className="num">{p.mgmt_no ? <span className="pno-tag">{p.mgmt_no}</span> : <span className="pa-nono">{PA.NO_NUMBER || '번호 없음'}</span>}</td>
+                    <td>{p.client}</td>
+                    <td className="pfd-name">{p.name}</td>
+                    <td className="pfd-in">
+                      <input className="form-input pfd-short" value={val(p)} maxLength={PFD_MAX} disabled={busy} onChange={e => put(p.id, e.target.value)} />
+                      {n > 0 && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} title="지금 보이는 목록 중 발주처가 똑같은 용역" onClick={() => applyAll(p)}>같은 발주처 {n}건에 적용</button>}
+                      {fails[p.id] && <div className="pfd-fail">{fails[p.id]}</div>}
+                    </td>
+                    <td className="pfd-fn">{p.mgmt_no ? (names[nk(p)] || '…') : <span className="pfd-hint">{PFD.NEED_NUMBER || '관리번호 부여 후 만들 수 있어요'}</span>}</td>
+                  </tr>
+                );
+              })}
+              {!shown.length && <tr><td colSpan={5} style={{ textAlign: 'center', color: '#94a3b8', padding: 24 }}>맞는 용역이 없습니다</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="modal-footer">
+          {ask && <span className="pfd-ask">저장하지 않은 {dirty.length}건이 있어요. 한 번 더 누르면 버리고 닫습니다.</span>}
+          <button className="btn btn-secondary" onClick={close} disabled={busy}>{ask ? '버리고 닫기' : '닫기'}</button>
+          <button className="btn btn-primary" onClick={save} disabled={busy || !dirty.length}>{busy ? '저장 중...' : '저장 ' + (dirty.length || '')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 // ── 외부 PM(시스템 계정 없는 담당자, 2026-12-11) — DB projects.pm_external_name(pm_id 와 둘 중 하나, 최대 30자).
 // 계정 기능(참여인원·기여도·결재·알림·주간보고 PM 묶음)에는 연결하지 않는다 = pm_id 가 비어 있으므로 「PM 없음」과 같게 동작한다. 표시만 「이름(외부)」.
 const PJPM = (window.APP_CONFIG && APP_CONFIG.PROJECT_PM) || {};
@@ -2074,6 +2298,7 @@ function ArchiveView({ gp, user, appData }) {
   const [logs, setLogs] = useState(null);
   const [busy, setBusy] = useState(false);
   const [askDel, setAskDel] = useState(false);
+  const [bulk, setBulk] = useState(false);    // 발주처 약칭 일괄 입력 창
   const [msg, setMsg] = useState('');
   const showMsg = (m) => { setMsg(m); setTimeout(() => setMsg(''), 3000); };
 
@@ -2105,7 +2330,7 @@ function ArchiveView({ gp, user, appData }) {
     const a = arch.map(x => Object.assign({ src: 'archive', status: PA.ARCHIVE_STATUS || '완료' }, x));
     const s = sysProjects.map(p => ({
       src: 'system', id: p.id, mgmt_no: p.mgmt_no || '', year: paYearOfPj(p), band: p.mgmt_no ? paBandOfNo(p.mgmt_no) : pnoBandOf(p), contract_date: p.contract_date || null, date_precision: 'day',
-      start_date: p.start_date || null, name: p.name, client: p.client, pm_name: pmLabel(p, id => userName[id]), pm_ext: !!pmExtName(p), end_date: p.end_date, category_note: p.category, status: p.status,
+      start_date: p.start_date || null, name: p.name, client: p.client, client_short: p.client_short || '', pm_name: pmLabel(p, id => userName[id]), pm_ext: !!pmExtName(p), end_date: p.end_date, category_note: p.category, status: p.status,
       contract_method: p.contract_method || null, g2b_contract_no: p.g2b_contract_no || null,
       amount: amounts[p.id] != null && Number(amounts[p.id]) !== 0 ? amounts[p.id] : null,
     }));
@@ -2131,7 +2356,7 @@ function ArchiveView({ gp, user, appData }) {
   const shown = paSort(rows.filter(r => (year === 'all' || r.year === Number(year)) && (band === 'all' || r.band === band) &&
     (st === 'all' ? !PS.isInactive(r.status) : r.status === st) &&   // 계약취소 = 「전체」에서 빼고 그 단추로만(예전 전체 프로젝트와 같음)
     (meth === 'all' || (meth === 'none' ? !r.contract_method : r.contract_method === meth)) &&
-    (!qq || [r.mgmt_no, r.name, r.client, r.pm_name].some(v => String(v || '').toLowerCase().indexOf(qq) >= 0))), sk);
+    (!qq || [r.mgmt_no, r.name, r.client, r.client_short, r.pm_name].some(v => String(v || '').toLowerCase().indexOf(qq) >= 0))), sk);
   const shownSum = shown.reduce((s, r) => s + Number(r.amount || 0), 0);
 
   const openRow = (r) => {
@@ -2173,8 +2398,8 @@ function ArchiveView({ gp, user, appData }) {
   const exportExcel = async () => {
     try {
       const X = await paLoadXlsx();
-      const head = ['관리번호', '연도', '구분', PA.STATUS_LABEL || '상태', PCM_LABEL, PCM_G2B, '계약일', '용역명', '발주처', '담당자', '준공일', '원래 구분', '등록', '출처'].concat(canEdit ? ['계약금액(원)', '확인 메모'] : []);
-      const body = shown.map(r => [r.mgmt_no || (PA.NO_NUMBER || '번호 없음'), r.year == null ? '' : r.year, r.band, r.status || '', r.contract_method || '', r.g2b_contract_no || '', paDate(r.contract_date, r.date_precision), r.name, r.client || '', r.pm_name || '', r.end_date || '', r.category_note || '',
+      const head = ['관리번호', '연도', '구분', PA.STATUS_LABEL || '상태', PCM_LABEL, PCM_G2B, '계약일', '용역명', '발주처', PFD_SHORT, '담당자', '준공일', '원래 구분', '등록', '출처'].concat(canEdit ? ['계약금액(원)', '확인 메모'] : []);
+      const body = shown.map(r => [r.mgmt_no || (PA.NO_NUMBER || '번호 없음'), r.year == null ? '' : r.year, r.band, r.status || '', r.contract_method || '', r.g2b_contract_no || '', paDate(r.contract_date, r.date_precision), r.name, r.client || '', r.client_short || '', r.pm_name || '', r.end_date || '', r.category_note || '',
         r.src === 'system' ? (PA.SYSTEM_BADGE || '공정관리') : (PA.ARCHIVE_BADGE || '대장'), r.source || '']
         .concat(canEdit ? [r.amount == null ? '' : Number(r.amount), r.memo || ''] : []));
       const wb = X.utils.book_new();
@@ -2191,6 +2416,7 @@ function ArchiveView({ gp, user, appData }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
         <h2 className="section-title" style={{ margin: 0 }}>🗄️ {PA.TITLE || '전체 용역 대장'}</h2>
         <div style={{ display: 'flex', gap: 6 }}>
+          {Sysbar.can('project_no') && <button className="btn btn-sm btn-secondary" onClick={() => setBulk(true)}>{PFD.BULK_BUTTON || '발주처 약칭 일괄 입력'}</button>}
           <button className="btn btn-sm btn-secondary" onClick={exportExcel}>⬇ 엑셀</button>
           {canEdit && <button className="btn btn-sm btn-primary" onClick={() => startEdit(null)}>＋ 추가</button>}
         </div>
@@ -2259,6 +2485,8 @@ function ArchiveView({ gp, user, appData }) {
           </tbody>
         </table>
       </div>
+
+      {bulk && <ClientShortBulk projects={sysProjects} onClose={() => setBulk(false)} onSaved={() => { if (appData.reload) appData.reload(); }} />}
 
       {sel && !form && (
         <Modal title={<span><span className="pno-tag pno-tag-lg">{sel.mgmt_no}</span>{sel.name}</span>} onClose={() => setSel(null)} wide>
@@ -2422,7 +2650,7 @@ function ProjectDetail({ id, user, gb, inModal, onChanged }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, fontSize: 12 }}>
           <div className="pno-detail"><span style={{ fontSize: 9, color: '#94a3b8' }}>관리번호 / 계약일</span><br/><strong>{p.mgmt_no || '—'}</strong> <span style={{ color: '#64748b' }}>· {p.contract_date ? ff(p.contract_date) : '계약일 없음'}</span></div>
           {(p.contract_method || p.g2b_contract_no) && <div className="pcm-detail"><span style={{ fontSize: 9, color: '#94a3b8' }}>{PCM_LABEL} / {PCM_G2B}</span><br/>{p.contract_method ? <PcmTag m={p.contract_method} /> : <strong>{PCM_NONE}</strong>} <span className="num" style={{ color: '#64748b' }}>· {p.g2b_contract_no || '—'}</span></div>}
-          <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주처</span><br/><strong>{p.client}</strong></div>
+          <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주처</span><br/><strong>{p.client}</strong>{p.client_short && user && user.role !== 'contractor' && <span className="pfd-tag" style={{ color: '#64748b' }} title={PFD_SHORT}> · {p.client_short}</span>}</div>
           {p.client_dept && <div><span style={{ fontSize: 9, color: '#94a3b8' }}>발주부서/담당자</span><br/><strong>{p.client_dept} / {p.client_contact}</strong></div>}
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>PM</span><br/><strong className="pm-detail">{pmLabel(p, uName)}</strong></div>
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>기간</span><br/><strong>{ff(p.start_date)} ~ {ff(p.end_date)}</strong></div>
@@ -2435,6 +2663,7 @@ function ProjectDetail({ id, user, gb, inModal, onChanged }) {
           }</strong></div>
           <div><span style={{ fontSize: 9, color: '#94a3b8' }}>현재 공정률</span><br/><PBar pct={lp} w={110} /></div>
         </div>
+        {user && user.role !== 'contractor' && <FolderNameCopy p={p} />}
         {p.memo && <div style={{ marginTop: 8, padding: '6px 10px', background: '#f8fafc', borderRadius: 6, fontSize: 12, color: '#64748b' }}>{p.memo}</div>}
       </div>
 
@@ -2961,9 +3190,9 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
     if (PS.locked(project.status)) updates.status = project.status;   // 계약취소 잠금 — 상태는 그대로(2026-12-02)
     const pn = pnoPatch(form, project, false);
     if (pn.err) { setErr(pn.err); setLoading(false); return; }
-    Object.assign(updates, pn.patch);
+    Object.assign(updates, pn.patch, pfdPatch(form, project));
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
-    if (error) { setErr(pmSaveErr(error) || pnoSaveErr(error) || (PS.isDenied(error) ? PS.deniedMsg() : '저장 중 오류: ' + error.message)); setLoading(false); return; }
+    if (error) { setErr(pmSaveErr(error) || pnoSaveErr(error) || pfdSaveErr(error) || (PS.isDenied(error) ? PS.deniedMsg() : '저장 중 오류: ' + error.message)); setLoading(false); return; }
     await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
     await pnoLogManual(project, updates, userId);
     const noNow = 'mgmt_no' in updates ? updates.mgmt_no : project.mgmt_no;
@@ -2997,6 +3226,7 @@ function EditProjectModal({ project, userId, onClose, onSaved, users: editUsers 
           <input className="form-input" value={form.client_dept || ''} onChange={e => set('client_dept', e.target.value)} />
         </div>
       </div>
+      <ClientShortField form={form} setForm={setForm} project={project} />
       <div className="form-row">
         <div className="form-group">
           <label className="form-label">발주처 담당자</label>
@@ -3657,7 +3887,7 @@ function G2bBanner({ projects, onRegister }) {
 
 // ─── Create Project Form ───
 function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed }) {
-  const EMPTY = { name:'', category:'관급', client:'', client_dept:'', client_contact:'', pm_id:'', pm_external_name:'', _pmExt:false, start_date:'', end_date:'', status:'진행중', memo:'', contract_date:'', mgmt_no:'', work_type:'', contract_method:'', g2b_contract_no:'' };
+  const EMPTY = { name:'', category:'관급', client:'', client_dept:'', client_contact:'', pm_id:'', pm_external_name:'', _pmExt:false, start_date:'', end_date:'', status:'진행중', memo:'', contract_date:'', mgmt_no:'', work_type:'', contract_method:'', g2b_contract_no:'', client_short:'' };
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -3679,6 +3909,7 @@ function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed
       category: CI_CFG.DEFAULT_CATEGORY || f.category,
       client: r.demandOrg || r.client,
       client_dept: '', client_contact: '',
+      client_short: (r.demandOrg || r.client) === f.client ? f.client_short : '', _cs: (r.demandOrg || r.client) === f.client ? f._cs : '',   // 발주처가 바뀌면 약칭을 다시 찾음
       start_date: r.startDate || '', end_date: r.endDate || '',
       contract_date: r.contractDate || '',
       contract_method: pcmOf(r).check ? pcmOf(r).m : (pcmOf(r).m || f.contract_method || ''),   // 확인 필요면 추정값(빈칸 포함) 그대로
@@ -3708,11 +3939,11 @@ function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed
     if (pn.err) { setErr(pn.err); return; }
     setLoading(true); setErr(''); setNote(null);
     const insertPayload = { ...form, start_date: form.start_date || null, end_date: form.end_date || null };
-    delete insertPayload._band; delete insertPayload._pcm_check; delete insertPayload._pmExt;
+    delete insertPayload._band; delete insertPayload._pcm_check; delete insertPayload._pmExt; delete insertPayload._cs;
     Object.assign(insertPayload, pmp.patch); delete insertPayload.mgmt_no; delete insertPayload.contract_date; delete insertPayload.work_type;
     Object.assign(insertPayload, pn.patch);
     const { data, error } = await sb.from('projects').insert(insertPayload).select().single();
-    if (error) { setErr(pmSaveErr(error) || pnoSaveErr(error) || ('등록 중 오류: ' + error.message)); setLoading(false); return; }
+    if (error) { setErr(pmSaveErr(error) || pnoSaveErr(error) || pfdSaveErr(error) || ('등록 중 오류: ' + error.message)); setLoading(false); return; }
     const pnRes = (!data.mgmt_no && data.contract_date) ? await pnoAssign(data.id, pnoBandForSave(form)) : { text: data.mgmt_no ? '관리번호 ' + data.mgmt_no : '계약일이 없어 관리번호는 비워 뒀어요 — 계약일을 넣으면 자동으로 받아요' };
     if (pnRes.text) setNote(pnRes);
     // Auto-add PM as project_member
@@ -3767,6 +3998,7 @@ function CreateProjectForm({ userId, users, projects, onSaved, g2bRow, onG2bUsed
           <input className="form-input" value={form.client_dept} onChange={e => set('client_dept', e.target.value)} />
         </div>
       </div>
+      <ClientShortField form={form} setForm={setForm} project={null} />
       <div className="form-row">
         <div className="form-group">
           <label className="form-label">발주처 담당자</label>
@@ -3912,9 +4144,9 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
     if (PS.locked(project.status)) updates.status = project.status;   // 계약취소 잠금 — 상태는 그대로(2026-12-02)
     const pn = pnoPatch(form, project, false);
     if (pn.err) { setMsg(pn.err); setLoading(false); return; }
-    Object.assign(updates, pn.patch);
+    Object.assign(updates, pn.patch, pfdPatch(form, project));
     const { error } = await sb.from('projects').update(updates).eq('id', project.id);
-    if (error) { const pe = pmSaveErr(error) || pnoSaveErr(error); if (pe) setMsg(pe); else if (PS.isDenied(error)) { setMsg(''); alert(PS.deniedMsg()); } else setMsg('저장 오류: ' + error.message); setLoading(false); return; }
+    if (error) { const pe = pmSaveErr(error) || pnoSaveErr(error) || pfdSaveErr(error); if (pe) setMsg(pe); else if (PS.isDenied(error)) { setMsg(''); alert(PS.deniedMsg()); } else setMsg('저장 오류: ' + error.message); setLoading(false); return; }
     await logStatusChange(project.id, project.status, form.status, PS.isCanceled(form.status) ? updates.status_note : '', userId);
     await pnoLogManual(project, updates, userId);
     let pnText = '';
@@ -3961,6 +4193,7 @@ function InlineProjectEdit({ project, users, userId, onSaved }) {
           <input className="form-input" value={form.client_dept || ''} onChange={e => set('client_dept', e.target.value)} />
         </div>
       </div>
+      <ClientShortField form={form} setForm={setForm} project={project} />
       <div className="form-row">
         <div className="form-group">
           <label className="form-label">발주처 담당자</label>
