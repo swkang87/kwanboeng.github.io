@@ -22,6 +22,8 @@
 | `setStatus(userId, { status:'office'\|'meet'\|'out'\|'trip', destination, returnAt })` | staff 한 명 (2026-12-24) |
 | `getStatusLog(userId, date)` | `[{ id, userId, status, destination, returnAt, changedById, changedByName, changedAt }]` 최신순 (2026-12-24) |
 | `getOfficeLayout()` | 자리 배치 `layout` 또는 `null` — 아래 「자리 배치」 (2026-12-24) |
+| `getOfficeLayoutForEdit()` | `{ id, layout, version }` 또는 `null` — 자리배치 편집을 시작할 때 읽는 값 (2026-12-29) |
+| `saveOfficeLayout({ id, version, layout })` | 자리 배치 저장(`home_manage`). 읽은 뒤 다른 사람이 먼저 저장했으면 저장하지 않고 `err.conflict === true` 로 reject (2026-12-29) |
 | `getEvents(fromDate, toDate)` | `[{ id, title, date, startTime, endTime, allDay }]` (날짜 `'YYYY-MM-DD'`) |
 | `getNotices(limit)` | `[{ id, title, createdAt, authorName }]` |
 | `listPolls()` | `[{ id, title, date, closed, createdByName, canManage, totalVotes, myOptionId, options:[{ id, title, votes }] }]` |
@@ -89,7 +91,7 @@
 | `ops` | 바닥·벽·가구 도형 — `['box',x,y,z,w,d,h,색,순서]` · `['wallX',x,y0,y1,두께,높이,색,순서]` · `['wallY',y,x0,x1,두께,높이,색,순서]` · `['rug',[x,y,w,d],색,투명도]` · `['face',순서,[[x,y,z]…],색]` · `['circ',순서,[x,y,z],dx,dy,r,색]` |
 | `rooms` | 방 이름표 `[[글자, x, y]]` |
 | `meeting` | `{ name, chairs:[[x, y, 'E'\|'W']] }` 회의 중인 사람이 앉는 의자(모자라면 회의실 옆에 「외 N명」, 그 사람 자리는 빈자리 + 「회의 중」) |
-| `seats` | `[{ seatId, zone, desk:[x,y,w,d], chair:[x,y] 또는 null, userId, avatar:'a'\|'b' }]` |
+| `seats` | `[{ seatId, zone, desk:[x,y,w,d], chair:[x,y] 또는 null, userId, avatar:'a'\|'b', fixed }]` — `chair` 가 없는 책상과 `fixed: true`(임원실 등)는 자리배치 메뉴에서 고를 수 없음. 앉는 방향은 책상과 의자 위치로 정함 |
 
 ## 직원 납품물(home-dashboard/) 반영 절차
 

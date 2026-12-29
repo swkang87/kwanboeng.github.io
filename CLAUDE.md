@@ -113,6 +113,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 2.55.0 · 2026-12-29 · 홈 「오늘 사무실」 「자리배치」 메뉴(home_manage — 직원 옮기기·서로 바꾸기·비우기·앉히기·머리 모양, 저장 전에는 안 바뀜, 먼저 저장한 사람이 있으면 덮어쓰지 않음) · 빈 책상 4개에 의자, 임원실 책상 고정(fixed)
   - 2.54.0 · 2026-12-29 · 홈 「🏢 오늘 사무실」(office-view.js — 사무실 그림 + 이름표 · 휴대폰은 팀별 목록) · 상태 외근·회의 추가, 직원 누구나 서로 바꿈 · 변경 기록 = 근무시간 중 것만, 직원 누구나 봄 · 자리 배치 = DB office_layouts · config OFFICE_VIEW(지금은 관보ERP 앱만 SHOW_ON app · 관리팀만 STAGE manage, 휴대폰은 나중에 'mobile' 을 더해 켬) · 접기/펼치기 = user_prefs `home.office`
   - 2.53.0 · 2026-12-23 · 수금관리 [외주계약·지급 입력/수정] 창에 「시스템 전에 지급한 외주비」 칸(contracts.prior_outsource, 기수금의 짝 — 지급할 외주비에서만 빼고 그해 지급·순수익·실적에는 안 넣음)
   - 2.52.0 · 2026-12-23 · 수금관리 예상 수금(카드·전체 보기 창·엑셀) = 받을 돈 − 아직 안 나간 외주비(외주계약 − 외주지급), 뺀 내역을 작은 글씨로 함께 보임 · 현황 「받을 돈(미수 합계)」은 그대로
@@ -273,9 +274,10 @@
 
 ## ✅ 완료된 작업
 
-### 홈 「오늘 사무실」 — 사무실 그림 + 상태 바꾸기 + 변경 기록 (2026-12-29, v2.54.0, sysbar.js `?v=2026122901`)
+### 홈 「오늘 사무실」 — 사무실 그림 + 상태 바꾸기 + 변경 기록 + 자리배치 (2026-12-29, v2.54.0 · v2.55.0, sysbar.js `?v=2026122902`)
 - **화면 = office-view.js**(Babel 없음, `OfficeView.mount(el, { data: HomeData, mode:'scene'|'list' })` → destroy). home.html `OfficeSection` 이 config **`OFFICE_VIEW`**(ENABLED · SHOW_ON app/web/mobile · STAGE manage/all) 조건에 맞을 때만 home-data.js·office-view.js 를 부른다. 협력업체는 늘 안 보임. 두 파일을 고치면 home.html `OFFICE_V` 를 올릴 것.
-  방·벽·가구·자리·직원 연결은 코드에 없고 전부 DB **`office_layouts.layout`**(모양 = `docs/home-data-contract.md` 「자리 배치」, 좌표 원본 `docs/office-view/layout.json`). 배치가 없거나 그리다 실패하면 목록으로 대신함. 자리 없는 직원 = 「자리 미배정」 줄, 사람 바뀌면 `db/06_link_seats.sql`(이름은 저장소에 적지 않음).
+  방·벽·가구·자리·직원 연결은 코드에 없고 전부 DB **`office_layouts.layout`**(모양 = `docs/home-data-contract.md` 「자리 배치」, 좌표 원본 `docs/office-view/layout.json`). 배치가 없거나 그리다 실패하면 목록으로 대신함. 자리 없는 직원 = 「자리 미배정」 줄.
+- **「자리배치」(v2.55.0)** = `home_manage` 권한자, 그림이 보이는 화면에서만. 사람(`userId`·`avatar`)만 바꾸고 책상·방은 DB 배치 그대로. 저장 = `HomeData.saveOfficeLayout`(읽은 `updated_at` 이 그대로일 때만 — 다르면 `conflict`). `seats[].fixed` = 고를 수 없는 책상. 저장하면 Realtime 으로 다른 화면도 다시 읽음. 사람이 바뀌면 이 메뉴로(`db/06_link_seats.sql` 은 처음 연결용).
 - **상태**: office · meet · out · trip(휴가는 연차관리에서만). 휴가 시간 중 > 회의·외근·출장 > 사무실, 복귀 시각이 지나면 사무실, 복귀 시각 없는 외근·회의는 그날만. 판정 = DB `home_today_at` 한 곳(화면에서 다시 계산하지 말 것).
 - **변경 기록 `staff_status_log`** = 근무시간(DB **`app_settings.work_hours`** — start 이상 end 미만 · days 1=월) 중에 바뀐 것만 트리거가 남기고 내부 직원 누구나 봄. 공휴일은 구분하지 않음(평일이면 남음). **접속·출근 시각은 모으지 않는다**(승우 결정).
 - 시험·SQL·보고서 = `docs/office-view/`(저장소가 공개라 직원 이름·id 를 적지 않는다).

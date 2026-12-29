@@ -5,7 +5,8 @@ import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 const pw = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright')
-const [NM, OUT] = process.argv.slice(2), ROOT = new URL('../../../', import.meta.url).pathname
+const [NM, OUT, PART] = process.argv.slice(2)   // PART: 'main'(기본 화면 세 폭) · 'rest'(나머지) · 없으면 전부
+const ROOT = new URL('../../../', import.meta.url).pathname
 let pass = 0, fail = 0
 const T = (n, good, got = '') => { good ? pass++ : fail++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`) }
 
@@ -28,8 +29,8 @@ const srv = createServer((q, r) => {
 const BASE = 'http://localhost:' + srv.address().port, cfg = readFileSync(ROOT + 'config.js', 'utf8'), REF = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg)[1], PRE = /SESSION_PREFIX:\s*'([^']+)'/.exec(cfg)[1]
 const CDN = { 'react.production.min.js': 'react/umd/', 'react-dom.production.min.js': 'react-dom/umd/', 'babel.min.js': '@babel/standalone/', 'supabase.js': '@supabase/supabase-js/dist/umd/' }
 const br = await pw.chromium.launch()
-async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, install = false, folded = false, showOn = "'app','web','mobile'" }) {
-  const s = { staff: base(), log: [{ id: 1, user_id: 'u7', status: 'meet', destination: '회의실', return_at: D + 'T06:00:00+00:00', changed_by: 'u7', changed_at: D + 'T04:55:00+00:00' }], writes: [], prefs: [], errs: [], js: [], next: D + 'T15:00:00+09:00', todayCalls: 0 }
+async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, conflict = false, install = false, folded = false, showOn = "'app','web','mobile'", stage = 'manage' }) {
+  const s = { staff: base(), log: [{ id: 1, user_id: 'u7', status: 'meet', destination: '회의실', return_at: D + 'T06:00:00+00:00', changed_by: 'u7', changed_at: D + 'T04:55:00+00:00' }], writes: [], saves: [], ver: 1, layout: structuredClone(layout), prefs: [], errs: [], js: [], next: D + 'T15:00:00+09:00', todayCalls: 0 }
   const mobile = width < 500
   const ctx = await br.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul', hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block' })
   await ctx.addInitScript(([ref, pre, role]) => {
@@ -47,7 +48,12 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
     if (n === 'my_pending_approvals') body = { team: 0, final: 0, cancel: 0, total: 0 }
     if (n === 'home_me') body = { id: 'u0', name: NAME[0], team: TEAM[0], isAdminTeam: true }
     if (n === 'home_today') { s.todayCalls++; const id = (q.postDataJSON() || {}).p_user; body = { date: D, staff: id ? s.staff.filter((x) => x.id === id) : s.staff, nextChange: s.next } }
-    if (n === 'office_layouts') body = noLayout ? [] : [{ layout }]
+    if (n === 'office_layouts') {
+      if (m === 'PATCH') {
+        if (conflict && s.ver === 1) s.ver = 2                     // 편집하는 동안 다른 사람이 저장
+        if (u.searchParams.get('updated_at') === 'eq.v' + s.ver && u.searchParams.get('id') === 'eq.L1') { s.saves.push(q.postDataJSON()); s.layout = s.saves.at(-1).layout; body = [{ updated_at: 'v' + ++s.ver }] } else body = []
+      } else body = noLayout ? [] : [{ id: 'L1', layout: s.layout, updated_at: 'v' + s.ver }]
+    }
     if (n === 'user_prefs') { if (m === 'POST') s.prefs.push(q.postDataJSON()); body = folded ? [{ value: { folded: true } }] : [] }
     if (n === 'users') body = NAME.map((nm, i) => ({ id: 'u' + i, name: nm }))
     if (n === 'staff_status_log') body = s.log.filter((l) => 'eq.' + l.user_id === u.searchParams.get('user_id'))
@@ -61,7 +67,7 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
     await rt.fulfill({ status: 200, body: JSON.stringify(body), contentType: 'application/json', headers: H }).catch(() => {})
   })
   // 켜지 않은 곳(PC 웹·휴대폰)도 시험하려고 SHOW_ON 만 바꿔 준다. showOn: null = config.js 그대로
-  if (showOn) await ctx.route('**/config.js*', (rt) => rt.fulfill({ body: cfg.replace(/SHOW_ON:\s*\[[^\]]*\]/, `SHOW_ON: [${showOn}]`), contentType: 'text/javascript; charset=utf-8' }))
+  if (showOn) await ctx.route('**/config.js*', (rt) => rt.fulfill({ body: cfg.replace(/SHOW_ON:\s*\[[^\]]*\]/, `SHOW_ON: [${showOn}]`).replace(/STAGE:(\s*)'manage'/, `STAGE:$1'${stage}'`), contentType: 'text/javascript; charset=utf-8' }))
   ctx.setDefaultTimeout(8000)
   const page = await ctx.newPage()
   page.on('pageerror', (e) => s.errs.push(String(e)))
@@ -95,7 +101,7 @@ const overlaps = (f, sel) => f.evaluate(([sel, L]) => {
   return bad
 }, [sel, layout])
 
-for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1440]]) {
+if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1440]]) {
   const s = await open({ width, shell: where === '앱 탭' }), f = s.f
   T(`${where} ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > 400, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
   T(`${where} ${width}: 이름표가 이름표·사람을 안 가림`, !(await overlaps(f, '.ov')).length, await overlaps(f, '.ov'))
@@ -157,6 +163,7 @@ for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1
   }
   await s.ctx.close()
 }
+if (PART !== 'main') {
 { // 내 상태 바꾸기 · 접기 · 회의 5명 이상
   const s = await open({ shell: true }), f = s.f
   await f.locator('[data-ov=me]').click(); await f.waitForSelector('.ov-dlg')
@@ -172,6 +179,41 @@ for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1
   T('회의 7명 = 의자 4명 + 「외 3명」, 넘친 사람은 빈자리', (await s.text('.ov-more')) === '외 3명' && (await f.locator('.ov-lb.away', { hasText: '회의 중' }).count()) === 3 && !(await overlaps(f, '.ov')).length, await s.text('.ov-more'))
   await f.locator('.ov').first().screenshot({ path: OUT + '/meeting_more.png' })
   T('추가 기능: 콘솔 오류 0', !s.errs.length, s.errs); await s.ctx.close()
+}
+for (const width of [1000, 1360]) { // 자리배치(사람만 옮기기)
+  const s = await open({ shell: true, width }), f = s.f, who = (sid) => s.saves.at(-1).layout.seats.find((x) => x.seatId === sid), cl = (k) => f.locator(`[data-ov=${k}]`).click(), N = `자리배치 ${width}: `
+  await cl('arrange'); await f.waitForSelector('.ov-bar')
+  T(N + '모두 자기 자리 · 빈자리 5 · 고정석 제외 · 다른 단추 숨김', (await s.count('.ov-lb.edit')) === 10 && (await s.count('.ov-lb.free')) === 5 && !(await s.count('[data-ov=sE01],[data-ov=sE07],[data-ov=me],[data-ov=fold]')) && await f.locator('[data-ov=save]').isDisabled(), [await s.count('.ov-lb.edit'), await s.count('.ov-lb.free')])
+  T(N + '이름표 겹침 0', !(await f.evaluate(() => { const r = [...document.querySelectorAll('.ov-lb')].map((e) => [e.innerText, e.getBoundingClientRect()]); return r.flatMap((a, i) => r.slice(i + 1).filter((b) => a[1].left < b[1].right - 1 && b[1].left < a[1].right - 1 && a[1].top < b[1].bottom - 1 && b[1].top < a[1].bottom - 1).map((b) => a[0] + '/' + b[0])) })).length)
+  T(N + '이름표가 그림 칸 밖으로 안 잘림 · 저장 단추 파랑', await f.evaluate(() => { const b = document.querySelector('.ov-scroll').getBoundingClientRect(); return [...document.querySelectorAll('.ov-lb')].every((e) => { const r = e.getBoundingClientRect(); return r.bottom <= b.bottom && r.top >= b.top }) && getComputedStyle(document.querySelector('[data-ov=save]')).backgroundColor === 'rgb(43, 76, 126)' }))
+  await cl('sE02'); T(N + '사람 없이 책상을 누르면 안내만', (await s.text('.ov-bar')).includes('먼저 옮길 직원') && !(await s.count('.ov-lb.sel')))
+  await cl('lu1'); await f.locator('.ov').first().screenshot({ path: `${OUT}/seat_pick_${width}.png` }); await cl('sE02')           // 빈 책상으로
+  await cl('lu3'); await cl('lu8')                               // 서로 바꾸기
+  await cl('lu4'); await cl('unseat')                            // 비우기
+  await cl('ru10'); await cl('sE05')                             // 미배정 앉히기
+  await cl('lu9'); await cl('hair')                              // 머리 모양
+  await cl('lu9')                                                // 다시 누르면 고르기 취소
+  T(N + '저장 전에는 서버에 안 보냄 · 미배정 = 비운 사람', !s.saves.length && (await s.count('.ov-row')) === 1 && (await s.text('.ov-row')).includes(NAME[4]))
+  await f.locator('.ov').first().screenshot({ path: `${OUT}/seat_edit_${width}.png` })
+  await cl('save'); await f.waitForSelector('.ov-bar', { state: 'detached' })
+  const seats = s.saves[0].layout.seats
+  T(N + '저장 값: 옮김·바꿈·비움·앉힘·머리 모양', who('S02').userId === null && who('E02').userId === 'u1' && who('E02').avatar === 'b' && who('S02').avatar === 'a' && who('S04').userId === 'u8' && who('S09').userId === 'u3' && who('S05').userId === null && who('E05').userId === 'u10' && who('S10').avatar === 'b' && seats.length === 17, seats.map((x) => [x.seatId, x.userId, x.avatar].join()))
+  T(N + '책상·방은 그대로', JSON.stringify({ ...s.saves[0].layout, seats: seats.map((x) => ({ ...x, userId: 0, avatar: 0 })) }) === JSON.stringify({ ...layout, seats: layout.seats.map((x) => ({ ...x, userId: 0, avatar: 0 })) }) && Object.keys(s.saves[0]).join() === 'layout')
+  T(N + '저장 뒤 보통 화면', (await s.count('.ov-lb.edit')) === 0 && (await s.count('.ov-lb')) === 10 && (await s.count('[data-ov=me]')) === 1)
+  await cl('arrange'); await f.waitForSelector('.ov-bar'); await cl('lu0'); await cl('lu3'); await cl('cancel')
+  T(N + '취소 = 저장 안 함', s.saves.length === 1 && !(await s.count('.ov-bar')) && s.layout.seats[0].userId === 'u0')
+  T(N + '콘솔 오류 0', !s.errs.length, s.errs); await s.ctx.close()
+}
+{
+  const s = await open({ shell: true, conflict: true }), f = s.f, cl = (k) => f.locator(`[data-ov=${k}]`).click()
+  await cl('arrange'); await f.waitForSelector('.ov-bar'); await cl('lu0'); await cl('lu3'); await cl('save'); await f.waitForSelector('[data-ov=redo]')
+  T('다른 사람이 먼저 저장 = 덮어쓰지 않고 알림', !s.saves.length && (await s.text('.ov-bar')).includes('먼저 저장했습니다'))
+  await cl('redo'); await f.waitForSelector('[data-ov=save]'); await cl('lu0'); await cl('lu3'); await cl('save'); await f.waitForSelector('.ov-bar', { state: 'detached' })
+  T('새 배치 불러온 뒤에는 저장됨', s.saves.length === 1 && s.saves[0].layout.seats[0].userId === 'u3'); await s.ctx.close()
+}
+{ // STAGE all 로 전 직원에게 열려도 권한 없으면 단추 없음
+  const s = await open({ shell: true, perms: {}, role: 'employee', stage: 'all' })
+  T('권한 없는 직원: 사무실은 보이고 「자리배치」 단추는 없음', (await s.count('.ov-lb')) === 10 && !(await s.count('[data-ov=arrange]')) && (await s.count('[data-ov=me]')) === 1); await s.ctx.close()
 }
 {
   const s = await open({ shell: true, folded: true })
@@ -209,6 +251,7 @@ for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width:
   s.staff[7].status = 'office'; s.next = '2026-12-25T00:00:00+09:00'
   await s.page.clock.runFor(63e3); await new Promise((r) => setTimeout(r, 300))
   T('회의 끝나는 시각에 저절로 다시 읽음', b === a && s.todayCalls === a + 1 && (await s.f.locator('[data-ov=lu7]').innerText()).endsWith('사무실'), [a, b, s.todayCalls]); await s.ctx.close()
+}
 }
 console.log(`\nPASS ${pass} · FAIL ${fail}`)
 await br.close(); srv.close(); process.exit(fail ? 1 : 0)

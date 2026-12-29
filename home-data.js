@@ -292,6 +292,27 @@
       .then(unwrap(msg)).then(function (r) { return (r && r.layout) || null; }, guard(msg));
   }
 
+  // 자리 옮기기(home_manage) — 편집을 시작할 때 읽은 version 그대로일 때만 저장한다. 그사이 누가 저장했으면 conflict: true 로 거절
+  function getOfficeLayoutForEdit() {
+    var msg = '자리 배치를 불러오지 못했습니다.';
+    return needLogin() || sb().from('office_layouts').select('id,layout,updated_at').eq('is_active', true).maybeSingle()
+      .then(unwrap(msg)).then(function (r) { return r ? { id: r.id, layout: r.layout, version: r.updated_at } : null; }, guard(msg));
+  }
+  function saveOfficeLayout(info) {
+    var msg = '자리 배치를 저장하지 못했습니다.';
+    if (!info || !info.id || !info.version || !info.layout || !Array.isArray(info.layout.seats)) return fail('자리 배치 값이 올바르지 않습니다.');
+    return needLogin() || sb().from('office_layouts').update({ layout: info.layout }).eq('id', info.id).eq('is_active', true).eq('updated_at', info.version).select('updated_at')
+      .then(unwrap(msg)).then(function (rows) {
+        if (rows && rows.length) return { version: rows[0].updated_at };
+        return getOfficeLayoutForEdit().then(function (cur) {   // 0줄 = 먼저 저장된 것이 있음 또는 권한 없음
+          if (cur && cur.id === info.id && cur.version === info.version) return fail('자리 배치를 바꿀 권한이 없습니다.');
+          var e = new Error('편집하는 동안 다른 사람이 자리 배치를 먼저 저장했습니다.');
+          e._home = true; e.conflict = true;
+          throw e;
+        });
+      }).catch(guard(msg));
+  }
+
   // ── 일정(회사 일정 company_events — 기존 홈 달력과 같은 표) ─────────
   //   여러 날 일정은 범위 안 날마다 한 줄(id = '일정id:날짜'), 하루 일정은 id = '일정id'. 회사 일정은 시간이 없어 allDay true.
   function getEvents(fromDate, toDate) {
@@ -450,6 +471,7 @@
         channel = c.channel('home-data-' + (++_seq) + '-' + Date.now())
           .on('postgres_changes', { event: '*', schema: 'public', table: 'staff_status' }, function () { emit('today'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'home_signals' }, function () { emit('today'); })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'office_layouts' }, function () { emit('today'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'polls' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_options' }, function () { emit('poll'); })
           .on('postgres_changes', { event: '*', schema: 'public', table: 'poll_votes' }, function () { emit('poll'); })
@@ -514,6 +536,7 @@
     getMe: wrap(getMe), getPrefs: wrap(getPrefs), savePrefs: wrap(savePrefs), getWeather: wrap(getWeather),
     getToday: wrap(getToday), setTrip: wrap(setTrip), clearTrip: wrap(clearTrip),
     setStatus: wrap(setStatus), getStatusLog: wrap(getStatusLog), getOfficeLayout: wrap(getOfficeLayout),
+    getOfficeLayoutForEdit: wrap(getOfficeLayoutForEdit), saveOfficeLayout: wrap(saveOfficeLayout),
     getEvents: wrap(getEvents), getNotices: wrap(getNotices),
     listPolls: wrap(listPolls), createPoll: wrap(createPoll), vote: wrap(vote), unvote: wrap(unvote),
     addOption: wrap(addOption), removeOption: wrap(removeOption), closePoll: wrap(closePoll), deletePoll: wrap(deletePoll),

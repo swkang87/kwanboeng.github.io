@@ -85,7 +85,7 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026122901"></script>
+<script src="sysbar.js?v=2026122902"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -842,7 +842,7 @@ function CalendarView({user,teamName}){
 // ═══════════════════════════════════════════════════════
 // 오늘 사무실 (office-view.js) — config OFFICE_VIEW 조건에 맞을 때만 스크립트를 불러온다
 // ═══════════════════════════════════════════════════════
-const OFFICE_V='2026122901';
+const OFFICE_V='2026122902';
 const OV_CFG=APP_CONFIG.OFFICE_VIEW||{};
 function officeShown(user,mobile){
   if(!OV_CFG.ENABLED||!user||user.role==='contractor')return false;
@@ -876,7 +876,7 @@ function OfficeSection({user,mobile}){
     Promise.all([pref,loadJs('home-data.js'),loadJs('office-view.js')]).then(([folded])=>{
       if(!alive)return;
       HomeDataHost.useClient(sb);
-      destroy=OfficeView.mount(box.current,{data:HomeData,mode:mobile?'list':'scene',folded:folded,onFold:saveFold});
+      destroy=OfficeView.mount(box.current,{data:HomeData,mode:mobile?'list':'scene',folded:folded,onFold:saveFold,canArrange:Sysbar.can('home_manage')});
     }).catch(e=>{if(alive)setErr(e.message);});
     return()=>{alive=false;if(destroy)destroy();};
   },[mobile,user.id]);

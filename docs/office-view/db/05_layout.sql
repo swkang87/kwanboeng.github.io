@@ -138,12 +138,12 @@ insert into public.office_layouts (name, layout, is_active) values ('본사', $l
   {"seatId":"S08","zone":"설계1팀","desk":[16.4,6.2,1.8,0.8],"chair":[17.3,7.4],"userId":null,"avatar":"a"},
   {"seatId":"S09","zone":"설계1팀","desk":[17,3,0.7,1.6],"chair":[16.5,3.8],"userId":null,"avatar":"a"},
   {"seatId":"S10","zone":"설계1팀","desk":[17,4.6,0.7,1.6],"chair":[16.5,5.4],"userId":null,"avatar":"a"},
-  {"seatId":"E01","zone":"임원","desk":[2,5.4,1.8,0.8],"chair":[2.9,6.6],"userId":null,"avatar":"a"},
-  {"seatId":"E02","zone":"관리팀","desk":[7.3,3.8,1.9,0.8],"chair":null,"userId":null,"avatar":"a"},
-  {"seatId":"E03","zone":"관리팀","desk":[8.25,4.6,0.7,1.6],"chair":null,"userId":null,"avatar":"a"},
+  {"seatId":"E01","fixed":true,"zone":"임원","desk":[2,5.4,1.8,0.8],"chair":[2.9,6.6],"userId":null,"avatar":"a"},
+  {"seatId":"E02","zone":"관리팀","desk":[7.3,3.8,1.9,0.8],"chair":[8.25,3.4],"userId":null,"avatar":"a"},
+  {"seatId":"E03","zone":"관리팀","desk":[8.25,4.6,0.7,1.6],"chair":[9.45,5.4],"userId":null,"avatar":"a"},
   {"seatId":"E04","zone":"설계2팀","desk":[12.1,4.6,0.7,1.6],"chair":[11.6,5.4],"userId":null,"avatar":"a"},
-  {"seatId":"E05","zone":"설계1팀","desk":[17.7,3,0.7,1.6],"chair":null,"userId":null,"avatar":"a"},
-  {"seatId":"E06","zone":"설계1팀","desk":[17.7,4.6,0.7,1.6],"chair":null,"userId":null,"avatar":"a"},
-  {"seatId":"E07","zone":"임원","desk":[23.5,6.9,1.9,0.7],"chair":[24.45,7.75],"userId":null,"avatar":"a"}
+  {"seatId":"E05","zone":"설계1팀","desk":[17.7,3,0.7,1.6],"chair":[18.9,3.8],"userId":null,"avatar":"a"},
+  {"seatId":"E06","zone":"설계1팀","desk":[17.7,4.6,0.7,1.6],"chair":[18.9,5.4],"userId":null,"avatar":"a"},
+  {"seatId":"E07","fixed":true,"zone":"임원","desk":[23.5,6.9,1.9,0.7],"chair":[24.45,7.75],"userId":null,"avatar":"a"}
 ]
 }$layout$::jsonb, true);
