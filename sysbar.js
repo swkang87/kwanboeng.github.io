@@ -167,7 +167,7 @@
         'html.sys-embed .sys-side,html.sys-embed .sys-side-tog,html.sys-embed .sys-bar,html.sys-embed .sys-drawer-bg{display:none!important;}' +
         'html.sys-embed body{padding-left:0!important;--sysbar-h:0px!important;}' +
         'html.sys-embed .sys-portal-tabs,html.sys-embed .sys-page-tabs{display:none!important;}' +
-        'html.sys-embed:not(.sys-embed-plain) body{zoom:' + EMBED_ZOOM + ';}' + EMBED_BAND_CSS;
+        'html.sys-embed:not(.sys-embed-plain) body{zoom:' + EMBED_ZOOM + ';--embed-zoom:' + EMBED_ZOOM + ';}' + EMBED_BAND_CSS;
       (document.head || document.documentElement).appendChild(_es);
     } catch(e) {}
   }

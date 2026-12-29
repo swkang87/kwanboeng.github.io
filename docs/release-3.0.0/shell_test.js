@@ -1,0 +1,168 @@
+/* 관보ERP 3.0.0 — 셸(erp.html) + 홈 대시보드 + 「오늘 사무실」 + 프로젝트 대화를 합친 화면 시험(가짜 서버 · 가짜 이름)
+ *   NM=<react·react-dom·@babel/standalone 의 node_modules> NODE_PATH=$(npm root -g) SHOTS=<사진 폴더> node docs/release-3.0.0/shell_test.js
+ */
+'use strict';
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const REPO = path.resolve(__dirname, '../..'), NM = process.env.NM, SHOTS = process.env.SHOTS || '', BASE = 'http://t.local/';
+const FAKE0 = fs.readFileSync(path.join(REPO, 'docs/chat/test/fake-sb.js'), 'utf8');
+const layout = JSON.parse(fs.readFileSync(path.join(REPO, 'docs/office-view/layout.json')));
+const D = '2026-12-29';
+const U = n => 'a0000000-0000-4000-8000-0000000000' + String(n).padStart(2, '0'), P = n => 'b0000000-0000-4000-8000-00000000000' + n;
+const NAME = ['가나다', '나다라', '다라마', '라마바', '마바사', '바사아', '사아자', '아자차', '자차카', '차카타'];
+const POS = ['실장', '대리', '주임', '이사', '이사', '대리', '대리', '상무', '부장', '대리'];
+const TEAM = ['관리팀', '관리팀', '설계2팀', '설계2팀', '지반팀', '지반팀', '설계1팀', '설계1팀', '설계1팀', '설계1팀'];
+layout.seats.slice(0, 10).forEach((s, i) => { s.userId = U(i + 1); });
+const staff = NAME.map((n, i) => ({ id: U(i + 1), name: n, team: TEAM[i], position: POS[i], status: 'office', destination: null, returnAt: null, leaveType: null, leaveFrom: null, leaveTo: null, leaveActive: false, updatedByName: null, updatedAt: null, canEdit: true }));
+Object.assign(staff[2], { status: 'leave', leaveType: '연차', leaveActive: true });
+Object.assign(staff[3], { status: 'out', destination: '○○군 현장', returnAt: D + 'T16:00:00+09:00' });
+Object.assign(staff[5], { status: 'trip', destination: '○○시청', returnAt: '2026-12-30T18:00:00+09:00' });
+Object.assign(staff[7], { status: 'meet', destination: '회의실', returnAt: D + 'T15:00:00+09:00' });
+const FAKE = FAKE0.replace("'chat_prefs'].forEach", "'chat_prefs', 'office_layouts', 'notices', 'notice_reads', 'home_prefs', 'user_prefs', 'company_events'].forEach")
+  .replace("invoke: function () { return Promise.resolve({ data: null, error: null }); }", "invoke: function () { return Promise.resolve({ data: SEED.weather, error: null }); }")
+  .replace('var RPC = {', `var RPC = {
+  home_polls: function () { return []; },
+  home_me: function () { return { id: ME, name: meRow().name, team: '관리팀', isAdminTeam: true }; },
+  home_today: function () { return { date: '${D}', staff: SEED.staff, nextChange: null }; },`);
+if (!/home_polls/.test(FAKE) || !/SEED\.weather/.test(FAKE) || !/'company_events'\]/.test(FAKE)) throw new Error('가짜 서버에 홈 함수를 넣지 못함');
+function seed(perms, role) {
+  return { me: U(1), perms, staff,
+    users: NAME.map((n, i) => ({ id: U(i + 1), name: n, role: i ? 'employee' : (role || 'employee'), team_id: 't' + (i >> 1), auth_id: 'auth-' + i })),
+    projects: [{ id: P(1), name: '○○ 도로 실시설계', mgmt_no: '26-101', status: '진행중', category: '관급', pm_id: U(2) }, { id: P(2), name: '△△ 하수도 정비', mgmt_no: '26-201', status: '진행중', category: '관급', pm_id: U(3) }],
+    project_members: [{ id: 'm1', project_id: P(1), user_id: U(1), role: 'support' }],
+    chat_messages: [1, 2, 3].map(i => ({ id: 'c0000000-0000-4000-8000-00000000000' + i, project_id: P(1), author_id: U(2), author_name: NAME[1], kind: 'text', body: ['측량 성과 보고서 올렸습니다', '도면 검토 부탁드립니다', '내일 10시 현장 회의입니다'][i - 1], reply_to: null, mentions: [], attachments: [], created_at: `2026-12-28T0${i}:00:00.000000+00:00`, deleted: false })),
+    chat_reads: [], chat_mutes: [], chat_prefs: [{ user_id: U(1), notice_ack_at: '2026-12-20T00:00:00+00:00' }],
+    office_layouts: [{ id: 'L1', is_active: true, layout, updated_at: 'v1' }], company_events: [{ id: 'e1', title: '전 직원 회의', date: '2026-12-30', end_date: null, category: '일반' }],
+    weather: { label: '부산', updatedAt: D + 'T14:00:00+09:00', current: { temp: 6, sky: '맑음' }, hourly: [], error: null }, home_prefs: [], user_prefs: [],
+    notices: [{ id: 'n1', title: '연말 휴무 안내', content: '12월 31일은 오전 근무입니다.', author_name: NAME[1], created_at: '2026-12-28T01:00:00+00:00', important: true }], notice_reads: [],
+  };
+}
+const CDN = [['react@18', 'react/umd/react.production.min.js'], ['react-dom@18', 'react-dom/umd/react-dom.production.min.js'], ['@babel/standalone', '@babel/standalone/babel.min.js']];
+let ok = 0, bad = 0;
+const T = (n, good, got) => { good ? ok++ : bad++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, tauri = true }) {
+  const mobile = width < 500;
+  const ctx = await br.newContext({ viewport: { width, height }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
+  ctx.setDefaultTimeout(12000);
+  const page = await ctx.newPage(), errs = [], reqs = [];
+  page.on('pageerror', e => errs.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|manifest/.test(m.text())) errs.push(m.text()); });
+  let cfg = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8');
+  if (release) cfg = cfg.replace(/ENABLED:\s+false,(\s+PUSH:)/, 'ENABLED: true,$1').replace(/STAGE:(\s*)'manage'/g, "STAGE:$1'all'");   // 공개 때 바꿀 값
+  const sd = seed(perms, role);
+  await page.route('**/*', async r => {
+    const url = r.request().url();
+    if (url.startsWith(BASE)) {
+      const p = decodeURIComponent(new URL(url).pathname); reqs.push(p);
+      if (p === '/config.js') return r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: cfg });
+      if (p === '/__fake.js') return r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: FAKE });
+      const f = path.join(REPO, p);
+      if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
+      if (p.endsWith('.html')) return r.fulfill({ contentType: 'text/html; charset=utf-8', body: fs.readFileSync(f, 'utf8').replace(/\sintegrity="[^"]*"/g, '')
+        .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^"]*"[^>]*><\/script>/, () => '<script>window.__SEED=' + JSON.stringify(sd).replace(/</g, '\\u003c') + ';</script><script src="/__fake.js"></script>') });
+      return r.fulfill({ contentType: /\.jsx?$/.test(p) ? 'text/javascript; charset=utf-8' : p.endsWith('.css') ? 'text/css' : 'application/octet-stream', body: fs.readFileSync(f) });
+    }
+    const c = CDN.find(x => url.includes(x[0]));
+    if (c) return r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(NM, c[1])), headers: { 'access-control-allow-origin': '*' } });
+    return r.fulfill({ status: /nager/.test(url) ? 200 : 204, contentType: 'application/json', body: /nager/.test(url) ? '[]' : '' });
+  });
+  await ctx.addInitScript(({ user, tauri }) => {
+    if (!sessionStorage.getItem('__t')) {
+      sessionStorage.setItem('kwanbo_session', JSON.stringify(user)); sessionStorage.setItem('kwanbo_login_ts', String(Date.now()));
+      sessionStorage.setItem('kwanbo_desk_unlocked', JSON.stringify({ uid: user.id })); sessionStorage.setItem('__t', '1');
+    }
+    if (tauri && window === window.top) {   // 앱은 맨 위 창에만 다리를 넣는다
+      window.__CALLS = [];
+      window.__TAURI__ = { core: { invoke: (cmd, args) => { window.__CALLS.push({ cmd, args }); return Promise.resolve(cmd === 'desk_config' ? { pollSeconds: 3600, lockIdleMinutes: 0, features: ['chat'] } : cmd === 'desk_chat_attach' ? { ok: false, code: 'cancel' } : null); } } };
+    }
+  }, { user: sd.users[0], tauri });
+  await page.goto(BASE + file);
+  const s = { ctx, page, errs, reqs };
+  s.frame = async name => { for (let i = 0; i < 100; i++) { const f = page.frames().find(x => x.url().includes('/' + name)); if (f) return f; await sleep(100); } throw new Error(name + ' 탭 없음'); };
+  s.shot = async (n, o) => { if (SHOTS) await page.screenshot(Object.assign({ path: path.join(SHOTS, n + '.png') }, o)); };
+  return s;
+}
+
+const tests = {
+  async '셸 · 관리팀'(br) {
+    const s = await open(br, { perms: { home_manage: true, staff: true } }), n = '셸 · 관리팀';
+    const h = await s.frame('home.html');
+    await h.waitForSelector('.ov-lb'); await h.waitForSelector('#home-dash .hd-card');
+    await s.page.waitForSelector('.et-row:has-text("프로젝트 대화") .et-badge');
+    T(n + ': 대화 메뉴 숫자 3', (await s.page.innerText('.et-row:has-text("프로젝트 대화") .et-badge')) === '3');
+    T(n + ': 「파일」 단추 보임', await s.page.locator('.eb-btn[title*="파일"]').count() === 1);
+    const t = await h.innerText('#home-dash');
+    T(n + ': 대시보드에 오늘 카드 없음(오늘 사무실과 겹침)', !t.includes('출장·외근') && (await h.locator('#home-dash .hd-card').count()) === 5, [await h.locator('#home-dash .hd-card').count()]);
+    T(n + ': 가로 넘침 0', await h.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await sleep(500); await s.shot('app_home_manage');
+    T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '셸 · 직원'(br) {
+    const s = await open(br, {}), n = '셸 · 직원', h = await s.frame('home.html');
+    await h.waitForSelector('.ov-lb'); await h.waitForSelector('#home-dash .hd-card');
+    T(n + ': 「파일」 단추 없음', await s.page.locator('.eb-btn[title*="파일"]').count() === 0);
+    T(n + ': 트레이 「파일」도 열지 않음', await s.page.evaluate(() => window.__kbDeskOpenFiles() === false && !window.__CALLS.some(c => c.cmd === 'desk_open_files')));
+    // 공지 카드 → 상세
+    await h.locator('#home-dash button:has-text("연말 휴무 안내"), #home-dash [role=button]:has-text("연말 휴무 안내")').first().click();
+    await h.waitForSelector('text=12월 31일은 오전 근무입니다.');
+    T(n + ': 공지 카드 → 상세 창', true);
+    await sleep(500); await s.shot('app_home_staff');
+    T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '셸 · 대화'(br) {
+    const s = await open(br, {}), n = '셸 · 대화', pid = P(1), top = s.page;
+    await (await s.frame('home.html')).waitForSelector('text=공지사항');
+    await top.waitForSelector('.et-row:has-text("프로젝트 대화")');
+    T(n + ': 대화방이 없을 때 놓으면 안 받음', await top.evaluate(() => window.__kbDeskDrop({ token: 'x', count: 1, names: ['a'] })) === false);
+    await top.evaluate(p => window.__kbErpOpen('chat.html#p=' + p), pid);
+    const c = await s.frame('chat.html'); await c.waitForSelector('text=내일 10시 현장 회의입니다');
+    await sleep(1200);
+    const marks = () => c.evaluate(() => window.__FAKE_LOG.filter(x => x.name === 'chat_mark_read').length);
+    T(n + ': 보는 방 = 셸이 앎', (await top.evaluate(() => window.__kbChatActiveRoomOf())) === pid);
+    T(n + ': 읽음 처리 · 메뉴 숫자 사라짐', (await marks()) === 1 && await top.locator('.et-row:has-text("프로젝트 대화") .et-badge').count() === 0, [await marks()]);
+    await s.shot('app_chat');
+    await top.evaluate(() => window.__kbErpOpen('home.html')); await sleep(300);
+    T(n + ': 다른 탭이면 보는 방 없음', (await top.evaluate(() => window.__kbChatActiveRoomOf())) === null);
+    T(n + ': 다른 탭에서 놓으면 안 받음', await top.evaluate(() => window.__kbDeskDrop({ token: 'x', count: 1, names: ['a'] })) === false);
+    await c.evaluate(([p, u]) => window.__fakeServerInsert({ project_id: p, author: u, body: '가려진 동안 온 글' }), [pid, U(2)]);
+    await sleep(1500);
+    T(n + ': 가려진 탭은 읽음 처리 안 함', (await marks()) === 1, await marks());
+    await top.evaluate(() => window.__kbErpOpen('chat.html')); await sleep(1500);
+    T(n + ': 다시 보면 읽음 처리', (await marks()) === 2, await marks());
+    T(n + ': 대화방에 놓으면 받음', await top.evaluate(() => window.__kbDeskDrop({ token: 'tok1', count: 2, names: ['도면.dwg', '보고서.hwp'] })) === true);
+    await c.waitForSelector('text=2개'); await s.shot('app_chat_drop');
+    await c.evaluate(() => { window.__P = 0; window.__kbChatProgress = () => { window.__P++; }; });
+    await top.evaluate(() => window.__kbChatProgress({ done: 1, total: 2, name: 'a' }));
+    T(n + ': 진행 표시가 탭 안으로', await c.evaluate(() => window.__P) === 1);
+    T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '휴대폰'(br) {
+    const s = await open(br, { file: 'home.html', width: 390, height: 844, tauri: false }), n = '휴대폰';
+    await s.page.waitForSelector('#home-dash .hd-card'); await s.page.waitForSelector('.hd-person');
+    T(n + ': 카드 6개(오늘 포함) · 사무실 그림 없음', await s.page.locator('#home-dash .hd-card').count() === 6 && await s.page.locator('.ov').count() === 0);
+    const t = await s.page.innerText(`[data-staff-id="${U(4)}"]`);
+    T(n + ': 외근 = 출장·외근으로', t.includes('출장·외근') && t.includes('○○군 현장'), t);
+    T(n + ': 가로 넘침 0', await s.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), await s.page.evaluate(() => document.documentElement.scrollWidth));
+    await sleep(400); await s.shot('mobile_home', { fullPage: true });
+    T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async 'PC 웹'(br) {
+    const s = await open(br, { file: 'home.html', tauri: false }), n = 'PC 웹';
+    await s.page.waitForSelector('text=통합 달력'); await sleep(500);
+    T(n + ': 예전 홈 그대로(새 홈 요청 0)', await s.page.locator('#home-dash,.ov').count() === 0 && !s.reqs.some(p => /home-dashboard|home-data|office-view/.test(p)), s.reqs);
+    await s.shot('web_home'); T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '공개 전 설정 · 직원'(br) {
+    const n = '공개 전 설정 · 직원', s = await open(br, { release: false }), h = await s.frame('home.html');
+    await h.waitForSelector('text=통합 달력'); await s.page.waitForSelector('.et-row:has-text("연차관리")'); await sleep(500);
+    T(n + ': 새 홈 · 대화 메뉴 안 보임', await h.locator('#home-dash,.ov').count() === 0 && await s.page.locator('.et-row:has-text("프로젝트 대화")').count() === 0);
+    T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+};
+(async () => {
+  const br = await chromium.launch();
+  await Promise.all(Object.entries(tests).map(([n, f]) => f(br).catch(e => T(n + ': 끝까지 실행', false, String(e).slice(0, 400)))));
+  await br.close(); console.log(`PASS ${ok} · FAIL ${bad}`); process.exit(bad ? 1 : 0);
+})();
