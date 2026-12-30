@@ -47,7 +47,7 @@ OMITTED = []    # null이라 생략된 항목
 CHANGED = []    # 변경된 파일
 
 GAME_TYPES = ("game", "games")   # 토목 체험관 페이지
-PLAIN_TYPES = GAME_TYPES + ("videos",)   # LEAD·FAQ 가 없는 페이지(체험관·토목 영상)
+PLAIN_TYPES = GAME_TYPES + ("videos", "page")   # LEAD·FAQ 가 없는 페이지(체험관·토목 영상·문의하기·처리방침)
 
 
 def warn(msg):
@@ -585,6 +585,11 @@ def build_seo(profile, page, faq_map):
         graph.append(game_breadcrumb_node(profile, page))
     elif page["type"] == "videos":
         graph.extend(video_page_nodes(profile, page))
+    elif page["type"] == "page":
+        graph.append(game_page_node(profile, page))
+        graph.append({"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "홈", "item": base + "/"},
+            {"@type": "ListItem", "position": 2, "name": page["pageName"], "item": url}]})
     elif page["type"] == "guide":
         graph.extend(guide_nodes(profile, page))
         faqs = faq_map.get(page["file"])
@@ -941,6 +946,8 @@ def build_llms(profile):
     lines.append("- 전화: %s" % ct["telephone"])
     lines.append("- 팩스: %s" % ct["fax"])
     lines.append("- 이메일: %s" % emails)
+    if ct.get("form"):
+        lines.append("- 온라인 문의: %s%s" % (base, ct["form"]))
     lines.append("- 주소: %s" % addr_line)
     if ct.get("openingHours"):
         lines.append("- 업무시간: %s" % ct["openingHours"]["text"])

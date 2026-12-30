@@ -30,6 +30,8 @@
   var CO_EN = cfg('COMPANY_EN', 'KWAN BO ENGINEERING CO., LTD.');
   var VIDEOS = cfg('VIDEOS_URL', '/videos/');
   var GAMES = cfg('GAMES_URL', '/games/');
+  var CONTACT = '/' + (cfg('CONTACT', {}).URL || 'contact.html');
+  var PRIVACY = '/' + (cfg('CONTACT', {}).PRIVACY_URL || 'privacy.html');
 
   /* 회사명 앞의 '(주)' 는 index.html 과 동일하게 <em> 으로 강조한다.
      접두어가 없는 회사명이면 그대로 출력한다. */
@@ -63,7 +65,7 @@
             '<div class="erp-dot"></div>' +
             '종합정보시스템' +
           '</button>' +
-          '<a href="' + esc(INDEX) + '#contact" class="nav-contact">문의하기</a>' +
+          '<a href="' + esc(CONTACT) + '" class="nav-contact">문의하기</a>' +
           '<div class="ham" id="hamBtn"><span></span><span></span><span></span></div>' +
         '</div>' +
       '</nav>' +
@@ -73,7 +75,7 @@
         '<a href="' + esc(INDEX) + '#services" class="ml">사업분야</a>' +
         '<a href="' + esc(INDEX) + '#drone"    class="ml">드론측량</a>' +
         '<a href="' + esc(INDEX) + '#projects" class="ml">수행실적</a>' +
-        '<a href="' + esc(INDEX) + '#contact"  class="ml">문의</a>' +
+        '<a href="' + esc(CONTACT) + '" class="ml">문의하기</a>' +
         '<a href="' + esc(VIDEOS) + '"  class="ml">영상보기</a>' +
         '<a href="' + esc(GAMES) + '"   class="ml">체험하기</a>' +
         '<button class="ml" id="mobErpBtn">종합정보시스템</button>' +
@@ -110,6 +112,7 @@
               '<a href="' + esc(INDEX) + '#projects">수행실적</a>' +
               '<a href="' + esc(INDEX) + '#certs">인증현황</a>' +
               '<a href="' + esc(INDEX) + '#contact">오시는 길</a>' +
+              '<a href="' + esc(PRIVACY) + '">개인정보 처리방침</a>' +
             '</div>' +
           '</div>' +
           '<div class="footer-btm">' +
