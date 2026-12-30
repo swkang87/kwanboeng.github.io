@@ -684,7 +684,7 @@
       var title = (x.mention ? '@ ' : '') + _cut((r.no ? '[' + r.no + '] ' : '') + (r.n || chatLabel()), 40);
       var body = x.mention ? (who ? who + ' 님이 회원님을 불렀어요' : '회원님을 부른 글이 있어요')
                            : (preview && r.b ? _cut((who ? who + ': ' : '') + r.b, 120) : (who ? who + ' 님의 새 메시지' : '새 메시지'));
-      _deskInvoke('desk_notify', { title: title, body: body, path: 'chat.html#p=' + encodeURIComponent(r.p) });
+      _deskInvoke('desk_notify', { title: title, body: body, path: 'chat.html#p/' + encodeURIComponent(r.p) });   // 「=」 금지 — 앱 1.5.0 desk_notify 는 영문·숫자·._-#/ 만 받는다
     });
   }
   function _deskTick() {

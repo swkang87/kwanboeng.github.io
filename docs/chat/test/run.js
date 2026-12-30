@@ -314,9 +314,9 @@ async function scenarioB(browser) {
   await page.evaluate((p) => window.__fakeServerInsert({ project_id: p, author: 'a0000000-0000-4000-8000-000000000003', body: '@홍길동 트레이 시험', mentions: ['a0000000-0000-4000-8000-000000000001'] }), P(2));
   await sleep(8000);
   await page.evaluate(() => window.__kbDeskTick && window.__kbDeskTick());
-  await page.waitForFunction(() => window.__DESK_CALLS.some(c => c.cmd === 'desk_notify' && /#p=/.test(c.args.path || '')), null, { timeout: 5000 }).catch(() => {});
-  const n2 = await page.evaluate(() => window.__DESK_CALLS.filter(c => c.cmd === 'desk_notify' && /#p=/.test(c.args.path || '')).map(c => c.args));
-  rec(S, '트레이 새 멘션 알림', 'path chat.html#p=하수도 방 · 제목 @', JSON.stringify(n2[0] || null), n2.length === 1 && n2[0].path === 'chat.html#p=' + encodeURIComponent(P(2)) && n2[0].title.startsWith('@ '));
+  await page.waitForFunction(() => window.__DESK_CALLS.some(c => c.cmd === 'desk_notify' && /#p\//.test(c.args.path || '')), null, { timeout: 5000 }).catch(() => {});
+  const n2 = await page.evaluate(() => window.__DESK_CALLS.filter(c => c.cmd === 'desk_notify' && /#p\//.test(c.args.path || '')).map(c => c.args));
+  rec(S, '트레이 새 멘션 알림', 'path chat.html#p/하수도 방(앱 1.5.0 이 받는 글자만) · 제목 @', JSON.stringify(n2[0] || null), n2.length === 1 && n2[0].path === 'chat.html#p/' + P(2) && /^[A-Za-z0-9._\-#\/]+$/.test(n2[0].path) && n2[0].title.startsWith('@ '));
   rec(S, '자바스크립트 오류', '0', errors.length ? errors.join(' / ') : 0, errors.length === 0);
   await ctx.close();
   // 예전 앱(대화 기능 없음)
