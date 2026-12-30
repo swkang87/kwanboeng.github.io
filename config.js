@@ -415,7 +415,7 @@ var APP_CONFIG = {
       { key: 'survey',      label: '측량',                 PAGES: ['service-survey.html'] },
       { key: 'cm',          label: '감리',                 PAGES: ['service-cm.html'] },
       { key: 'water',       label: '상수도',               PAGES: ['service-utility.html'] },
-      { key: 'etc',         label: '기타·잘 모르겠음',     PAGES: [] },
+      { key: 'etc',         label: '그 밖의 모든 문의',    PAGES: [] },
     ],
   },
 

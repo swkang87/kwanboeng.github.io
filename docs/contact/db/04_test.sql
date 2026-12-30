@@ -7,7 +7,7 @@ begin
     foreach cmd in array array['select 1 from public.contact_inquiries', 'select 1 from public.contact_settings',
       'insert into public.contact_inquiries(client_id) values (gen_random_uuid())', 'update public.contact_inquiries set name = ''x''',
       'delete from public.contact_inquiries', 'select public.contact_submit(''{}'', ''x'')', 'select * from public.contact_mail_claim(1)',
-      'select public.contact_mail_tick()', 'select public.contact_purge()'] loop
+      'select * from public.contact_files_due(1)', 'select public.contact_mail_tick()', 'select public.contact_purge()'] loop
       ok := false;
       begin execute format('set local role %I', rl); execute cmd; exception when insufficient_privilege then ok := true; end;
       reset role;
@@ -48,5 +48,25 @@ begin
   update public.contact_inquiries set created_at = now() - interval '366 days' where client_id = v;
   perform public.contact_purge();
   if not exists (select 1 from public.contact_inquiries where client_id = v) then pass := pass + 1; else fail := fail + 1; res := res || ' purge'; end if;
+  -- 첨부: 기다림 → 5분 전에는 안 집힘 → 다시 누르면 목록만 바뀜 → 올라오면 집힘 → 7일 뒤 지울 대상 → 지운 뒤에만 행 삭제
+  update public.contact_settings set enabled = true, daily_cap = 50, file_cap_mb = 1;
+  update public.contact_inquiries set mail_status = 'sent', sent_at = now() - interval '2 days', files_state = 'none', created_at = now() - interval '2 days';
+  v := gen_random_uuid();
+  r := public.contact_submit(base || jsonb_build_object('client_id', v, 'files', '[{"name":"a.jpg","path":"x/0.jpg","size":600000}]'::jsonb), 'F');
+  if r ->> 'files_state' = 'wait' and (select count(*) from public.contact_mail_claim(5)) = 0 then pass := pass + 1; else fail := fail + 1; res := res || ' filewait'; end if;
+  if public.contact_submit(base || jsonb_build_object('client_id', gen_random_uuid(), 'files', '[{"name":"b.jpg","path":"y/0.jpg","size":600000}]'::jsonb), 'F') ->> 'status' = 'files' then pass := pass + 1; else fail := fail + 1; res := res || ' filecap'; end if;
+  perform public.contact_submit(base || jsonb_build_object('client_id', v, 'files', '[{"name":"c.jpg","path":"x/0.jpg","size":5}]'::jsonb), 'F');
+  if (select files -> 0 ->> 'name' from public.contact_inquiries where client_id = v) = 'c.jpg' then pass := pass + 1; else fail := fail + 1; res := res || ' fileagain'; end if;
+  update public.contact_inquiries set files_state = 'held', next_try_at = now() where client_id = v;
+  if (select count(*) from public.contact_mail_claim(5)) = 1 then pass := pass + 1; else fail := fail + 1; res := res || ' fileclaim'; end if;
+  update public.contact_inquiries set mail_status = 'sent', sent_at = now() - interval '6 days' where client_id = v;
+  if (select count(*) from public.contact_files_due()) = 0 then pass := pass + 1; else fail := fail + 1; res := res || ' fileearly'; end if;
+  update public.contact_inquiries set sent_at = now() - interval '8 days' where client_id = v;
+  if (select count(*) from public.contact_files_due()) = 1 and public.contact_mail_tick() is not null then pass := pass + 1; else fail := fail + 1; res := res || ' filedue'; end if;
+  update public.contact_inquiries set created_at = now() - interval '366 days' where client_id = v; perform public.contact_purge();
+  ok := exists (select 1 from public.contact_inquiries where client_id = v);
+  update public.contact_inquiries set files_state = 'gone' where client_id = v; perform public.contact_purge();
+  if ok and not exists (select 1 from public.contact_inquiries where client_id = v) then pass := pass + 1; else fail := fail + 1; res := res || ' filepurge'; end if;
+  if (select not public from storage.buckets where id = 'contact-files') then pass := pass + 1; else fail := fail + 1; res := res || ' bucket'; end if;
   raise exception 'CONTACT pass=% fail=% %', pass, fail, res;
 end $t$;
