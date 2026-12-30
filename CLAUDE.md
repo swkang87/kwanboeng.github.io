@@ -108,11 +108,12 @@
   - 셋째 자리(2.0.**x**): 오류 수정 · 작은 화면 정리
   - 둘째 자리(2.**x**.0): 새 기능 · 새 화면 · 새 권한 키
   - 첫째 자리(**x**.0.0): 구조가 크게 바뀔 때만 — **승우 결정**(멈춤 조건)
-- **claude/erp-3.0.0 — 3.0.0 준비 브랜치(release/3.0.0-home · 프로젝트 대화 · 발주처 약칭을 합친 것). 실장 확인 전 main 병합·푸시 금지** (2026-12-29)
+- claude/erp-3.0.0 — 3.0.0 준비 브랜치, main 병합 끝(2026-12-30). 전 직원 공개 = 3.3.0(2026-12-31)
 - **두 줄 체계(2026-12-14~)**: **웹 화면 v2.x** = 위 `APP_VERSION`(sysbar.js — 화면 코드), **ERP 셸 v3.x** = `erp.html` 맨 위 `ERP_SHELL_VERSION`(관보ERP 앱이 여는 셸 — 텍스트 트리·나의메뉴·화면 탭).
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 3.3.0 · 2026-12-31 · **전 직원 공개(시범판, 승우 결정)** — config CHAT.ENABLED true · CHAT.ATTACH false(글만) · OFFICE_VIEW.STAGE 'all' · HOME_DASHBOARD.STAGE 'all'(ENABLED false 그대로). DB 변경 없음. 메뉴 이름 「메인메뉴」 → 「홈」(왼쪽 메뉴·앱 탭·권한 탭 그룹). 대화 알림은 관리자가 직원관리를 열 때 app_settings.chat 로 복사된 뒤부터 나감. 되돌리기 = 이 커밋 revert + 버전 올림 + 관리자가 직원관리 열기
   - 3.2.0 · 셸 3.2.0 · 2026-12-31 · 즐겨찾기(나의메뉴) 별표 — 앱 「전체메뉴」의 접힌 상위 메뉴에 하위 즐겨찾기 수(★2), 웹·휴대폰 왼쪽 메뉴에도 ★(보기만, 등록·해제는 앱) · sysbar `loadFavorites`(user_prefs `erp.favorites` = `Sysbar.FAV_KEY`, 이 창 1분 캐시 · 볼 수 있는 메뉴만 셈) · DB 변경 없음. 시험 = docs/release-3.0.0/shell_test.js 「즐겨찾기 별표」
   - 3.1.3 · 2026-12-31 · 홈 「오늘 사무실」 — 세 팀 구역 폭 맞춤 · 회의실 의자 6개 · 사장실 소파 · 통로 탁자 · 빈자리 의자는 책상 안으로(배치 seats[].emptyChair false = 빈자리면 의자 없음). 배치 = docs/office-view/db/12 · 되돌리기 13
   - 3.1.2 · 2026-12-31 · 첫 화면에서 새 홈(home-dashboard — 날씨·일정·투표 등 카드) 끔(config HOME_DASHBOARD.ENABLED false, 승우 결정) — 「오늘 사무실」 · 공지 · 통합 달력만. 모듈 파일·투표 등 DB 는 남겨 둠
@@ -386,7 +387,7 @@
 - 시험: 헤드리스(가짜 DB · 앱 흉내) 44/44 `security-fix/erp_shell/ui_test/`(트리 = 웹 왼쪽 메뉴 표 caps/tree_*.md 관리자 37 · 직원 24 · 협력업체 10줄 같음), 웹 회귀 home·project·leave × 관리자·직원 × 1440·390 = DOM 같음(`web_before`·`web_after`), 실제 앱 창(KB시험ERP 1.5.0)에서 erp.html 로그인 화면 확인.
   백업 `backup/*_20261214.*` · 저장소 밖 `kbsys/backup/desktop_1.4.10/`. 보고서 `security-fix/report_latest.md`.
 
-### 프로젝트 대화 1차 — 용역마다 대화방 + NAS 파일 링크 (2026-12-12, **3.0.0 에 공개 — 지금은 숨김**, sysbar.js `?v=2026121201`, 작업 브랜치 `claude/beautiful-volta-l4zdje`)
+### 프로젝트 대화 1차 — 용역마다 대화방 + NAS 파일 링크 (2026-12-12, **3.3.0(2026-12-31)에 전 직원 공개, 첨부는 끔**, sysbar.js `?v=2026121201`, 작업 브랜치 `claude/beautiful-volta-l4zdje`)
 - **방 = 공정관리 용역 하나**(방 표 없음 — 용역이 있으면 방). 직원 전체 공개(협력업체·비활성 불가). 참여자 = `projects.pm_id` + `project_members`(협력업체 역할 제외).
   **참여자가 아닌 직원이 글을 쓰면 저장 트리거가 참여인원에 역할 `'chat'`(config `CHAT.MEMBER_ROLE_LABEL` 「대화 참여」)으로 넣는다 — 권한 없음**(위 권한 원칙). 화면에서 참여인원으로 담당·권한을 정할 때는
   project.html `isWorkMember(m)` / DB `role <> 'chat'`(수금관리 기여율 입력 목록·주간보고 담당자 묶음·주간보고 입력 단추가 이미 그렇게 함). 배정·PM 지정은 'chat' 행의 역할을 바꾼다(`addMemberRow` · `ensurePmMember`).

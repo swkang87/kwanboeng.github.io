@@ -254,7 +254,7 @@ var APP_CONFIG = {
   //   ENABLED = 왼쪽 메뉴·대화 탭·안 읽은 숫자를 보일지. 3.0.0 공개 때 true. false 면 관리자만 chat.html 을 주소로 열어 미리 본다.
   //   관리자가 직원관리 화면을 열면 DB app_settings.chat 으로 복사된다: enabled · push(= ENABLED 이고 PUSH) · preview · due_days.
   CHAT: {
-    ENABLED:           true, 
+    ENABLED:           true,
     PUSH:              true,           // 공개 뒤 휴대폰 앱 알림을 보낼지(ENABLED 가 false 면 늘 보내지 않음)
     PUSH_PREVIEW:      true,           // 알림에 글 앞부분을 보일지(false = 「○○ 님의 새 메시지」만 — 휴대폰 잠금 화면에 보이므로)
     MENU_LABEL:        '프로젝트 대화',

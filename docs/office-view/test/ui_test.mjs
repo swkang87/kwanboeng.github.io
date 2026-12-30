@@ -67,7 +67,7 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
     await rt.fulfill({ status: 200, body: JSON.stringify(body), contentType: 'application/json', headers: H }).catch(() => {})
   })
   // 켜지 않은 곳(PC 웹·휴대폰)도 시험하려고 SHOW_ON 만 바꿔 준다. showOn: null = config.js 그대로
-  if (showOn) await ctx.route('**/config.js*', (rt) => rt.fulfill({ body: cfg.replace(/SHOW_ON:\s*\[[^\]]*\]/, `SHOW_ON: [${showOn}]`).replace(/STAGE:(\s*)'manage'/, `STAGE:$1'${stage}'`), contentType: 'text/javascript; charset=utf-8' }))
+  if (showOn) await ctx.route('**/config.js*', (rt) => rt.fulfill({ body: cfg.replace(/SHOW_ON:\s*\[[^\]]*\]/, `SHOW_ON: [${showOn}]`).replace(/STAGE:(\s*)'(?:manage|all)'/, `STAGE:$1'${stage}'`), contentType: 'text/javascript; charset=utf-8' }))
   ctx.setDefaultTimeout(8000)
   const page = await ctx.newPage()
   page.on('pageerror', (e) => s.errs.push(String(e)))

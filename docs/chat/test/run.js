@@ -67,7 +67,7 @@ async function open(browser, o) {
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
-  const cfg = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8').replace(/ENABLED:\s+false,(\s+PUSH:)/, 'ENABLED:           ' + (o.enabled ? 'true' : 'false') + ',$1');
+  const cfg = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8').replace(/ENABLED:\s+(?:true|false),(\s+PUSH:)/, 'ENABLED:           ' + (o.enabled ? 'true' : 'false') + ',$1').replace(/ATTACH:(\s+)false/, 'ATTACH:$1true');
   await page.route('**/*', async route => {
     const url = route.request().url();
     if (url.startsWith(BASE)) {
