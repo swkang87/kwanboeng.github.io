@@ -26,6 +26,7 @@
   "contact": {
     "telephone": "051-853-2633",
     "fax": "051-853-4893",
+    "form": "/contact.html",
     "emails": [
       { "address": "kwanboeng@naver.com", "label": "설계" },
       { "address": "kwanboacc@naver.com", "label": "계약" }
@@ -241,6 +242,24 @@
       "checkedNote": "법령은 바뀔 수 있으므로 계약 전에 현행 기준을 다시 확인해야 합니다.",
       "parent": "service-design.html",
       "priority": 0.8
+    },
+    {
+      "path": "/contact.html",
+      "file": "contact.html",
+      "type": "page",
+      "pageName": "문의하기",
+      "title": "문의하기 | 개발행위허가·지하안전평가·토목설계 상담 | (주)관보종합기술단",
+      "description": "개발행위허가, 지하안전평가, 토목설계, 옹벽 보수보강 설계, 측량, 감리 등 토지·건축·토목에 관한 일은 무엇이든 온라인으로 편하게 문의하세요.",
+      "priority": 0.7
+    },
+    {
+      "path": "/privacy.html",
+      "file": "privacy.html",
+      "type": "page",
+      "pageName": "개인정보 처리방침",
+      "title": "개인정보 처리방침 | (주)관보종합기술단",
+      "description": "(주)관보종합기술단 홈페이지 문의하기에서 받는 개인정보의 항목, 목적, 보관 기간, 국외 이전, 권리 행사 방법을 안내합니다.",
+      "priority": 0.1
     },
     {
       "path": "/videos/",

@@ -25,7 +25,7 @@ const FAKE = FAKE0.replace("'chat_prefs'].forEach", "'chat_prefs', 'office_layou
   home_me: function () { return { id: ME, name: meRow().name, team: '관리팀', isAdminTeam: true }; },
   home_today: function () { return { date: '${D}', staff: SEED.staff, nextChange: null }; },`);
 if (!/home_polls/.test(FAKE) || !/SEED\.weather/.test(FAKE) || !/'company_events'\]/.test(FAKE)) throw new Error('가짜 서버에 홈 함수를 넣지 못함');
-function seed(perms, role) {
+function seed(perms, role, favs) {
   return { me: U(1), perms, staff,
     users: NAME.map((n, i) => ({ id: U(i + 1), name: n, role: i ? 'employee' : (role || 'employee'), team_id: 't' + (i >> 1), auth_id: 'auth-' + i })),
     projects: [{ id: P(1), name: '○○ 도로 실시설계', mgmt_no: '26-101', client_short: '○○시', status: '진행중', category: '관급', pm_id: U(2) }, { id: P(2), name: '△△ 하수도 정비', mgmt_no: '26-201', status: '진행중', category: '관급', pm_id: U(3) }],
@@ -33,7 +33,7 @@ function seed(perms, role) {
     chat_messages: [1, 2, 3].map(i => ({ id: 'c0000000-0000-4000-8000-00000000000' + i, project_id: P(1), author_id: U(2), author_name: NAME[1], kind: 'text', body: ['측량 성과 보고서 올렸습니다', '도면 검토 부탁드립니다', '내일 10시 현장 회의입니다'][i - 1], reply_to: null, mentions: [], attachments: [], created_at: `2026-12-28T0${i}:00:00.000000+00:00`, deleted: false })),
     chat_reads: [], chat_mutes: [], chat_prefs: [{ user_id: U(1), notice_ack_at: '2026-12-20T00:00:00+00:00' }],
     office_layouts: [{ id: 'L1', is_active: true, layout, updated_at: 'v1' }], company_events: [{ id: 'e1', title: '전 직원 회의', date: '2026-12-30', end_date: null, category: '일반' }],
-    weather: { label: '부산', updatedAt: D + 'T14:00:00+09:00', current: { temp: 6, sky: '맑음' }, hourly: [], error: null }, home_prefs: [], user_prefs: [],
+    weather: { label: '부산', updatedAt: D + 'T14:00:00+09:00', current: { temp: 6, sky: '맑음' }, hourly: [], error: null }, home_prefs: [], user_prefs: favs ? [{ user_id: U(1), key: 'erp.favorites', value: { items: favs } }] : [],
     notices: [{ id: 'n1', title: '연말 휴무 안내', content: '12월 31일은 오전 근무입니다.', author_name: NAME[1], created_at: '2026-12-28T01:00:00+00:00', important: true }], notice_reads: [],
   };
 }
@@ -42,7 +42,7 @@ let ok = 0, bad = 0;
 const T = (n, good, got) => { good ? ok++ : bad++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, attach = true, dash = false, tauri = true }) {
+async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, attach = true, dash = false, tauri = true, favs = null }) {
   const mobile = width < 500;
   const ctx = await br.newContext({ viewport: { width, height }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
   ctx.setDefaultTimeout(20000);
@@ -54,7 +54,7 @@ async function open(br, { file = 'erp.html', width = 1440, height = 900, perms =
   else cfg = cfg.replace(/ENABLED:\s+true,(\s+PUSH:)/, 'ENABLED: false,$1').replace(/STAGE:(\s*)'all'/g, "STAGE:$1'manage'");   // 공개 설정 브랜치에서도 공개 전 모습을 시험
   cfg = cfg.replace(/ATTACH:(\s+)(true|false),/, 'ATTACH:$1' + attach + ',');
   cfg = cfg.replace(/(HOME_DASHBOARD: \{\s+ENABLED:\s*)(true|false)/, '$1' + dash);   // 새 홈은 꺼 둠(2026-12-31) — 다시 켤 때를 위해 dash:true 로도 시험
-  const sd = seed(perms, role);
+  const sd = seed(perms, role, favs);
   await page.route('**/*', async r => {
     const url = r.request().url();
     if (url.startsWith(BASE)) {
@@ -203,6 +203,55 @@ const tests = {
     await h.waitForSelector('text=통합 달력'); await s.page.waitForSelector('.et-row:has-text("연차관리")'); await sleep(500);
     T(n + ': 새 홈 · 대화 메뉴 안 보임', await h.locator('#home-dash,.ov').count() === 0 && await s.page.locator('.et-row:has-text("프로젝트 대화")').count() === 0);
     T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '즐겨찾기 별표'(br) {
+    const FAVS = ['chat', 'project/mine', 'project/weekly', 'leave', 'leave/apply', 'me/payslip', 'admin/pf', 'admin/sy', 'worklog/none'];
+    const perms = { staff: true, perf: true };   // 시스템(sy) 권한 없음 — 별표 수에서 빠져야 함
+    const star = (pg, root, l, q) => pg.evaluate(([root, l, q]) => { const r = [...document.querySelectorAll(root)].find(x => [...x.querySelectorAll('span')].some(y => y.textContent === l)); if (!r) return 'no-row'; return [...r.querySelectorAll(q)].map(x => x.textContent).join(' '); }, [root, l, q]);
+    const app = async () => {
+      const s = await open(br, { favs: FAVS, perms }), n = '별표 · 앱', w = l => star(s.page, '.et-row', l, '.et-favn,.et-star.fav');
+      await s.page.waitForSelector('.et-favn');
+      const got = [await w('공정관리'), await w('프로젝트 대화'), await w('연차관리'), await w('업무관리'), await w('내 정보관리')];
+      T(n + ': 접힌 상위 = 하위 개수', JSON.stringify(got) === JSON.stringify(['★2', '★', '★1 ★', '', '★1']), got);
+      T(n + ': 관리포털 = 볼 수 있는 하위만', /^★1$/.test(await w('관리포털')), await w('관리포털'));
+      await s.shot('star_app_closed');
+      await s.page.locator('.et-row.top:has-text("공정관리")').click();
+      T(n + ': 펼치면 개수 대신 항목에', (await w('공정관리')) === '' && (await w('내 프로젝트')) === '★' && (await w('월간달력')) === '');
+      const row = s.page.locator('.et-row.sub:has-text("월간달력")'); await row.hover(); await row.locator('.et-star').click();
+      await s.page.locator('.et-row.top:has-text("공정관리")').click();
+      T(n + ': 새로 등록하면 바로 개수에', (await w('공정관리')) === '★3', await w('공정관리'));
+      await s.page.click('button[role=tab]:has-text("나의메뉴")');
+      T(n + ': 나의메뉴에는 개수 없음', await s.page.locator('.et-favn').count() === 0);
+      const h = await s.frame('home.html');
+      T(n + ': 탭 안 화면은 즐겨찾기를 읽지 않음', await h.evaluate(() => sessionStorage.getItem('kwanbo_favorites')) === null);
+      T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+    };
+    const web = async (n, opt, mobile) => {
+      const s = await open(br, Object.assign({ file: 'home.html', tauri: false, favs: FAVS, perms }, opt)), w = l => star(s.page, '#sys-side .sys-side-b', l, '.sys-side-star');
+      if (mobile) await s.page.locator('.sys-mtop button, .sys-mbar button, button[aria-label*="메뉴"]').first().click();
+      await s.page.waitForSelector('#sys-side .sys-side-star'); await sleep(500);
+      const got = [await w('공정관리'), await w('프로젝트 대화'), await w('연차관리'), await w('업무관리'), await w('내 정보관리'), await w('관리포털')];
+      T(n + ': 접힌 상위 = 하위 개수', JSON.stringify(got) === JSON.stringify(['★2', '★', '★ ★1', '', '★1', '★1']), got);
+      await s.shot('star_' + (mobile ? 'mobile' : 'web') + '_closed');
+      await s.page.locator('#sys-side .sys-side-b:has-text("공정관리")').click(); await s.page.locator('#sys-side .sys-side-b:has-text("관리포털")').click(); await sleep(200);
+      T(n + ': 펼치면 항목에', (await w('공정관리')) === '' && (await w('내 프로젝트')) === '★' && (await w('월간달력')) === '' && (await w('수금관리')) === '★');
+      const bad = await s.page.evaluate(() => [...document.querySelectorAll('#sys-side .sys-side-b')].filter(b => b.scrollWidth > b.clientWidth || [...b.children].some(c => c.tagName === 'SPAN' && !/chev/.test(c.className) && c.getBoundingClientRect().height > 26)).map(b => b.textContent));
+      T(n + ': 줄바꿈 · 넘침 0', !bad.length, bad);
+      await s.shot('star_' + (mobile ? 'mobile' : 'web') + '_open');
+      T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+    };
+    const none = async (n, opt) => {
+      const s = await open(br, Object.assign({ file: 'home.html', tauri: false }, opt)); await s.page.waitForSelector('#sys-side .sys-side-b'); await sleep(700);
+      T(n + ': 별표 없음', await s.page.locator('.sys-side-star').count() === 0);
+      T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+    };
+    const con = async () => {
+      const s = await open(br, { file: 'me.html', tauri: false, role: 'contractor', favs: ['project/mine', 'me/payslip', 'leave/apply'] }), n = '별표 · 협력업체';
+      await s.page.waitForSelector('#sys-side .sys-side-star'); await sleep(300);
+      const l = await s.page.evaluate(() => [...document.querySelectorAll('.sys-side-star')].map(x => x.parentNode.textContent));
+      T(n + ': 열 수 있는 메뉴에만', JSON.stringify(l) === JSON.stringify(['공정관리★1']), l); await s.ctx.close();
+    };
+    await Promise.all([app(), web('별표 · PC 웹', {}, false), web('별표 · 휴대폰', { width: 390, height: 844 }, true), none('별표 · 즐겨찾기 없는 사람', {}), con()]);
   },
 };
 (async () => {

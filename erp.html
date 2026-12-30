@@ -8,7 +8,7 @@
 <script>
 // ── ERP 셸 버전 (2026-12-14~) — 웹 화면 버전(sysbar.js APP_VERSION, v2.x)과 따로 가는 제품 값. 셸 파일 맨 위 이 한 곳.
 //   올리는 규칙은 CLAUDE.md 「버전」(웹 v2.x / ERP 셸 v3.x 두 줄). 회사 값이 아니므로 config.js 에 두지 않는다.
-window.ERP_SHELL_VERSION = '3.1.0';
+window.ERP_SHELL_VERSION = '3.2.0';
 // 탭 안 화면(sysbar.js)이 「ERP 셸 안 iframe」인지 판정하는 표시(embed 모드). 보안 경계 아님 — 화면 모양만.
 window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 </script>
@@ -18,7 +18,7 @@ window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 html, body, #root, button, input, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026123102"></script>
+<script src="sysbar.js?v=2026123103"></script>
 <script>
 // ERP 셸은 관보ERP 앱 안에서만 쓴다. 웹 브라우저로 들어오면 지금 화면(v2)으로 — 웹 사용자 화면은 바뀌지 않는다.
 if (!(window.Sysbar && Sysbar.isDesktopApp())) location.replace((window.APP_CONFIG && APP_CONFIG.HOME_URL) || 'home.html');
@@ -89,6 +89,7 @@ body{background:#f1f5f9;color:#0f172a;font-size:13px;}
 .et-star{margin-left:4px;width:16px;height:16px;border:none;background:transparent;color:var(--erp-nav-dim);font-size:12px;line-height:16px;cursor:pointer;visibility:hidden;padding:0;}
 .et-row:hover .et-star,.et-star.fav{visibility:visible;}
 .et-star.fav{color:#fbbf24;}
+.et-favn{margin-left:4px;flex-shrink:0;color:#fbbf24;font-size:11px;font-weight:700;}
 .et-mv{width:16px;height:16px;border:none;background:transparent;color:var(--erp-nav-dim);font-size:10px;cursor:pointer;padding:0;visibility:hidden;}
 .et-row:hover .et-mv{visibility:visible;}
 .et-mv:disabled{opacity:.25;cursor:default;}
@@ -175,7 +176,7 @@ const PREFIX = CFG.SESSION_PREFIX || 'kwanbo';
 const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
 const MAX_TABS = 10;                                  // 홈 포함 최대 탭 수
 const FRAME_MIN_W = (Number(CFG.MOBILE_MAX_WIDTH) || 768) + 1;   // 탭 안 화면 최소 폭(px) — 이보다 좁으면 휴대폰 모양이 되므로
-const FAV_KEY = 'erp.favorites';                      // user_prefs.key
+const FAV_KEY = Sysbar.FAV_KEY;                       // user_prefs.key
 const OPEN_KEY = PREFIX + '_erp_tree_open';           // 펼친 상위 메뉴 키 배열
 const OFF_KEY = PREFIX + '_erp_side_off';             // 메뉴 접기(완전히 숨김)
 const MODE_KEY = PREFIX + '_erp_tree_mode';           // all | fav
@@ -629,11 +630,14 @@ function Shell({ user, onLogout }) {
   function parentRow(n, rows, label, extra) {
     const open = n.key === curMenu ? curClosed !== n.key : openKeys.indexOf(n.key) >= 0;
     const mb = menuBadge(n.key);
+    // 접혀서 안 보이는 하위 즐겨찾기 수(전체메뉴에서만 — 나의메뉴는 이미 즐겨찾기 목록)
+    const favN = (open || extra || n.disabled) ? 0 : n.subs.filter(s => !s.disabled && favs.indexOf(s.id) >= 0).length;
     rows.push(
       <div key={n.id} className={'et-row top' + (n.disabled ? ' dis' : '')} role="treeitem" aria-expanded={n.disabled ? undefined : (open ? 'true' : 'false')}
         onClick={() => { if (n.disabled) { blocked(); return; } toggleOpen(n.key); }} title={label || n.label}>
         {n.disabled ? <span className="et-chev"></span> : <span className={'et-pm' + (open ? ' open' : '')} aria-hidden="true"></span>}
         <span className="et-lab">{label || n.label}</span>
+        {favN > 0 && <span className="et-favn" title={'하위 즐겨찾기 ' + favN + '개'}>{'★' + favN}</span>}
         {mb > 0 && <span className="et-badge">{mb}</span>}
         {extra}
         {star(n)}

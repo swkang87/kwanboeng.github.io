@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.1.3';
+  var APP_VERSION = '3.2.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -363,8 +363,9 @@
   var VIEW_KEY  = _prefix + '_view_as';
   function _ssGet(k) { try { var v = sessionStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e) { return null; } }
   function _ssSet(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch(e) {} }
+  var FAV_CACHE = _prefix + '_favorites';   // 나의메뉴(즐겨찾기) 항목 — 아래 loadFavorites
   var APPR_KEY  = _prefix + '_approvals';   // 연차 결재 대기 건수(my_pending_approvals) — 아래 loadApprovals
-  function clearPerms() { _ssSet(PERMS_KEY, null); _ssSet(VIEW_KEY, null); _ssSet(APPR_KEY, null); _ssSet(_prefix + '_chat_unread', null); }
+  function clearPerms() { _ssSet(PERMS_KEY, null); _ssSet(VIEW_KEY, null); _ssSet(APPR_KEY, null); _ssSet(_prefix + '_chat_unread', null); _ssSet(FAV_CACHE, null); }
   function _me() { try { return Auth.getSession(); } catch(e) { return null; } }
   function _realPerms() {
     var c = _ssGet(PERMS_KEY), u = _me();
@@ -485,6 +486,31 @@
     return p;
   }
   function refreshApprovals(sbClient) { return loadApprovals(sbClient, true); }
+
+  // ── 나의메뉴(즐겨찾기) 별표 — 웹·휴대폰 왼쪽 메뉴 (3.2.0) ──
+  //   등록·해제는 ERP 셸(erp.html)에서만, 여기서는 읽어서 ★ 만 보인다. 저장 = DB user_prefs(본인 행) key FAV_KEY, value {items:['메뉴키' | '메뉴키/하위키']}.
+  //   이 창 sessionStorage 1분 캐시, 바뀌면 'sys-favorites' 이벤트.
+  var FAV_KEY = 'erp.favorites';
+  var FAV_TTL = 60000;
+  function favorites() {
+    var c = _ssGet(FAV_CACHE), u = _me();
+    return (c && u && c.uid === u.id && Array.isArray(c.items)) ? c.items : [];
+  }
+  function loadFavorites(sbClient) {
+    var u = _me();
+    if (!sbClient || !u) return Promise.resolve(favorites());
+    var c = _ssGet(FAV_CACHE);
+    if (c && c.uid === u.id && (Date.now() - c.at) < FAV_TTL) return Promise.resolve(favorites());
+    return sbClient.from('user_prefs').select('value').eq('user_id', u.id).eq('key', FAV_KEY).maybeSingle().then(function(r) {
+      if (r.error) { logError(r.error, '나의메뉴 불러오기'); return favorites(); }
+      var now = _me();
+      if (!now || now.id !== u.id) return favorites();   // 응답 사이 로그아웃·만료 — 쓰지 않는다
+      var v = r.data && r.data.value && r.data.value.items;
+      _ssSet(FAV_CACHE, { uid: u.id, at: Date.now(), items: Array.isArray(v) ? v.filter(function(x) { return typeof x === 'string'; }) : [] });
+      try { global.dispatchEvent(new Event('sys-favorites')); } catch(e) {}
+      return favorites();
+    }, function(err) { logError(err, '나의메뉴 불러오기'); return favorites(); });
+  }
 
   // ── 프로젝트 대화 (2026-12-12) — 켜짐 판정 · 안 읽은 수 ──
   //   켜짐 = config CHAT.ENABLED(3.0.0 공개 때 true). 쓸 수 있는 사람 = 직원(협력업체 제외 — DB 는 활성 직원만 통과시킨다).
@@ -1995,6 +2021,8 @@
       '.sys-side-b[aria-expanded="true"] .sys-side-chev{transform:rotate(90deg);}' +
       '.sys-side-wait{padding:7px 10px;font-size:12px;color:#64748b;}' +
       '.sys-side-b .sys-side-badge + .sys-side-chev{margin-left:6px;}' +
+      '.sys-side-star{margin-left:auto;margin-right:-4px;flex-shrink:0;color:#fbbf24;font-size:12px;font-weight:700;line-height:16px;white-space:nowrap;}' +
+      '.sys-side-b .sys-side-star ~ .sys-side-badge,.sys-side-b .sys-side-star ~ .sys-side-chev{margin-left:0;}' +
       '.sys-side-badge{margin-left:auto;background:#ef4444;color:#fff;border-radius:10px;padding:0 6px;font-size:10px;font-weight:700;line-height:16px;}' +
       '.sys-side-foot{padding:12px 12px 14px;border-top:1px solid rgba(255,255,255,.07);}' +
       '.sys-side-view{padding:0 4px 10px;}' +
@@ -3000,6 +3028,22 @@
         loadChatUnread(sbClient);
         return function() { global.removeEventListener('sys-chat', onChat); };
       }, [user ? user.id : null]);
+      // ── 나의메뉴(즐겨찾기) 별표: 앱에서 등록한 것을 보이기만 한다. 셸 탭 안(embed)은 이 메뉴가 숨어 있으므로 읽지 않음 ──
+      var favTick = React.useState(0);
+      React.useEffect(function() {
+        if (!user || !sbClient || EMBED) return;
+        function onFav() { favTick[1](function(x) { return x + 1; }); }
+        global.addEventListener('sys-favorites', onFav);
+        loadFavorites(sbClient);
+        return function() { global.removeEventListener('sys-favorites', onFav); };
+      }, [user ? user.id : null]);
+      var favs = (user && !EMBED) ? favorites() : [];
+      // 줄 끝 별표: on = 그 항목이 즐겨찾기, n = 접혀서 안 보이는 하위 즐겨찾기 수
+      function favStar(on, n) {
+        if (!on && !n) return null;
+        var tip = [on ? '즐겨찾기' : '', n ? '하위 즐겨찾기 ' + n + '개' : ''].filter(Boolean).join(' · ');
+        return e('span', {key:'f', className:'sys-side-star', title:tip, 'aria-label':tip}, (on ? '★' : '') + (on && n ? ' ' : '') + (n ? '★' + n : ''));
+      }
       var chatCnt = (user && chatAccess(user)) ? chatUnread() : null;
       var chatTotal = chatCnt && chatCnt.total > 0 ? chatCnt.total : 0;
       function menuBadge(key) {
@@ -3133,11 +3177,12 @@
 
       // 하위 항목 하나. href 가 있으면 다른 화면으로(링크 — 화면 탭이면 page.html#탭키), 없으면 같은 화면 안 탭 전환(onSubChange)
       //   guard = 고정 링크(내 정보관리 하위)만 협력업체 판정. 화면 탭은 sectionTabs 가 이미 직급별로 거른 것
-      function subItem(s, on, guard) {
+      function subItem(s, on, guard, menuKey) {
         var inner = [
           (s.svg && SIDE_ICONS[s.svg]) ? sideIcon(React, s.svg, 16) : e('span', {key:'i', className:'sys-side-dot', 'aria-hidden':'true'}),
           e('span', {key:'l'}, s.label)
         ];
+        if (!(guard && contractor && !contractorOk(s.key))) inner.push(favStar(favs.indexOf(menuKey + '/' + s.key) >= 0, 0));
         if (s.badge > 0) inner.push(e('span', {key:'b', className:'sys-side-badge'}, s.badge));
         if (guard && contractor && !contractorOk(s.key))
           return e('div', {key:s.key, className:'sys-side-b disabled', onClick:afterClose(onDisabled)}, inner);
@@ -3148,6 +3193,15 @@
         // 선택된 탭도 누를 수 있다(공정관리 상세보기 → 목록 등)
         return e('button', {key:s.key, type:'button', className:'sys-side-b' + (on ? ' on' : ''), 'aria-current': on ? 'page' : undefined,
           onClick:afterClose(function() { if (onSubChange) onSubChange(s.key); })}, inner);
+      }
+
+      // 접힌 상위 메뉴 아래 즐겨찾기 수 — 볼 수 있는 하위만(권한을 다시 읽기 전에는 0)
+      function favSubCount(m, kind) {
+        if (!favs.length || (kind !== 'fixed' && !permsLoaded)) return 0;
+        var list = kind === 'admin' ? PORTAL_PAGES.filter(function(pg) { return can(pg.need); })
+          : kind === 'fixed' ? m.subs.filter(function(x) { return !contractor || contractorOk(x.key); })
+          : sectionTabs(m.key, user);
+        return list.filter(function(x) { return favs.indexOf(m.key + '/' + x.key) >= 0; }).length;
       }
 
       // 상위 메뉴: 하위가 없으면(메인메뉴) 바로 이동, 하위가 있으면 누를 때 펼치기/접기만(지금 화면의 메뉴는 항상 펼침)
@@ -3167,6 +3221,7 @@
         }
         if (!kind) {
           var pbadge = menuBadge(m.key);
+          inner.push(favStar(favs.indexOf(m.key) >= 0, 0));
           if (pbadge) inner.push(e('span', {key:'b', className:'sys-side-badge', title: m.chat ? '안 읽은 대화' + (chatCnt && chatCnt.mentions ? ' · 나를 부른 글 ' + chatCnt.mentions : '') : ''}, pbadge > 99 ? '99+' : pbadge));
           sideItems.push(isCur ? e('div', {key:m.key, className:'sys-side-b on', 'aria-current':'page'}, inner)
                                : e('a', {key:m.key, href:m.url, className:'sys-side-b'}, inner));
@@ -3175,6 +3230,7 @@
         var open = isCur ? !curClosed : openKeys.indexOf(m.key) >= 0;
         var subId = 'sys-side-sub-' + m.key;
         var mbadge = menuBadge(m.key);
+        inner.push(favStar(favs.indexOf(m.key) >= 0, open ? 0 : favSubCount(m, kind)));
         if (mbadge) inner.push(e('span', {key:'b', className:'sys-side-badge', title: m.key === 'docs' ? '공문 확정 대기·알림' : '결재 대기'}, mbadge));
         inner.push(e('span', {key:'c', className:'sys-side-chev', 'aria-hidden':'true'}, sideIcon(React, 'chevR', 14)));
         sideItems.push(e('button', {key:m.key, type:'button', 'aria-expanded': open ? 'true' : 'false', 'aria-controls':subId,
@@ -3208,7 +3264,7 @@
         }
         sideItems.push(e('div', {key:m.key + '-sub', id:subId, className:'sys-side-sub' + (m.key === 'admin' ? ' adm' : '')},
           wait ? e('div', {className:'sys-side-wait'}, '불러오는 중…')
-               : subs.map(function(s) { return subItem(s, s.key === subOn, kind === 'fixed'); })
+               : subs.map(function(s) { return subItem(s, s.key === subOn, kind === 'fixed', m.key); })
         ));
       });
 
@@ -3949,6 +4005,7 @@
     chatPreview:      chatPreview,
     chatAccess:       chatAccess,
     chatLabel:        chatLabel,
+    FAV_KEY:          FAV_KEY,         // 나의메뉴(즐겨찾기) user_prefs.key — 셸도 이 값을 쓴다
     loadChatUnread:   loadChatUnread,
     refreshChatUnread: refreshChatUnread,
     chatUnread:       chatUnread,
