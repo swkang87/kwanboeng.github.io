@@ -246,6 +246,24 @@ var APP_CONFIG = {
     EXTERNAL_COLOR:       '#64748b',                      // PM 배지 색(직원 색이 없을 때 쓰는 회색 기본색)
   },
 
+  // ── 진행현황(용역별) · 직원 타임라인 (timeline-ui.js · timeline.html, 2026-12-31) ──
+  //   직원은 「프로젝트 대화」에만 쓰고, 여기서는 그 글과 정리된 기록을 날짜순으로 본다. DB = docs/timeline/sql.
+  //   KINDS 의 key 는 DB 저장값이라 바꾸지 말 것(이름 label 만 바꿈, 새 종류는 줄 추가).
+  TIMELINE: {
+    ENABLED:       true,
+    PROJECT_LABEL: '진행현황',
+    PERSON_LABEL:  '직원 타임라인',
+    RAW_LABEL:     '미정리',      // 아직 정리 전인 대화 글
+    RECHECK_LABEL: '다시 확인',   // 정리한 뒤 원래 글이 바뀐 줄
+    KINDS: [
+      { key: 'admin',  label: '행정' },
+      { key: 'meet',   label: '협의' },
+      { key: 'site',   label: '현장' },
+      { key: 'design', label: '설계' },
+      { key: 'report', label: '보고회' },
+    ],
+  },
+
   // ── 프로젝트 대화 (chat.html · 공정관리 프로젝트 상세 「대화」 탭, 2026-12-12) — 용역(공정관리 프로젝트)마다 대화방 하나 ──
   //   방은 직원 전체 공개(협력업체·비활성 계정 제외). 참여자 = PM + 참여인원. 참여자가 아닌 직원이 글을 쓰면 참여인원에
   //   역할 'chat'(MEMBER_ROLE_LABEL)으로 들어간다 — 이 역할은 「내 프로젝트」·주간보고 입력·프로젝트 수정 권한에 쓰지 않는다.

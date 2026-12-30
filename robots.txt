@@ -12,6 +12,7 @@ Disallow: /galpi/
 Disallow: /app/
 Disallow: /docs.html
 Disallow: /contrib.html
+Disallow: /timeline.html
 Disallow: /tools/
 Disallow: /offline.html
 

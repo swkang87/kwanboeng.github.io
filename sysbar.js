@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.3.0';
+  var APP_VERSION = '3.5.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -216,6 +216,9 @@
       // 내 용역(2026-12-09) — 용역별 기여도 입력(contrib.html, 다른 화면). 내부 직원 전체(협력업체 제외). 이름 = config CONTRIB.MENU_LABEL
       { key:'contrib',  label:((global.APP_CONFIG && global.APP_CONFIG.CONTRIB && global.APP_CONFIG.CONTRIB.MENU_LABEL) || '내 용역'), short:'용역', icon:'🧮', svg:'chart',
         url:'contrib.html', show:function(c) { return !c.contractor; } },
+      // 직원 타임라인(2026-12-31) — 직원마다 여러 용역에서 한 일(timeline.html, 다른 화면). 내부 직원 전체. 이름 = config TIMELINE.PERSON_LABEL
+      { key:'timeline', label:((global.APP_CONFIG && global.APP_CONFIG.TIMELINE && global.APP_CONFIG.TIMELINE.PERSON_LABEL) || '직원 타임라인'), short:'타임라인', icon:'📒', svg:'list',
+        url:'timeline.html', show:function(c) { return !c.contractor && !!(global.APP_CONFIG && global.APP_CONFIG.TIMELINE && global.APP_CONFIG.TIMELINE.ENABLED); } },
     ],
     // 서류작성(2026-11-30 상위 메뉴): 탭 키 = docs.html#키. 서류별 권한 키(DB has_perm 과 같은 키). 협력업체는 has_perm 이 늘 false.
     //   순서 = 공문 → 준공사진 → 착수계 → (계약서류 — 화면이 생기면 여기 추가, 권한 키 docs_contract 는 이미 있음)

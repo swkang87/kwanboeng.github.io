@@ -342,6 +342,6 @@
   "privatePaths": [
     "/erp.html", "/leave.html", "/project.html", "/worklog.html",
     "/admin-", "/payslip.html", "/import_weekly.html",
-    "/desktop/", "/galpi/", "/app/", "/docs.html", "/contrib.html", "/tools/", "/offline.html"
+    "/desktop/", "/galpi/", "/app/", "/docs.html", "/contrib.html", "/timeline.html", "/tools/", "/offline.html"
   ]
 }

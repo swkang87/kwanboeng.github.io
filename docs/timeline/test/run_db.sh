@@ -1,0 +1,14 @@
+#!/bin/bash
+# 로컬 Postgres 를 잠깐 띄워 SQL 을 시험한다(운영 DB 접속 없음). 사용: bash docs/timeline/test/run_db.sh
+set -e
+S="$(cd "$(dirname "$0")/../sql" && pwd)"; B=$(ls -d /usr/lib/postgresql/*/bin | tail -1); D=$(mktemp -d); P=55439
+cp "$S"/*.sql "$D"/; mkdir "$D/db"; RUN=""
+if [ "$(id -u)" = 0 ]; then chown -R postgres "$D"; RUN="runuser -u postgres --"; fi
+cd "$D"
+$RUN "$B/initdb" -D "$D/db" -A trust -U postgres --locale=C.UTF-8 -E UTF8 >/dev/null
+$RUN "$B/pg_ctl" -D "$D/db" -o "-p $P -k $D -c listen_addresses=''" -l "$D/log" -w start >/dev/null
+trap '$RUN "$B/pg_ctl" -D "$D/db" -m fast stop >/dev/null; rm -rf "$D"' EXIT
+Q="psql -h $D -p $P -U postgres -X -q -At -v ON_ERROR_STOP=1"
+$Q -f 04_local_stub.sql; $Q -f 02_apply.sql; $Q -f 04_test.sql | grep -v '^$'
+$Q -f 03_rollback.sql; echo "되돌린 뒤(0|0|0): $($Q -f 01_snapshot.sql)"
+$Q -f 02_apply.sql && echo "다시 적용 OK"
