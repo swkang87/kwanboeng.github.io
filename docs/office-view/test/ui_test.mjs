@@ -248,9 +248,9 @@ for (const [n, o] of [['PC 웹 · 권한 없는 직원', { width: 1440, perms: {
   const s = await open(o)
   T(`${n}: 안 보임 · 스크립트 안 부름 · 오류 0`, (await s.count('.ov')) === 0 && !(await s.f.locator('text=오늘 사무실').count()) && !s.js.length && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
 }
-for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width: 1440 }, false], ['휴대폰', { width: 390 }, false]]) {
+for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width: 1440 }, false], ['휴대폰', { width: 390 }, true], ['휴대폰 직원', { width: 360, perms: {}, role: 'employee' }, true], ['휴대폰 큰 화면', { width: 430, perms: {}, role: 'employee' }, true]]) {
   const s = await open({ ...o, showOn: null })
-  T(`지금 config 그대로 · ${n}: ${shown ? '보임' : '안 보임 · 스크립트 안 부름'}`, shown ? (await s.count('.ov-lb')) === 10 : !(await s.count('.ov')) && !s.js.some((u) => n === '휴대폰' ? u.includes('office-view') : true) && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
+  T(`지금 config 그대로 · ${n}: ${shown ? '보임' : '안 보임 · 스크립트 안 부름'}`, shown ? (o.width ? (await s.count('.ov-row')) === 11 && await s.f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth) && !s.errs.length : (await s.count('.ov-lb')) === 10) : !(await s.count('.ov')) && !s.js.some((u) => n === '휴대폰' ? u.includes('office-view') : true) && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
 }
 {
   const s = await open({ width: 1440, role: 'contractor' })
