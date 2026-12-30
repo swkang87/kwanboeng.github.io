@@ -42,7 +42,7 @@ let ok = 0, bad = 0;
 const T = (n, good, got) => { good ? ok++ : bad++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, tauri = true }) {
+async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, attach = true, tauri = true }) {
   const mobile = width < 500;
   const ctx = await br.newContext({ viewport: { width, height }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
   ctx.setDefaultTimeout(20000);
@@ -52,6 +52,7 @@ async function open(br, { file = 'erp.html', width = 1440, height = 900, perms =
   let cfg = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8');
   if (release) cfg = cfg.replace(/ENABLED:\s+false,(\s+PUSH:)/, 'ENABLED: true,$1').replace(/STAGE:(\s*)'manage'/g, "STAGE:$1'all'");   // 공개 때 바꿀 값
   else cfg = cfg.replace(/ENABLED:\s+true,(\s+PUSH:)/, 'ENABLED: false,$1').replace(/STAGE:(\s*)'all'/g, "STAGE:$1'manage'");   // 공개 설정 브랜치에서도 공개 전 모습을 시험
+  cfg = cfg.replace(/ATTACH:(\s+)(true|false),/, 'ATTACH:$1' + attach + ',');
   const sd = seed(perms, role);
   await page.route('**/*', async r => {
     const url = r.request().url();
@@ -166,6 +167,18 @@ const tests = {
     await s.page.waitForSelector('text=통합 달력'); await sleep(500);
     T(n + ': 예전 홈 그대로(새 홈 요청 0)', await s.page.locator('#home-dash,.ov').count() === 0 && !s.reqs.some(p => /home-dashboard|home-data|office-view/.test(p)), s.reqs);
     await s.shot('web_home'); T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '셸 · 첨부 끔'(br) {
+    const s = await open(br, { attach: false }), n = '셸 · 첨부 끔', top = s.page;
+    await (await s.frame('home.html')).waitForSelector('text=공지사항');
+    await top.evaluate(p => window.__kbErpOpen('chat.html#p/' + p), P(1));   // 앱 알림이 여는 주소
+    const c = await s.frame('chat.html'); await c.waitForSelector('text=내일 10시 현장 회의입니다'); await sleep(500);
+    T(n + ': 알림 주소로 그 방이 열림', (await top.evaluate(() => window.__kbChatActiveRoomOf())) === P(1));
+    T(n + ': 📎 없음 · 보내기 있음', await c.locator('.cu-clip').count() === 0 && await c.locator('.cu-send').count() === 1);
+    T(n + ': 놓아도 안 받음', await top.evaluate(() => window.__kbDeskDrop({ token: 'x', count: 1, names: ['a'] })) === false);
+    await c.fill('.cu-ta', '글만 보내기'); await c.click('.cu-send'); await c.waitForSelector('.cu-list >> text=글만 보내기', { timeout: 5000 }).catch(() => {});
+    T(n + ': 글 보내기', await c.locator('text=글만 보내기').count() > 0);
+    await s.shot('app_chat_noattach'); T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
   },
   async '공개 전 설정 · 직원'(br) {
     const n = '공개 전 설정 · 직원', s = await open(br, { release: false }), h = await s.frame('home.html');

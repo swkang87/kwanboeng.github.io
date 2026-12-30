@@ -254,7 +254,7 @@
     on: function () { return !!(S && S.isDesktopApp && S.isDesktopApp()); },
     _feat: null,
     features: function () {
-      if (!desk.on() || !S.deskInvoke) return Promise.resolve(false);
+      if (C().ATTACH === false || !desk.on() || !S.deskInvoke) return Promise.resolve(false);
       if (!desk._feat) {
         desk._feat = S.deskInvoke('desk_config').then(function (c) {
           var f = c && c.features;
@@ -871,6 +871,7 @@
 
     // ── 파일 ──
     function attachBlocked() {
+      if (C().ATTACH === false) return '파일 첨부는 아직 쓸 수 없어요.';
       if (!desk.on()) return '파일 첨부는 사무실 PC의 ' + APPNAME() + '에서 할 수 있어요.';
       if (!deskOk) return APPNAME() + '를 최신 버전으로 업데이트하면 첨부할 수 있어요.';
       if (!project.mgmt_no) return '관리번호 부여 후 첨부할 수 있어요.';
@@ -1120,7 +1121,7 @@
         h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: function () { doAttach('folder'); } }, '📁 폴더 고르기'),
         h('span', { className: 'cu-hint' }, 'NAS 용역 폴더 「' + (C().ATTACH_SUBDIR || '주고받은 파일') + '」에 복사하고 대화에는 경로만 남겨요. 입력칸 글은 설명으로 같이 올라가요.')) : null,
       h('div', { className: 'cu-crow' },
-        h('button', { type: 'button', className: 'cu-ib cu-clip' + (blocked ? ' dim' : ''), 'aria-label': '파일 첨부', title: blocked || '파일 첨부(NAS 에 복사)',
+        C().ATTACH === false ? null : h('button', { type: 'button', className: 'cu-ib cu-clip' + (blocked ? ' dim' : ''), 'aria-label': '파일 첨부', title: blocked || '파일 첨부(NAS 에 복사)',
           onClick: onAttachBtn, disabled: !!attachSt }, '📎'),
         h('textarea', { ref: taRef, className: 'cu-ta', rows: 1, value: text, maxLength: MAXLEN(), disabled: !pid || loading,
           placeholder: isMobile ? '메시지 입력' : '메시지 입력 · @이름으로 부르기 · Enter 보내기, Shift+Enter 줄바꿈',   // 휴대폰은 칸이 좁아 짧게(두 줄로 잘림)
