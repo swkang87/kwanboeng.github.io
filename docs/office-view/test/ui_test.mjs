@@ -109,7 +109,7 @@ if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭'
   T(`${where} ${width}: 이름표가 이름표·사람을 안 가림`, !(await overlaps(f, '.ov')).length, await overlaps(f, '.ov'))
   const chips = (await f.locator('.ov-chip').allInnerTexts()).join(' ')
   T(`${where} ${width}: 상태별 인원`, chips === '사무실 5 회의 중 2 외근 1 출장 1 휴가 2', chips)
-  T(`${where} ${width}: 이름표 두 줄 · 옆자리 둘 다 반차면 시간 짧게`, (await f.locator('[data-ov=lu9]').innerText()) === '차카타 대리\n휴가 ~18:00' && (await f.locator('[data-ov=lu6]').innerText()) === '사아자 대리\n휴가 16:00~' && !(await f.locator('[data-ov=lu6]').getAttribute('class')).includes('away'))
+  T(`${where} ${width}: 이름표 두 줄 · 안 부딪히면 휴가 시간 그대로`, (await f.locator('[data-ov=lu9]').innerText()) === '차카타 대리\n휴가 14:00~18:00' && (await f.locator('[data-ov=lu6]').innerText()) === '사아자 대리\n휴가 16:00~18:00' && !(await f.locator('[data-ov=lu6]').getAttribute('class')).includes('away'))
   T(`${where} ${width}: 자리 미배정 1명 · 자리에 없는 사람 4명`, /자리 미배정 1명[\s\S]*카타파/.test(await f.locator('.ov-card').nth(1).innerText()) && /자리에 없는 사람 4명/.test(await f.locator('.ov-card').nth(2).innerText()))
   T(`${where} ${width}: 목적지는 글자로만(태그 안 만듦)`, (await f.locator('.ov-row b b').count()) === 0 && (await f.locator('text=시험 비행단 <b>x</b>').count()) === 1)
   T(`${where} ${width}: 본문 가로 넘침 0`, await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
@@ -125,7 +125,7 @@ if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭'
     L.seats.forEach((x) => { const i = OPEN.indexOf(x.seatId); x.userId = i < 0 ? null : 'u' + ids[i] })
     jobs.push([ids.map((i) => ({ ...person(i, n < 4 ? S[0]() : n < 8 ? S[5 + n % 2]() : S[R(7)]()), name: NAME[i % 11] })), L])
   }
-  let bad = []
+  let bad = [], cut = 0
   await f.evaluate(() => { const d = document.createElement('div'); d.id = 'T'; document.querySelector('.page').appendChild(d) })
   for (const [st, lay] of jobs) {
     await f.evaluate(async ([st, L]) => {
@@ -134,10 +134,10 @@ if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭'
       await new Promise((r) => setTimeout(r, 0))
     }, [st, lay])
     if (st === sets[0]) await f.locator('#T .ov-scene').screenshot({ path: `${OUT}/all_${width}.png` })
-    const o = await overlaps(f, '#T', lay); if (o.length) { bad.push(o); if (bad.length === 1) await f.locator('#T .ov-stage').screenshot({ path: `${OUT}/bad_${width}.png` }) }
+    cut += await f.locator('#T .ov-lb', { hasText: /휴가 (~18:00|16:00~$)/ }).count(); const o = await overlaps(f, '#T', lay); if (o.length) { bad.push(o); if (bad.length === 1) await f.locator('#T .ov-stage').screenshot({ path: `${OUT}/bad_${width}.png` }) }
     await f.evaluate(() => window._d())
   }
-  T(`${where} ${width}: 상태 44벌 + 자리 바꾼 24벌에서 겹침 0`, !bad.length, [bad.length, bad.slice(0, 3)])
+  T(`${where} ${width}: 상태 44벌 + 자리 바꾼 24벌에서 겹침 0 · 부딪히면 시간 짧게`, !bad.length && cut > 0, [cut, bad.length, bad.slice(0, 3)])
   T(`${where} ${width}: destroy 뒤 남은 것 0`, await f.evaluate(() => document.getElementById('T').childNodes.length === 0))
   if (where === 'PC 웹') await s.page.screenshot({ path: OUT + '/web_1440_home.png', fullPage: false })
   T(`${where} ${width}: 콘솔 오류 0`, !s.errs.length, s.errs)
@@ -186,7 +186,7 @@ if (PART !== 'main') {
   await f.locator('[data-ov=fold]').click(); T('펼치기 = 그림 다시', (await s.count('.ov-lb')) === 10 && s.prefs[1].value.folded === false)
   for (let i = 2; i < 8; i++) Object.assign(s.staff[i], person(i, { status: 'meet', destination: '회의실' }))
   Object.assign(s.staff[8], person(8)); await f.evaluate(() => { document.querySelector('[data-ov=lu1]').click() }); await f.locator('[data-st=meet]').click(); await f.locator('.ov-save').click(); await f.waitForSelector('.ov-more')
-  T('회의 7명 = 의자 4명 + 「외 3명」, 넘친 사람은 빈자리', (await s.text('.ov-more')) === '외 3명' && (await f.locator('.ov-lb.away', { hasText: '회의 중' }).count()) === 3 && !(await overlaps(f, '.ov')).length, await s.text('.ov-more'))
+  T('회의 7명 = 의자 6명 + 「외 1명」, 넘친 사람은 빈자리', (await s.text('.ov-more')) === '외 1명' && (await f.locator('.ov-lb.away', { hasText: '회의 중' }).count()) === 1 && !(await overlaps(f, '.ov')).length, await s.text('.ov-more'))
   await f.locator('.ov').first().screenshot({ path: OUT + '/meeting_more.png' })
   T('추가 기능: 콘솔 오류 0', !s.errs.length, s.errs); await s.ctx.close()
 }
