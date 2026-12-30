@@ -113,6 +113,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 3.4.0 · 2026-12-31 · 직원별 근무시간 — 직원관리 「근무시간」 칸(비우면 회사 기본 09:00~18:00), 홈 「오늘 사무실」은 그 시간 밖이면 이름을 흐리게 「근무시간 외」(회의·외근·출장·휴가는 그대로), 변경 기록도 각자 근무시간 기준. 연차 일수 계산은 그대로(8시간 = 1일)
   - 3.3.0 · 2026-12-31 · **전 직원 공개(시범판, 승우 결정)** — config CHAT.ENABLED true · CHAT.ATTACH false(글만) · OFFICE_VIEW.STAGE 'all' · HOME_DASHBOARD.STAGE 'all'(ENABLED false 그대로). DB 변경 없음. 메뉴 이름 「메인메뉴」 → 「홈」(왼쪽 메뉴·앱 탭·권한 탭 그룹). 대화 알림은 관리자가 직원관리를 열 때 app_settings.chat 로 복사된 뒤부터 나감. 되돌리기 = 이 커밋 revert + 버전 올림 + 관리자가 직원관리 열기
   - 3.2.0 · 셸 3.2.0 · 2026-12-31 · 즐겨찾기(나의메뉴) 별표 — 앱 「전체메뉴」의 접힌 상위 메뉴에 하위 즐겨찾기 수(★2), 웹·휴대폰 왼쪽 메뉴에도 ★(보기만, 등록·해제는 앱) · sysbar `loadFavorites`(user_prefs `erp.favorites` = `Sysbar.FAV_KEY`, 이 창 1분 캐시 · 볼 수 있는 메뉴만 셈) · DB 변경 없음. 시험 = docs/release-3.0.0/shell_test.js 「즐겨찾기 별표」
   - 3.1.3 · 2026-12-31 · 홈 「오늘 사무실」 — 세 팀 구역 폭 맞춤 · 회의실 의자 6개 · 사장실 소파 · 통로 탁자 · 빈자리 의자는 책상 안으로(배치 seats[].emptyChair false = 빈자리면 의자 없음). 배치 = docs/office-view/db/12 · 되돌리기 13
@@ -297,7 +298,8 @@
   방·벽·가구·자리·직원 연결은 코드에 없고 전부 DB **`office_layouts.layout`**(모양 = `docs/home-data-contract.md` 「자리 배치」, 좌표 원본 `docs/office-view/layout.json`). 배치가 없거나 그리다 실패하면 목록으로 대신함. 자리 없는 직원 = 「자리 미배정」 줄.
 - **「자리배치」(v2.55.0)** = `home_manage` 권한자, 그림이 보이는 화면에서만. 사람(`userId`·`avatar`)만 바꾸고 책상·방은 DB 배치 그대로. 저장 = `HomeData.saveOfficeLayout`(읽은 `updated_at` 이 그대로일 때만 — 다르면 `conflict`). `seats[].fixed` = 고를 수 없는 책상. 저장하면 Realtime 으로 다른 화면도 다시 읽음. 사람이 바뀌면 이 메뉴로(`db/06_link_seats.sql` 은 처음 연결용).
 - **상태**: office · meet · out · trip(휴가는 연차관리에서만). 휴가 시간 중 > 회의·외근·출장 > 사무실, 복귀 시각이 지나면 사무실, 복귀 시각 없는 외근·회의는 그날만. 판정 = DB `home_today_at` 한 곳(화면에서 다시 계산하지 말 것).
-- **변경 기록 `staff_status_log`** = 근무시간(DB **`app_settings.work_hours`** — start 이상 end 미만 · days 1=월) 중에 바뀐 것만 트리거가 남기고 내부 직원 누구나 봄. 공휴일은 구분하지 않음(평일이면 남음). **접속·출근 시각은 모으지 않는다**(승우 결정).
+- **변경 기록 `staff_status_log`** = 근무시간(직원별 `users.work_start`·`work_end`, 비우면 회사 기본 DB **`app_settings.work_hours`** — start 이상 end 미만 · days 1=월) 중에 바뀐 것만 트리거가 남기고 내부 직원 누구나 봄. 공휴일은 구분하지 않음(평일이면 남음). **접속·출근 시각은 모으지 않는다**(승우 결정).
+- **직원별 근무시간(v3.4.0)**: 칸은 화면에서 바로 못 읽고 함수 `users_work_hours()`(보기) · `users_set_work_hours()`(바꾸기, `staff` 권한 · 기록 audit_logs 「근무시간변경」)로만. 판정 = DB `in_work_hours_of(직원, 시각)`·`home_today_at` 의 `offHours`(화면에서 다시 계산하지 말 것). SQL = `docs/office-view/db/14`(되돌리기 15 · 시험 16). **연차 계산에는 쓰지 않는다**(승우 결정).
 - 시험·SQL·보고서 = `docs/office-view/`(저장소가 공개라 직원 이름·id 를 적지 않는다).
 
 ### 메인메뉴 home.html 검색 제외 (2026-12-28, 화면 동작 변경 없음)

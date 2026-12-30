@@ -22,6 +22,7 @@
     trip:   ['출장', '#1D46C8', '#E1E8FC', '#3B6BEA'],
     leave:  ['휴가', '#6326C9', '#EEE5FC', '#8B5CF6'],
   };
+  var OFF = ['근무시간 외', '#6B6560', '#EEECEA', '#B5AFAA'];
   var KEYS = ['office', 'meet', 'out', 'trip', 'leave'];
   var DARK = ['#4B5563', '#374151'];
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -46,6 +47,7 @@
     '.ov-lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:inherit;font-size:12.5px;line-height:15px;font-weight:500;white-space:nowrap;background:#fff;color:#1C1C1C;border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:1px 7px 2px;box-shadow:0 2px 6px rgba(40,30,30,.18);cursor:pointer}',
     '.ov-lb.below{transform:translate(-50%,0)}',
     '.ov-lb.away{border:1.5px dashed #8C8C8C;background:rgba(255,255,255,.92);color:#4A4A4A}',
+    '.ov-lb.off{background:#F1EFED;color:#6B6560}',
     '.ov-lb.sel{background:#2B4C7E;color:#fff}',
     '.ov-lb.free{border:1.5px dashed #2B4C7E;background:rgba(255,255,255,.85);color:#2B4C7E;font-weight:700;padding:3px 7px}',
     '.ov-lb.free.on,.ov-lb.free:hover{background:#DCE6F5}',
@@ -65,6 +67,7 @@
     '.ov-row i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:5px}',
     '.ov-row>span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}',
     '.ov-row b{font-size:13px}',
+    '.ov-row.off b,.ov-row.off small{color:#6B6560}',
     '.ov-row small{font-size:12.5px;color:#4A4440}',
     '.ov button:focus-visible,.ov input:focus-visible,.ov select:focus-visible{outline:2px solid #2B4C7E;outline-offset:1px}',
     '.ov-btn{border:1px solid #D9D3CF;background:#fff;color:#1C1C1C;border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:38px}',
@@ -124,16 +127,18 @@
   }
   function fullName(s) { return s.name + (s.position ? ' ' + s.position : ''); }
   function stOf(s) { return ST[s.status] ? s.status : 'office'; }
+  function offNow(s) { return !!s.offHours && stOf(s) === 'office'; }   // 정해 둔 근무시간 밖(회의·외근·출장·휴가는 그대로 보인다)
   function leaveSoon(s) { return !s.leaveActive && s.leaveFrom && nowK().hm < s.leaveFrom; }
   function tagOf(s) {
     if (s.status === 'leave') return s.leaveFrom ? '휴가 ' + s.leaveFrom + '~' + s.leaveTo : '휴가 중';
+    if (offNow(s)) return OFF[0];
     if (stOf(s) === 'office' && leaveSoon(s)) return '휴가 ' + s.leaveFrom + '~' + s.leaveTo;
     return ST[stOf(s)][0];
   }
   function shortTag(s) {   // 옆 이름표와 부딪힐 때만 쓰는 짧은 글자(자리에 없으면 언제까지, 있으면 언제부터)
     return !s.leaveFrom || tagOf(s).indexOf('~') < 0 ? null : s.status === 'leave' ? '휴가 ~' + s.leaveTo : '휴가 ' + s.leaveFrom + '~';
   }
-  function tagColor(s) { return ST[stOf(s) === 'office' && leaveSoon(s) ? 'leave' : stOf(s)][1]; }
+  function tagColor(s) { return offNow(s) ? OFF[1] : ST[stOf(s) === 'office' && leaveSoon(s) ? 'leave' : stOf(s)][1]; }
   function placeText(status, dest, ret) {
     var w = whenText(ret);
     return (dest || (status === 'meet' ? '장소 미입력' : '목적지 미입력')) + (w ? ' · ' + w + (status === 'meet' ? '까지' : ' 복귀') : '');
@@ -142,6 +147,7 @@
     var st = stOf(s);
     if (st === 'leave') return (s.leaveType || '휴가') + (s.leaveFrom ? ' · ' + s.leaveFrom + '~' + s.leaveTo : ' · 종일');
     if (st !== 'office') return placeText(st, s.destination, s.returnAt);
+    if (offNow(s)) return s.workFrom ? '근무시간 ' + s.workFrom + '~' + s.workTo : OFF[0];
     if (s.leaveFrom) return '자리에 있음 · 오늘 휴가 ' + s.leaveFrom + '~' + s.leaveTo + (leaveSoon(s) ? ' 예정' : ' 끝');
     return '자리에 있음';
   }
@@ -316,7 +322,7 @@
 
     function row(s) {
       var b = h('button', 'ov-row'), i = h('i'), t = h('span'), n = h('b', '', fullName(s) + ' '), g = h('span', 'ov-tag', tagOf(s));
-      i.style.background = ST[stOf(s)][3]; g.style.color = tagColor(s);
+      i.style.background = offNow(s) ? OFF[3] : ST[stOf(s)][3]; if (offNow(s)) b.className += ' off'; g.style.color = tagColor(s);
       b.setAttribute('data-ov', 'r' + s.id);
       b.onclick = function () { open(s.id); };
       return add(b, i, add(t, add(n, g), h('small', '', whereOf(s))));
@@ -328,10 +334,10 @@
     }
     function drawTop(parent) {
       var n = nowK(), cnt = {}, chips = h('div', 'ov-chips'), acts = h('div', 'ov-acts'), top = h('div', 'ov-top');
-      today.staff.forEach(function (s) { var a = stOf(s); cnt[a] = (cnt[a] || 0) + 1; });
-      KEYS.forEach(function (a) {
-        var c = h('div', 'ov-chip', ST[a][0] + ' ');
-        c.style.color = ST[a][1]; c.style.background = ST[a][2];
+      today.staff.forEach(function (s) { var a = offNow(s) ? 'off' : stOf(s); cnt[a] = (cnt[a] || 0) + 1; });
+      KEYS.concat(cnt.off ? ['off'] : []).forEach(function (a) {
+        var t = ST[a] || OFF, c = h('div', 'ov-chip', t[0] + ' ');
+        c.style.color = t[1]; c.style.background = t[2];
         chips.appendChild(add(c, h('b', '', String(cnt[a] || 0))));
       });
       if (edit) {                                      // 자리 옮기는 중에는 다른 단추를 숨긴다
@@ -458,7 +464,7 @@
           stage.appendChild(eb);
           return { el: eb, below: l.below, own: l.own };
         }
-        var s = l.staff, sel = dlg && dlg.id === s.id, b = h('button', 'ov-lb' + (l.away ? ' away' : '') + (l.below ? ' below' : '') + (sel ? ' sel' : '')), t = h('span', 'ov-tag', tagOf(s));
+        var s = l.staff, sel = dlg && dlg.id === s.id, b = h('button', 'ov-lb' + (l.away ? ' away' : '') + (offNow(s) ? ' off' : '') + (l.below ? ' below' : '') + (sel ? ' sel' : '')), t = h('span', 'ov-tag', tagOf(s));
         if (!sel) t.style.color = tagColor(s);
         pos(b, l.at); b.style.zIndex = l.z;
         b.setAttribute('data-ov', 'l' + s.id);
@@ -534,7 +540,7 @@
       var acts = h('div'); acts.appendChild(save);
       add(box, add(h('div', 'ov-dh'), add(h('div'), sub, name), x), nowBox, by,
         h('div', 'ov-sub ov-sec', '상태 바꾸기 · 다른 직원 상태도 바꿀 수 있어요'), opts, note, fields, err, acts,
-        add(h('div', 'ov-sec ov-h'), doc.createTextNode('오늘 변경 기록 '), h('span', '', '근무시간 중에 바뀐 것만 남아요')), logs);
+        add(h('div', 'ov-sec ov-h'), doc.createTextNode('오늘 변경 기록 '), h('span', '', '이 직원의 근무시간 중에 바뀐 것만 남아요')), logs);
       root.appendChild(add(back, box));
 
       function allDay(s) { return s.status === 'leave' && !s.leaveFrom; }
@@ -543,14 +549,14 @@
         form.status = status;
         form.dest = same ? (s.destination || '') : (status === 'meet' && layout && layout.meeting && layout.meeting.name) || (status === 'meet' ? '회의실' : '');
         form.date = r ? r.ymd : (status === 'trip' ? nowK().ymd : '');
-        form.time = r ? r.hm : (status === 'trip' ? '18:00' : '');
+        form.time = r ? r.hm : (status === 'trip' ? s.workTo || '18:00' : '');
       }
       function info() {
         var s = find(id) || s0;
         s0 = s;
         sub.textContent = s.team || ''; name.textContent = fullName(s);
-        var b = h('span', 'ov-bub', s.status === 'leave' ? '휴가 중' : ST[stOf(s)][0]);
-        b.style.color = ST[stOf(s)][1]; b.style.background = ST[stOf(s)][2];
+        var b = h('span', 'ov-bub', s.status === 'leave' ? '휴가 중' : offNow(s) ? OFF[0] : ST[stOf(s)][0]), bc = offNow(s) ? OFF : ST[stOf(s)];
+        b.style.color = bc[1]; b.style.background = bc[2];
         add(clear(nowBox), b, h('span', '', whereOf(s)));
         by.textContent = (s.status === 'leave' ? '연차관리에서 자동 반영 · ' : '')
           + (s.updatedAt ? '마지막 변경: ' + (s.updatedByName === s.name ? '본인' : (s.updatedByName || '알 수 없음')) + ' · ' + whenText(s.updatedAt) : '직접 바꾼 적 없음');

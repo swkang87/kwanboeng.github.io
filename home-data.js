@@ -191,10 +191,11 @@
       status: s.status, destination: s.destination || null, returnAt: isoK(s.returnAt),
       leaveType: s.leaveType || null, leaveFrom: s.leaveFrom || null, leaveTo: s.leaveTo || null, leaveActive: s.leaveActive === true,
       updatedByName: s.updatedByName || null, updatedAt: isoK(s.updatedAt),
+      workFrom: s.workFrom || null, workTo: s.workTo || null, offHours: s.offHours === true,
       canEdit: s.canEdit === true,
     };
   }
-  // 다음에 바뀌는 시각(휴가 시작·끝 · 복귀 · 자정) — 살아 있는 구독마다 그 시각 1.5초 뒤 'today' 를 보낸다
+  // 다음에 바뀌는 시각(휴가 시작·끝 · 복귀 · 근무 시작·끝 · 자정) — 살아 있는 구독마다 그 시각 1.5초 뒤 'today' 를 보낸다
   var _nextAt = 0, _nextSubs = [];
   function setNext(iso) {
     var t = iso ? Date.parse(iso) : NaN;
