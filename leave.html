@@ -19,7 +19,8 @@ html, body, #app, button, input, textarea, select { font-family: 'Pretendard', '
 <script>/* 옛 주소 #profile(「내 정보」 탭) → 내 정보관리. 화면을 그리기 전에 보낸다 */
 if (location.hash === '#profile') { window.__TO_ME = true; location.replace('me.html'); }</script>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026123104"></script>
+<script src="sysbar.js?v=2026123105"></script>
+<script src="leave-cert.js?v=2026123105"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" integrity="sha384-tMH8h3BGESGckSAVGZ82T9n90ztNXxvdwvdM6UoR56cYcf+0iGXBliJ29D+wZ/x8" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" integrity="sha384-bm7MnzvK++ykSwVJ2tynSE5TRdN+xL418osEVF2DE/L/gfWHj91J2Sphe582B1Bh" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" integrity="sha384-1qlE7MZPM2pHD/pBZCU/yB8UCP52RYL8bge/qNdfNBCWToySp8/M+JL2waXU4hjJ" crossorigin="anonymous"></script>
@@ -826,9 +827,128 @@ function PlanView({user,users,teams,leaves,plans,memos,onRefresh,onApplyPlan}){
   );
 }
 
+// ── 연차 사용 확인서(2026-12-31) ───────────────────────────
+//   번호·내용·자격 판정은 DB leave_cert_issue, PDF 는 leave-cert.js. 화면은 고르기만 한다.
+const canCert=l=>l.status==='approved'&&l.end_date<today();   // 승인이 끝나고 사용일이 지난 건 — DB 와 같은 조건
+function certYears(list){
+  const ys=[];
+  list.forEach(l=>{const y=+l.start_date.slice(0,4);if(canCert(l)&&l.type==='연차'&&!ys.includes(y))ys.push(y);});
+  return ys.sort((a,b)=>b-a);
+}
+// 발급 실행 + 결과 한 줄. key = 누른 단추 표시용
+function useCert(onDone){
+  const [busy,setBusy]=useState('');
+  const [msg,setMsg]=useState(null);
+  const run=(key,fn)=>{
+    if(busy)return;
+    setBusy(key);setMsg(null);
+    fn().then(r=>{
+      setMsg({ok:true,t:`${r.row.cert_no} 확인서를 내려받았습니다.${r.sealed?'':' 등록된 회사 직인이 없어 도장 없이 만들었습니다.'}`});
+      if(onDone)onDone();
+    }).catch(e=>{
+      setMsg({ok:false,t:e&&e.code==='22023'?e.message:(e&&e.code==='42501'?'이 확인서를 발급할 권한이 없습니다.':'확인서를 만들지 못했습니다. '+((e&&e.message)||'잠시 뒤 다시 눌러 주세요.'))});
+    }).then(()=>setBusy(''));
+  };
+  return {busy,msg,
+    one:l=>run(l.id,()=>LeaveCert.issue(sb,{kind:'single',leave:l.id})),
+    year:(uid,y)=>run('year',()=>LeaveCert.issue(sb,{kind:'year',user:uid,year:y})),
+    again:row=>run(row.id,()=>LeaveCert.download(sb,row))};
+}
+function CertMsg({m}){
+  if(!m)return null;
+  return <p role="status" style={{margin:'10px 0 0',fontSize:12,fontWeight:600,color:m.ok?'#15803d':'#dc2626'}}>{m.t}</p>;
+}
+function CertBtn({cert,id,label,onClick}){
+  const on=cert.busy===id;
+  return <button className="btn" disabled={!!cert.busy} onClick={onClick} style={{...btn('primary'),padding:'4px 10px',fontSize:11,whiteSpace:'nowrap',opacity:cert.busy&&!on?0.5:1}}>{on?'만드는 중…':label}</button>;
+}
+// 발급 기록(한 사람) — 같은 번호로 다시 내려받기
+function CertLog({userId,cert,tick}){
+  const [rows,setRows]=useState(null);
+  useEffect(()=>{
+    let live=true;
+    sb.from('leave_certs').select('*').eq('user_id',userId).order('issued_at',{ascending:false}).limit(100).then(r=>{
+      if(live)setRows(r.error?{err:true}:(r.data||[]));
+    });
+    return ()=>{live=false;};
+  },[userId,tick]);
+  if(rows&&rows.err)return <p style={{fontSize:12,color:'#dc2626',margin:'8px 0 0'}}>발급 기록을 불러오지 못했습니다.</p>;
+  if(!rows||!rows.length)return <p style={{fontSize:12,color:'#64748b',margin:'8px 0 0'}}>{rows?'발급한 확인서가 없습니다.':'불러오는 중…'}</p>;
+  return(
+    <div style={{maxHeight:260,overflowY:'auto',marginTop:6}}>
+      {rows.map(r=>{
+        const it=r.content.items[0];
+        return(
+          <div key={r.id} style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',padding:'7px 0',borderTop:'1px solid #f1f5f9',fontSize:12}}>
+            <b className="num" style={{color:'#0f172a'}}>{r.cert_no}</b>
+            <span style={{flex:1,minWidth:150,color:'#475569'}}>{r.kind==='year'?`${r.use_year}년 모음`:`${it.type} ${fmtFull(it.start)}${it.end!==it.start?` ~ ${fmtFull(it.end)}`:''}`} · {fmtDT(r.issued_at)} {r.issued_by_name} 발급</span>
+            <CertBtn cert={cert} id={r.id} label="다시 받기" onClick={()=>cert.again(r)}/>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+// 한 해 모아서 발급 + 발급 기록 접기. 신청 내역(본인)·확인서 발급(관리팀) 공용
+function CertYearBox({userId,list,cert,tick}){
+  const ys=certYears(list);
+  const [y,setY]=useState('');
+  const [open,setOpen]=useState(false);
+  const cur=ys.includes(+y)?+y:ys[0];
+  return(
+    <div style={card}>
+      <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+        <b style={{fontSize:13,color:'#0f172a'}}>연차 사용 확인서</b>
+        {ys.length?<>
+          <select aria-label="연도" value={cur} onChange={e=>setY(e.target.value)} style={{...inp,width:'auto',padding:'5px 8px'}}>{ys.map(v=><option key={v} value={v}>{v}년</option>)}</select>
+          <CertBtn cert={cert} id="year" label="한 해 모아서 발급" onClick={()=>cert.year(userId,cur)}/>
+        </>:<span style={{fontSize:12,color:'#64748b'}}>아직 사용한 연차가 없습니다.</span>}
+        <button className="btn" aria-expanded={open} onClick={()=>setOpen(!open)} style={{...btn(),marginLeft:'auto',padding:'4px 10px',fontSize:11}}>발급 기록 {open?'접기':'보기'}</button>
+      </div>
+      <p style={{fontSize:11,color:'#64748b',margin:'8px 0 0'}}>한 건만 필요하면 아래 목록에서 「확인서」를 누르세요. 승인이 끝나고 사용일이 지난 건만 발급됩니다.</p>
+      <CertMsg m={cert.msg}/>
+      {open&&<CertLog userId={userId} cert={cert} tick={tick}/>}
+    </div>
+  );
+}
+// 전 직원 확인서 발급(권한 leave_cert — 기본 관리자·관리팀)
+function AdminCerts({users,teams,leaves}){
+  const [uid,setUid]=useState('');
+  const [tick,setTick]=useState(0);
+  const cert=useCert(()=>setTick(t=>t+1));
+  const has={};leaves.forEach(l=>{if(canCert(l))has[l.user_id]=true;});
+  const tName=u=>{const t=teams.find(x=>x.id===u.team_id);return t?t.name:'';};
+  const list=users.filter(u=>has[u.id]).sort((a,b)=>(isRetired(a)-isRetired(b))||(a.name||'').localeCompare(b.name||''));
+  const mine=leaves.filter(l=>l.user_id===uid&&canCert(l)).sort((a,b)=>b.start_date.localeCompare(a.start_date));
+  return(
+    <div>
+      <p style={{fontSize:16,fontWeight:700,color:'#0f172a',margin:'0 0 12px'}}>확인서 발급</p>
+      <div style={card}>
+        <label style={lbl} htmlFor="cert-user">직원</label>
+        <select id="cert-user" value={uid} disabled={!!cert.busy} onChange={e=>setUid(e.target.value)} style={{...inp,maxWidth:320}}>
+          <option value="">직원을 고르세요</option>
+          {list.map(u=><option key={u.id} value={u.id}>{u.name}{tName(u)?` · ${tName(u)}`:''}{isRetired(u)?' (퇴사)':''}</option>)}
+        </select>
+      </div>
+      {uid&&<CertYearBox key={uid} userId={uid} list={mine} cert={cert} tick={tick}/>}
+      {uid&&mine.map(l=>(
+        <div key={l.id} style={{...card,display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',padding:'10px 14px'}}>
+          <div style={{flex:1,minWidth:200}}>
+            <p style={{margin:0,fontSize:12,color:'#0f172a'}}><b>{l.type}</b> {daysLabel(Number(l.days))} · {fmtFull(l.start_date)}{l.start_date!==l.end_date?` ~ ${fmtFull(l.end_date)}`:''}{l.start_time?` (${l.start_time}~${l.end_time})`:''}</p>
+            <p style={{margin:'3px 0 0',fontSize:11,color:'#64748b'}}>사유: {(l.reason||'').trim()||LeaveCert.config().NO_REASON}</p>
+          </div>
+          <CertBtn cert={cert} id={l.id} label="확인서" onClick={()=>cert.one(l)}/>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── History ───────────────────────────────────────────────
 function HistoryView({user,leaves,onRefresh}){
   const my=leaves.filter(l=>l.user_id===user.id).sort((a,b)=>b.created_at?.localeCompare(a.created_at));
+  const [tick,setTick]=useState(0);
+  const cert=useCert(()=>setTick(t=>t+1));
   const cancel=async l=>{
     if(l.status==='approved'){if(!confirm('승인된 연차 취소를 요청하시겠습니까?'))return;await sb.from('leave_requests').update({status:'cancel_pending',cancel_requested:true}).eq('id',l.id);await audit(user.id,'취소요청',l.id,'');}
     else{if(!confirm('취소하시겠습니까?'))return;await sb.from('leave_requests').update({status:'cancelled'}).eq('id',l.id);await audit(user.id,'취소',l.id,'');}
@@ -837,6 +957,7 @@ function HistoryView({user,leaves,onRefresh}){
   return(
     <div>
       <p style={{fontSize:16,fontWeight:700,color:'#0f172a',margin:'0 0 12px'}}>신청 내역</p>
+      {my.some(canCert)&&<CertYearBox userId={user.id} list={my} cert={cert} tick={tick}/>}
       {my.length===0?<div style={{...card,textAlign:'center',padding:'32px',color:'#94a3b8',fontSize:13}}>신청 내역이 없습니다</div>:my.map(l=>(
         <div key={l.id} style={{...card,display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:8,flexWrap:'wrap'}}>
           <div style={{flex:1}}>
@@ -853,6 +974,7 @@ function HistoryView({user,leaves,onRefresh}){
           </div>
           <div style={{display:'flex',gap:5,flexShrink:0}}>
             {['pending','manager_approved'].includes(l.status)&&<button onClick={()=>cancel(l)} style={{...btn('danger'),padding:'4px 9px',fontSize:11}}>취소</button>}
+            {canCert(l)&&<CertBtn cert={cert} id={l.id} label="확인서" onClick={()=>cert.one(l)}/>}
             {l.status==='approved'&&<button onClick={()=>cancel(l)} style={{...btn('warn'),padding:'4px 9px',fontSize:11}}>취소요청</button>}
           </div>
         </div>
@@ -1750,6 +1872,7 @@ function App(){
     if(view==='admin_teams')return <AdminTeams {...props}/>;
     if(view==='admin_users')return <AdminUsers {...props}/>;
     if(view==='admin_stats')return <AdminStats {...props}/>;
+    if(view==='admin_certs')return <AdminCerts {...props} teams={teams}/>;
     if(view==='admin_audit')return <AdminAudit {...props}/>;
     return null;
   };
