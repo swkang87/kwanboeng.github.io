@@ -226,7 +226,9 @@
         var fa = pr(s.chair[0], s.chair[1], 0.48), fb = facing(s.desk, s.chair) === 'N';
         free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? FRONT : OWN) * U], z: Math.round(s.chair[1] * 10) });
       }
-      if (s.chair) chair(s.chair[0], s.chair[1], facing(s.desk, s.chair));
+      if (!s.chair || s.emptyChair === false) return;      // emptyChair: false = 비어 있을 때 의자를 그리지 않는 자리
+      var cf = facing(s.desk, s.chair), in1 = s.fixed ? 0 : 1;   // 빈자리는 의자를 책상 안으로 밀어 넣는다
+      chair(s.chair[0] + in1 * (cf === 'E' ? 0.42 : cf === 'W' ? -0.42 : 0), s.chair[1] + in1 * (cf === 'N' ? -0.25 : cf === 'S' ? 0.25 : 0), cf);
     });
     var MT = (L.meeting && L.meeting.chairs) || [], mi = 0, more = 0;
     MT.forEach(function (m) { chair(m[0], m[1], m[2]); });
