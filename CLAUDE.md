@@ -284,6 +284,13 @@
 
 ## ✅ 완료된 작업
 
+### 홈페이지 「문의하기」 contact.html → 메일 (2026-12-31, 홈페이지만 — 웹 버전 번호 변경 없음)
+- 흐름 = contact.html → Edge Function **`contact-inquiry`**(verify_jwt false, handler.ts = 본문 · index.ts = 연결) → 표 `contact_inquiries` 저장 → Resend(Secret `RESEND_API_KEY`, 급여 알림과 같은 것)로 회사 메일. 답장 = 방문자 메일로 감. 못 보낸 메일은 예약 `contact-mail`(10분)이 다시 보내고, 예약 `contact-purge` 가 보관 일수가 지난 문의를 지운다.
+- 첨부(사진·PDF·한글·워드·엑셀·캐드, 10개 · 합계 10MB) = 비공개 버킷 **`contact-files`**(정책 0) → 메일에 붙여 보냄 → 7일 뒤 함수가 지움(`contact_files_due`, SQL 로 지우지 말 것). 형식·한도는 contact.html 과 handler.ts 두 곳을 같이.
+- 받는 메일 · 하루 상한(50) · 첨부 보관 일수(7) · 합계 상한(300MB) · 보관 일수(365) · 허용 홈페이지 = DB 표 **`contact_settings`**(두 표 모두 정책 0 = 화면에서 못 봄). 분야 목록과 「어느 페이지에서 오면 어떤 분야」 = config **`CONTACT.TOPICS`**.
+- **동의 문구 · privacy.html · 실제 동작(항목 · 보관 1년 · 업체와 나라)은 늘 같아야 한다** — 하나를 바꾸면 셋을 같이. 방문 통계(GA)에는 분야와 보고 온 페이지만 보낸다.
+- SQL · 시험 = `docs/contact/`(fn_test.mjs · ui_test.js 는 가짜 서버라 실제 발송 없음).
+
 ### 홈 「오늘 사무실」 — 사무실 그림 + 상태 바꾸기 + 변경 기록 + 자리배치 (2026-12-29, v2.54.0 · v2.55.0, sysbar.js `?v=2026122902`)
 - **화면 = office-view.js**(Babel 없음, `OfficeView.mount(el, { data: HomeData, mode:'scene'|'list' })` → destroy). home.html `OfficeSection` 이 config **`OFFICE_VIEW`**(ENABLED · SHOW_ON app/web/mobile · STAGE manage/all) 조건에 맞을 때만 home-data.js·office-view.js 를 부른다. 협력업체는 늘 안 보임. 두 파일을 고치면 home.html `OFFICE_V` 를 올릴 것.
   방·벽·가구·자리·직원 연결은 코드에 없고 전부 DB **`office_layouts.layout`**(모양 = `docs/home-data-contract.md` 「자리 배치」, 좌표 원본 `docs/office-view/layout.json`). 배치가 없거나 그리다 실패하면 목록으로 대신함. 자리 없는 직원 = 「자리 미배정」 줄.

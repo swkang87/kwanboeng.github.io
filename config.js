@@ -400,6 +400,25 @@ var APP_CONFIG = {
   HOME_URL: 'home.html',
   INDEX_URL: 'index.html',  // 회사 홈페이지
 
+  // ── 홈페이지 문의 (contact.html → Edge Function contact-inquiry) ─────
+  //   받는 메일·하루 상한·보관 일수는 DB 표 contact_settings 에 있다(공개 파일인 여기 적지 않음).
+  //   PAGES = 이 페이지에서 「문의하기」를 누르고 오면 그 분야가 미리 골라진다.
+  CONTACT: {
+    URL:         'contact.html',
+    PRIVACY_URL: 'privacy.html',
+    FUNCTION:    'contact-inquiry',
+    TOPICS: [
+      { key: 'permit',      label: '개발행위허가',         PAGES: ['service-permit.html', 'service-development.html', 'guide-permit.html'] },
+      { key: 'underground', label: '지하안전평가·지반',    PAGES: ['service-geotech.html', 'guide-underground.html'] },
+      { key: 'design',      label: '토목설계',             PAGES: ['service-design.html'] },
+      { key: 'repair',      label: '옹벽·보수보강 설계',   PAGES: ['guide-repair.html'] },
+      { key: 'survey',      label: '측량',                 PAGES: ['service-survey.html'] },
+      { key: 'cm',          label: '감리',                 PAGES: ['service-cm.html'] },
+      { key: 'water',       label: '상수도',               PAGES: ['service-utility.html'] },
+      { key: 'etc',         label: '그 밖의 모든 문의',    PAGES: [] },
+    ],
+  },
+
   // ── 비회원 둘러보기 (guest.html, 2026-10-26) ──────────────────────
   // 홈페이지 로그인 창의 둘러보기 카드 → 메뉴 구조만 보여 준다. 어떤 메뉴를 눌러도 권한 없음 안내(데이터·서버 호출 없음).
   GUEST: {
@@ -548,6 +567,11 @@ var APP_CONFIG = {
         '/service-design.html':       '토목설계',
         '/service-cm.html':           '건설사업관리(감리)',
         '/service-utility.html':      '상수도관망 관리',
+        '/guide-permit.html':         '개발행위허가 기준 안내',
+        '/guide-underground.html':    '지하안전평가 안내',
+        '/guide-repair.html':         '보수·보강 설계 의뢰 안내',
+        '/contact.html':              '문의하기',
+        '/privacy.html':              '개인정보 처리방침',
         '/videos/':                   '토목 영상',
         '/games/':                    '체험하기 첫 화면',
         '/games/drone-survey.html':   '체험하기 · 드론 측량',

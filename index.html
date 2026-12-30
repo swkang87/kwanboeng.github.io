@@ -202,7 +202,7 @@
           "name": "상담과 견적은 어떻게 요청하나요?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "전화(051-853-2633) 또는 이메일(kwanboeng@naver.com)로 문의해 주십시오. 대상지 주소(지번), 면적, 사업 목적, 희망 일정을 알려 주시면 필요한 절차와 일정을 안내합니다."
+            "text": "홈페이지 「문의하기」(kwanboeng.com/contact.html), 전화(051-853-2633) 또는 이메일(kwanboeng@naver.com)로 문의해 주십시오. 대상지 주소(지번), 면적, 사업 목적, 희망 일정을 알려 주시면 필요한 절차와 일정을 안내합니다."
           }
         },
         {
@@ -947,6 +947,11 @@ a.svc {
 .cval { font-size:.86rem; line-height:1.8; color:#4a5a72; }
 .cval a { color:inherit; transition:color .2s; }
 .cval a:hover { color:var(--navy); }
+.contact-go {
+  display:inline-flex; align-items:center; min-height:48px; margin-top:32px; padding:0 28px;
+  background:var(--red); border-radius:2px; color:#fff; font-size:.9rem; font-weight:700; transition:background .2s;
+}
+.contact-go:hover { background:#a11818; }
 .map-box {
   border:1.5px solid var(--border); border-radius:10px;
   height:360px; overflow:hidden;
@@ -1186,7 +1191,7 @@ footer {
       <div class="erp-dot"></div>
       종합정보시스템
     </button>
-    <a href="#contact" class="nav-contact">문의하기</a>
+    <a href="contact.html" class="nav-contact">문의하기</a>
     <div class="ham" id="hamBtn"><span></span><span></span><span></span></div>
   </div>
 </nav>
@@ -1197,7 +1202,7 @@ footer {
   <a href="#services" class="ml">사업분야</a>
   <a href="#drone"    class="ml">드론측량</a>
   <a href="#projects" class="ml">수행실적</a>
-  <a href="#contact"  class="ml">문의</a>
+  <a href="contact.html" class="ml">문의하기</a>
   <a href="/videos/"  class="ml">영상보기</a>
   <a href="/games/"   class="ml">체험하기</a>
   <button class="ml" id="mobErpBtn">종합정보시스템</button>
@@ -1265,7 +1270,7 @@ footer {
     </p>
     <div class="hero-btns">
       <a href="#projects" class="btn-p">수행실적 보기</a>
-      <a href="#contact"  class="btn-o">문의하기</a>
+      <a href="contact.html" class="btn-o">문의하기</a>
     </div>
   </div>
 
@@ -1917,7 +1922,7 @@ footer {
       </details>
       <details class="faq-item">
         <summary>상담과 견적은 어떻게 요청하나요?</summary>
-        <div class="faq-a">전화(051-853-2633) 또는 이메일(kwanboeng@naver.com)로 문의해 주십시오. 대상지 주소(지번), 면적, 사업 목적, 희망 일정을 알려 주시면 필요한 절차와 일정을 안내합니다.</div>
+        <div class="faq-a">홈페이지 「문의하기」(kwanboeng.com/contact.html), 전화(051-853-2633) 또는 이메일(kwanboeng@naver.com)로 문의해 주십시오. 대상지 주소(지번), 면적, 사업 목적, 희망 일정을 알려 주시면 필요한 절차와 일정을 안내합니다.</div>
       </details>
       <details class="faq-item">
         <summary>어떤 등록·면허를 보유하고 있나요?</summary>
@@ -1963,6 +1968,7 @@ footer {
           <div class="cval">평일 09:00~18:00 (점심 12:00~13:00)<br/>토·일·공휴일 휴무 &nbsp;/&nbsp; 방문자 주차 가능</div></div>
         </div>
       </div>
+      <a href="contact.html" class="contact-go">온라인으로 문의하기 &rarr;</a>
     </div>
 
     <!-- 지도 (Google Maps 임베드 + 카카오맵 연결) -->
@@ -2009,6 +2015,7 @@ footer {
         <a href="#projects">수행실적</a>
         <a href="#certs">인증현황</a>
         <a href="#contact">오시는 길</a>
+        <a href="privacy.html">개인정보 처리방침</a>
       </div>
     </div>
     <div class="footer-btm">
