@@ -43,7 +43,7 @@
     '.ov-scroll{overflow-x:auto}',
     '.ov-stage{position:relative;min-width:900px}',
     '.ov-stage svg{display:block;width:100%;height:auto}',
-    '.ov-lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:inherit;font-size:11.5px;line-height:14px;font-weight:500;white-space:nowrap;background:#fff;color:#1C1C1C;border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:1px 7px 2px;box-shadow:0 2px 6px rgba(40,30,30,.18);cursor:pointer}',
+    '.ov-lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:inherit;font-size:12.5px;line-height:15px;font-weight:500;white-space:nowrap;background:#fff;color:#1C1C1C;border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:1px 7px 2px;box-shadow:0 2px 6px rgba(40,30,30,.18);cursor:pointer}',
     '.ov-lb.below{transform:translate(-50%,0)}',
     '.ov-lb.away{border:1.5px dashed #8C8C8C;background:rgba(255,255,255,.92);color:#4A4A4A}',
     '.ov-lb.sel{background:#2B4C7E;color:#fff}',
@@ -151,7 +151,7 @@
 
   // ── 그림: layout + 직원 → 도형 목록(그리는 순서대로) + 이름표 자리 ─────────
   function buildScene(L, staff) {
-    var V = L.view, SC = V.scale, sh = [], seq = 0, byId = {}, zones = {}, labels = [], placed = {}, free = [];
+    var V = L.view, SC = V.scale, U = SC / 54, sh = [], seq = 0, byId = {}, zones = {}, labels = [], placed = {}, free = [];
     staff.forEach(function (s) { byId[s.id] = s; });
     (L.zones || []).forEach(function (z) { zones[z.name] = z; });
     function pal(c) { return Array.isArray(c) ? c : (L.palette && L.palette[c]) || DARK; }
@@ -172,7 +172,7 @@
       wallY: function (y, x0, x1, t, ht, c, z) { for (var x = x0; x < x1 - 0.01; x += 1) box(x, y, 0, Math.min(1, x1 - x), t, ht, c, z); },
       rug: function (r, fill, op) { face(-90, [[r[0], r[1], 0], [r[0] + r[2], r[1], 0], [r[0] + r[2], r[1] + r[3], 0], [r[0], r[1] + r[3], 0]], fill, op == null ? undefined : op); },
       face: face,
-      circ: function (z, at, dx, dy, r, fill) { var c = pr(at[0], at[1], at[2]); raw(z, circ(c[0] + dx, c[1] + dy, r), fill); },
+      circ: function (z, at, dx, dy, r, fill) { var c = pr(at[0], at[1], at[2]); raw(z, circ(c[0] + dx * U, c[1] + dy * U, r * U), fill); },
     };
     (L.ops || []).forEach(function (o) { if (OPS[o[0]]) OPS[o[0]].apply(null, o.slice(1)); });
 
@@ -200,7 +200,8 @@
       else box(f === 'E' ? x - 0.29 : x + 0.22, y - 0.25, 0.48, 0.07, 0.5, 0.55, DARK, y + 0.1);
     }
     function person(x, y, f, color, long) {
-      var z = y + 0.26, a = pr(x, y, 0.48), ax = a[0], ay = a[1], hair = long ? '#5A3A2C' : '#2E2A28';
+      var z = y + 0.26, a = pr(x, y, 0.48), ax = a[0] / U, ay = a[1] / U, hair = long ? '#5A3A2C' : '#2E2A28';
+      function raw(k0, dd, fill) { sh.push({ k: k0, q: seq++, d: dd, fill: fill, op: 1, line: true, u: U }); }   // 사람은 54 배율 크기로 그려 U 배로 키운다
       function locks(w, b) {
         return 'M' + (ax - w) + ' ' + (ay - 35) + ' A' + w + ' ' + w + ' 0 0 1 ' + (ax + w) + ' ' + (ay - 35) + ' L' + (ax + w + 1) + ' ' + (ay - b) + ' Q' + ax + ' ' + (ay - b + 5) + ' ' + (ax - w - 1) + ' ' + (ay - b) + ' Z';
       }
@@ -223,7 +224,7 @@
       desk(s.desk, facing(s.desk, s.chair), false, s.zone);
       if (s.chair && !s.fixed) {
         var fa = pr(s.chair[0], s.chair[1], 0.48), fb = facing(s.desk, s.chair) === 'N';
-        free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? FRONT : OWN)], z: Math.round(s.chair[1] * 10) });
+        free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? FRONT : OWN) * U], z: Math.round(s.chair[1] * 10) });
       }
       if (s.chair) chair(s.chair[0], s.chair[1], facing(s.desk, s.chair));
     });
@@ -237,11 +238,11 @@
       if (st === 'meet' && !over) {
         var i = mi++, m = MT[i];
         person(m[0], m[1], m[2], color, long);
-        a = pr(m[0], m[1], 0.48); below = own = i > 1; at = [a[0], a[1] + (below ? OWN : -48)];
+        a = pr(m[0], m[1], 0.48); below = own = true; at = [a[0], a[1] + OWN * U];
       } else {
         if (!away) person(c[0], c[1], f, color, long);
         a = pr(c[0], c[1], 0.48); below = true; own = f !== 'N';   // 앞줄은 의자 위(몸 바로 아래), 나머지는 자기 가슴 아래(위·아래 사람과 구역 이름을 가리지 않게)
-        at = [a[0], a[1] + (own ? OWN : FRONT)];
+        at = [a[0], a[1] + (own ? OWN : FRONT) * U];
       }
       labels.push({ staff: who, seat: s, away: away, below: below, own: own, at: at, z: Math.round(c[1] * 10) });
     });
@@ -439,7 +440,7 @@
       svg.setAttribute('viewBox', '0 0 ' + V.width + ' ' + V.height); svg.setAttribute('aria-hidden', 'true');
       sc.shapes.forEach(function (s) {
         var p = doc.createElementNS(NS, 'path');
-        p.setAttribute('d', s.d); p.setAttribute('fill', s.fill); p.setAttribute('fill-opacity', s.op);
+        p.setAttribute('d', s.d); if (s.u) p.setAttribute('transform', 'scale(' + s.u + ')'); p.setAttribute('fill', s.fill); p.setAttribute('fill-opacity', s.op);
         p.setAttribute('stroke', s.line ? s.fill : 'none'); p.setAttribute('stroke-width', s.line ? 0.6 : 0); p.setAttribute('stroke-linejoin', 'round');
         svg.appendChild(p);
       });

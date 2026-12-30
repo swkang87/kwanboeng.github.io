@@ -85,7 +85,7 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
 }
 // 이름표끼리 · 이름표가 (다른) 사람 머리를 덮는지. shapes 의 머리 자리는 배치 좌표에서 계산
 const overlaps = (f, sel, lay = layout) => f.evaluate(([sel, L]) => {
-  const root = document.querySelector(sel), st = root.querySelector('.ov-stage').getBoundingClientRect(), V = L.view, k = st.width / V.width
+  const root = document.querySelector(sel), st = root.querySelector('.ov-stage').getBoundingClientRect(), V = L.view, k = st.width / V.width, u = k * V.scale / 54
   const mx = (X) => X < V.squeezeTo ? X * V.squeeze : V.squeezeTo * V.squeeze + X - V.squeezeTo
   const pr = (x, y) => [mx(x) * V.scale + V.ox, y * V.cy * V.scale - 0.48 * V.cz * V.scale + V.oy]
   const lb = [...root.querySelectorAll('.ov-lb')].map((e) => ({ id: e.dataset.ov.slice(1), t: e.innerText, r: e.getBoundingClientRect(), dash: e.classList.contains('away') }))
@@ -96,8 +96,8 @@ const overlaps = (f, sel, lay = layout) => f.evaluate(([sel, L]) => {
   lb.forEach((p) => {
     if (p.dash) return
     const s = L.seats.find((x) => x.userId === p.id), m = /회의 중/.test(p.t) && mi < L.meeting.chairs.length ? L.meeting.chairs[mi++] : s.chair, [x, y] = pr(m[0], m[1])
-    const h = { left: st.left + (x - 9) * k, right: st.left + (x + 9) * k, top: st.top + (y - 44) * k, bottom: st.top + (y - 26) * k }
-    const body = { left: st.left + (x - 12) * k, right: st.left + (x + 12) * k, top: h.top, bottom: st.top + y * k }
+    const h = { left: st.left + x * k - 9 * u, right: st.left + x * k + 9 * u, top: st.top + y * k - 44 * u, bottom: st.top + y * k - 26 * u }
+    const body = { left: st.left + x * k - 12 * u, right: st.left + x * k + 12 * u, top: h.top, bottom: st.top + y * k }
     lb.forEach((q) => { if (hit(q.r, h)) bad.push(['머리', q.t, p.t]); if (q !== p && hit(q.r, body)) bad.push(['남의 몸', q.t, p.t]) })
   })
   return bad
@@ -105,7 +105,7 @@ const overlaps = (f, sel, lay = layout) => f.evaluate(([sel, L]) => {
 
 if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1440]]) {
   const s = await open({ width, shell: where === '앱 탭' }), f = s.f
-  T(`${where} ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > 400, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
+  T(`${where} ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > layout.ops.length, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
   T(`${where} ${width}: 이름표가 이름표·사람을 안 가림`, !(await overlaps(f, '.ov')).length, await overlaps(f, '.ov'))
   const chips = (await f.locator('.ov-chip').allInnerTexts()).join(' ')
   T(`${where} ${width}: 상태별 인원`, chips === '사무실 5 회의 중 2 외근 1 출장 1 휴가 2', chips)
