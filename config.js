@@ -335,7 +335,7 @@ var APP_CONFIG = {
   //   자리 배치(방·책상·직원 연결) = DB office_layouts, 근무시간 = DB app_settings.work_hours(회사 기본), 직원별 = 직원관리 「근무시간」.
   OFFICE_VIEW: {
     ENABLED: true,
-    SHOW_ON: ['app'],             // 지금은 앱만(나중에 'mobile' 을 더할 예정). app = 관보ERP 같은 앱 셸 안, mobile = MOBILE_MAX_WIDTH 이하, web = 그 밖의 PC 웹
+    SHOW_ON: ['app', 'mobile'],   // 앱 + 휴대폰(팀별 목록). app = 관보ERP 같은 앱 셸 안, mobile = MOBILE_MAX_WIDTH 이하, web = 그 밖의 PC 웹
     STAGE:   'all',            // manage = 홈 관리 권한(home_manage)만, all = 내부 직원 전체
   },
 
