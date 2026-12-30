@@ -154,10 +154,8 @@ const tests = {
   },
   async '휴대폰'(br) {
     const s = await open(br, { dash: true, file: 'home.html', width: 390, height: 844, tauri: false }), n = '휴대폰';
-    await s.page.waitForSelector('#home-dash .hd-card'); await s.page.waitForSelector('.hd-person');
-    T(n + ': 카드 6개(오늘 포함) · 사무실 그림 없음', await s.page.locator('#home-dash .hd-card').count() === 6 && await s.page.locator('.ov').count() === 0);
-    const t = await s.page.innerText(`[data-staff-id="${U(4)}"]`);
-    T(n + ': 외근 = 출장·외근으로', t.includes('출장·외근') && t.includes('○○군 현장'), t);
+    await s.page.waitForSelector('#home-dash .hd-card'); await s.page.waitForSelector('.ov-row');   // 3.4.1~ 휴대폰도 「오늘 사무실」 목록이 오늘 카드를 대신함
+    T(n + ': 카드 5개 + 사무실 목록', await s.page.locator('#home-dash .hd-card').count() === 5 && await s.page.locator('.ov').count() > 0, [await s.page.locator('#home-dash .hd-card').count(), await s.page.locator('.ov').count()]);
     T(n + ': 가로 넘침 0', await s.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), await s.page.evaluate(() => document.documentElement.scrollWidth));
     T(n + ': 서랍에 「시범판」', await s.page.evaluate(() => document.querySelector('.sys-side-brand .sys-rel').textContent) === '시범판');
     await sleep(400); await s.shot('mobile_home', { fullPage: true });
@@ -186,7 +184,7 @@ const tests = {
     const run = async (n, opt, office) => {
       const s = await open(br, opt), h = opt.file ? s.page : await s.frame('home.html');
       await h.waitForSelector('text=통합 달력'); await h.waitForSelector('text=연말 휴무 안내');
-      if (office) await h.waitForSelector('.ov-lb'); await sleep(600);
+      if (office) await h.waitForSelector(opt.file ? '.ov-row' : '.ov-lb'); await sleep(600);
       const ys = await h.evaluate(() => { const y = q => { const e = q; return e ? e.getBoundingClientRect().top : null; }; const ti = [...document.querySelectorAll('.sec-title')]; return [y(document.querySelector('.ov')), y(ti.find(e => e.textContent.includes('공지사항'))), y(ti.find(e => e.textContent.includes('통합 달력')))]; });
       T(n + ': ' + (office ? '사무실 → 공지 → 달력 순서' : '공지 → 달력'), (office ? ys[0] !== null && ys[0] < ys[1] : ys[0] === null) && ys[1] < ys[2], ys);
       T(n + ': 새 홈 없음(모듈 요청 0)', await h.locator('#home-dash,.legacy-head').count() === 0 && !s.reqs.some(p => /home-dashboard/.test(p)));
@@ -196,7 +194,7 @@ const tests = {
       T(n + ': 공지 누르면 내용', true);
       T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
     };
-    await Promise.all([run('새 홈 끔 · 관리팀 앱', { release: false, perms: { home_manage: true, staff: true } }, true), run('새 홈 끔 · 직원 앱', {}, true), run('새 홈 끔 · 직원 휴대폰', { file: 'home.html', width: 390, height: 844, tauri: false }, false)]);
+    await Promise.all([run('새 홈 끔 · 관리팀 앱', { release: false, perms: { home_manage: true, staff: true } }, true), run('새 홈 끔 · 직원 앱', {}, true), run('새 홈 끔 · 직원 휴대폰', { file: 'home.html', width: 390, height: 844, tauri: false }, true)]);
   },
   async '공개 전 설정 · 직원'(br) {
     const n = '공개 전 설정 · 직원', s = await open(br, { release: false }), h = await s.frame('home.html');
