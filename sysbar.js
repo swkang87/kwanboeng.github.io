@@ -111,11 +111,11 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.2.0';
+  var APP_VERSION = '3.3.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
-    { key:'home',    icon:'🏠', svg:'home',    label:'메인메뉴', url:'home.html' },
+    { key:'home',    icon:'🏠', svg:'home',    label:'홈', url:'home.html' },
     { key:'project', icon:'📊', svg:'project', label:'공정관리', url:'project.html' },
     // 프로젝트 대화(2026-12-12): 하위 없음. config CHAT.ENABLED 가 false 면 숨김(관리자가 chat.html 을 주소로 열었을 때만 그 화면에서 보임) — chatShown()
     { key:'chat',    icon:'💬', svg:'chat',    label:((global.APP_CONFIG && global.APP_CONFIG.CHAT && global.APP_CONFIG.CHAT.MENU_LABEL) || '프로젝트 대화'), url:'chat.html', chat:true },
@@ -303,7 +303,7 @@
   //   기본값(= 이전 규칙)·예외(부서/사람) 판정은 DB has_perm() 이 하고, 화면은 my_perms() 결과만 쓴다.
   //   pages = 이 권한으로 열리는 화면(권한 탭 안내용), group = 권한 탭에서 묶어 보이는 단위(PERM_GROUPS 순서)
   //   2차(2026-10-22): 공정관리·연차·업무일지·메인메뉴. 기본값은 DB perm_default_for (= 그 전 규칙)
-  var PERM_GROUPS = ['관리포털', '공정관리', '연차', '업무관리', '서류작성', '메인메뉴'];
+  var PERM_GROUPS = ['관리포털', '공정관리', '연차', '업무관리', '서류작성', '홈'];
   var PERM_DEFS = [
     { key:'worklog_admin', group:'관리포털', label:((global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || '관리포털') + ' 업무일지', desc:'관리포털 업무일지 화면',                        pages:['admin-worklog.html'] },
     { key:'perf',          group:'관리포털', label:'수금관리',        desc:'수금관리(현황·프로젝트 정산·수금·지급 내역·실적) · 공정관리 프로젝트 상태 「계약취소」로 바꾸기·되돌리기', pages:['admin-perf.html'] },
@@ -332,9 +332,9 @@
     { key:'docs_photo',      group:'서류작성', label:'준공사진',           desc:'서류작성 → 준공사진 생성기',                                                           pages:['docs.html#jungong'] },
     { key:'docs_chaksu',     group:'서류작성', label:'착수계·준공계',       desc:'서류작성 → 착수계·준공계: 착수계·준공계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기', pages:['docs.html#chaksu', 'docs.html#jungonggye'] },
     { key:'docs_contract',   group:'서류작성', label:'계약서류',           desc:'서류작성 → 계약서류 (화면 준비 중 — 권한만 미리 둠)',                                    pages:[] },
-    { key:'notice',          group:'메인메뉴', label:'공지 작성',          desc:'메인메뉴 공지 작성, 다른 사람 공지 수정·삭제 (본인 공지는 작성자도 가능)',               pages:['home.html'] },
-    { key:'company_events',  group:'메인메뉴', label:'회사 일정',          desc:'메인메뉴 회사 일정 등록·수정·삭제',                                                    pages:['home.html'] },
-    { key:'home_manage',     group:'메인메뉴', label:'홈 투표·자리 배치 관리',   desc:'홈: 남이 만든 투표 마감·삭제·후보 삭제, 사무실 자리 배치 고치기 (직원 상태 바꾸기·본인이 만든 투표는 누구나)', pages:['home.html'] },
+    { key:'notice',          group:'홈', label:'공지 작성',          desc:'홈 공지 작성, 다른 사람 공지 수정·삭제 (본인 공지는 작성자도 가능)',               pages:['home.html'] },
+    { key:'company_events',  group:'홈', label:'회사 일정',          desc:'홈 회사 일정 등록·수정·삭제',                                                    pages:['home.html'] },
+    { key:'home_manage',     group:'홈', label:'홈 투표·자리 배치 관리',   desc:'홈: 남이 만든 투표 마감·삭제·후보 삭제, 사무실 자리 배치 고치기 (직원 상태 바꾸기·본인이 만든 투표는 누구나)', pages:['home.html'] },
   ];
   // 표에서 바꿀 수 없는 규칙(권한 탭 🔒 안내)
   var PERM_FIXED_RULES = [

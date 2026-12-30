@@ -254,11 +254,11 @@ var APP_CONFIG = {
   //   ENABLED = 왼쪽 메뉴·대화 탭·안 읽은 숫자를 보일지. 3.0.0 공개 때 true. false 면 관리자만 chat.html 을 주소로 열어 미리 본다.
   //   관리자가 직원관리 화면을 열면 DB app_settings.chat 으로 복사된다: enabled · push(= ENABLED 이고 PUSH) · preview · due_days.
   CHAT: {
-    ENABLED:           false,
+    ENABLED:           true,
     PUSH:              true,           // 공개 뒤 휴대폰 앱 알림을 보낼지(ENABLED 가 false 면 늘 보내지 않음)
     PUSH_PREVIEW:      true,           // 알림에 글 앞부분을 보일지(false = 「○○ 님의 새 메시지」만 — 휴대폰 잠금 화면에 보이므로)
     MENU_LABEL:        '프로젝트 대화',
-    ATTACH:            true,           // 파일 첨부(앱 3.0.0 · NAS 용역 폴더 필요). false = 📎 단추·끌어다 놓기 없이 글만
+    ATTACH:            false,           // 파일 첨부(앱 3.0.0 · NAS 용역 폴더 필요). false = 📎 단추·끌어다 놓기 없이 글만
     ATTACH_SUBDIR:     '주고받은 파일', // NAS 용역 폴더 안 첨부 폴더 이름(데스크탑 앱 설정 attachSubdir 과 같게 — 웹은 안내 문구에만 씀)
     DUE_DAYS:          [7, 1],         // 종료일 며칠 전에 방에 「기한 임박」 소식을 올릴지(하루 1번 예약 실행)
     MEMBER_ROLE_LABEL: '대화 참여',     // 참여인원 역할 'chat' 표시
@@ -336,7 +336,7 @@ var APP_CONFIG = {
   OFFICE_VIEW: {
     ENABLED: true,
     SHOW_ON: ['app'],             // 지금은 앱만(나중에 'mobile' 을 더할 예정). app = 관보ERP 같은 앱 셸 안, mobile = MOBILE_MAX_WIDTH 이하, web = 그 밖의 PC 웹
-    STAGE:   'manage',            // manage = 홈 관리 권한(home_manage)만, all = 내부 직원 전체
+    STAGE:   'all',            // manage = 홈 관리 권한(home_manage)만, all = 내부 직원 전체
   },
 
   // 데스크탑 앱의 「파일」(파일 탐색기 열기): 'manage' = 관리포털 권한이 있는 사람만, 'all' = 전체
@@ -349,7 +349,7 @@ var APP_CONFIG = {
   HOME_DASHBOARD: {
     ENABLED: false,
     SHOW_ON: ['app', 'mobile'],
-    STAGE:   'manage',
+    STAGE:   'all',
   },
 
   // ── 오류 안내 문구 ────────────────────────────────────────────
