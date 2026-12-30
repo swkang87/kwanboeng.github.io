@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.5.0';
+  var APP_VERSION = '3.6.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -205,6 +205,7 @@
       { key:'admin_teams',   label:'팀 관리',   icon:'🏢', svg:'admin',  show:function(c) { return c.admin && c.can('leave_admin'); } },
       { key:'admin_users',   label:'직원 관리', icon:'👥', svg:'people', show:function(c) { return (c.admin && c.can('leave_admin')) || c.can('staff'); } },
       { key:'admin_stats',   label:'통계',      icon:'📈', svg:'chart',  show:function(c) { return c.can('leave_admin'); } },
+      { key:'admin_certs',   label:'확인서 발급', icon:'📄', svg:'doc',   show:function(c) { return c.can('leave_cert'); } },   // 전 직원 연차 사용 확인서(2026-12-31) — 본인 것은 「신청 내역」
       { key:'admin_audit',   label:'감사 로그', icon:'📋', svg:'list',   show:function(c) { return c.can('leave_admin'); } },
     ],
     worklog: [
@@ -323,6 +324,7 @@
     { key:'project_archive', group:'공정관리', label:'전체 용역 금액·수정', desc:'전체 용역 탭의 계약금액·연도 요약 보기, 대장(2025년까지)의 확인 메모·추가·수정·삭제·기록. 목록·검색은 내부 직원 누구나', pages:['project.html#archive'] },
     { key:'leave_approve',   group:'연차',     label:'최종 승인',          desc:'연차 「승인 관리」 탭(최종 승인·반려·취소 승인). 팀장 「팀원 결재」는 직급 규칙 그대로',  pages:['leave.html#admin_approve'] },
     { key:'leave_admin',     group:'연차',     label:'통계·감사 로그',      desc:'연차 통계·감사 로그 탭 (팀 관리·직원 관리 탭은 관리자만 — 부서·계정 변경은 고정 규칙)',  pages:['leave.html#admin_stats', 'leave.html#admin_audit'] },
+    { key:'leave_cert',      group:'연차',     label:'확인서 발급(전 직원)', desc:'다른 직원의 연차 사용 확인서 발급·발급 기록 보기 (본인 것은 누구나 「신청 내역」에서)',      pages:['leave.html#admin_certs'] },
     { key:'worklog_all',     group:'업무관리', label:'다른 사람 일지 보기',  desc:'전체 업무일지에서 다른 사람이 쓴 내용 보기',                                          pages:['worklog.html#all_logs'] },
     { key:'worklog_history', group:'업무관리', label:'작성이력',           desc:'업무일지 「작성이력」 탭(전 직원 수정 기록)',                                         pages:['worklog.html#logs'] },
     { key:'supply_admin',    group:'업무관리', label:'비품 전체 수정',      desc:'비품관리에서 다른 사람 기록 수정·삭제 (본인 기록은 누구나)',                            pages:['worklog.html#supply'] },
@@ -3798,6 +3800,11 @@
     if (Array.isArray(v)) return '[' + v.map(canonJson).join(',') + ']';
     return '{' + Object.keys(v).sort().map(function(k) { return JSON.stringify(k) + ':' + canonJson(v[k]); }).join(',') + '}';
   }
+  // 연차 사용 확인서 번호 모양(config LEAVE_CERT) → app_settings.leave_cert (DB leave_cert_issue 가 읽음)
+  function leaveCertSetting() {
+    var c = global.APP_CONFIG && global.APP_CONFIG.LEAVE_CERT;
+    return c ? { prefix: c.NO_PREFIX || '', pad: c.NO_PAD || 3 } : null;
+  }
   function syncAppSettings(sbClient, userId) {
     var name = (global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || null;
     var row = { id: 1, admin_team_name: name, doc_writer_teams: docWriterTeams(), synced_at: new Date().toISOString(), synced_by: userId || null };
@@ -3809,6 +3816,8 @@
     if (chat) row.chat = chat;
     var pfd = projectFolderSetting();
     if (pfd) row.project_folder = pfd;
+    var lct = leaveCertSetting();
+    if (lct) row.leave_cert = lct;
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
@@ -3817,7 +3826,8 @@
           && (!pno || canonJson(cur.project_no) === canonJson(pno))
           && (!g2b || canonJson(cur.g2b) === canonJson(g2b))
           && (!chat || canonJson(cur.chat) === canonJson(chat))
-          && (!pfd || canonJson(cur.project_folder) === canonJson(pfd))) return { synced: true, changed: false, error: null };
+          && (!pfd || canonJson(cur.project_folder) === canonJson(pfd))
+          && (!lct || canonJson(cur.leave_cert) === canonJson(lct))) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {

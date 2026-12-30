@@ -20,6 +20,7 @@
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
+  - 11차(2026-12-31): `leave_cert`(연차관리 「확인서 발급」 — 다른 직원의 연차 사용 확인서 발급·발급 기록 보기. 기본 admin + 관리팀. 본인 것은 키 없이 누구나)
   - 10차(2026-12-10): `bid`(관리포털 「입찰관리」 — 공고 목록·검토·직접 등록·수집 현황·설정·고래 대조, 입찰 알림 받기. 기본 admin + 관리팀. DB bid_* 표 정책·함수와 화면 PORTAL_PAGES `bd` 가 같은 키. 「지금 수집」·출처별 수동 수집은 관리자만 — 함수가 role admin 확인)
   - 10차(2026-12-10): `home_manage`(홈 — 남이 만든 투표 마감·삭제·후보 삭제, 사무실 자리 배치 `office_layouts` 쓰기, 「오늘 사무실」 시험 공개(STAGE manage). 기본 admin + 관리팀. 직원 상태(외근·출장·회의)는 2026-12-24 부터 직원 누구나 서로 바꿈, 본인 투표는 직원 누구나. HomeData `isAdminTeam`·`canEdit`·`canManage` 가 이 키)
   - 9차(2026-12-10): `project_archive`(공정관리 「과거 용역」 대장 — 계약금액·확인 메모 보기, 추가·수정·삭제, 기록 보기. 기본 admin + 관리팀. DB 표 정책과 화면 `PROJECT_ARCHIVE.EDIT_PERM` 이 같은 키. 목록·검색은 내부 직원 누구나 — 함수 `project_archive_list()`)
@@ -113,7 +114,9 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
-  - 3.5.0 · 2026-12-31 · 공정관리 주간보고 「진행현황」(용역별 타임라인 — 대장형 기본 · 공정표형 토글) · 업무관리 「직원 타임라인」(timeline.html) — 프로젝트 대화 글이 바로 「미정리」로 보이고, 정리한 줄은 표 project_timeline · 이름·구분 = config TIMELINE · 화면 부품 timeline-ui.js · DB docs/timeline/sql/02_apply.sql 먼저 적용
+  - 3.6.0 · 2026-12-31 · 공정관리 주간보고 「진행현황」(용역별 타임라인 — 대장형 기본 · 공정표형 토글) · 업무관리 「직원 타임라인」(timeline.html) — 프로젝트 대화 글이 바로 「미정리」로 보이고, 정리한 줄은 표 project_timeline · 이름·구분 = config TIMELINE · 화면 부품 timeline-ui.js · DB docs/timeline/sql/02_apply.sql 먼저 적용
+  - 3.5.0 · 2026-12-31 · 연차 사용 확인서 — 연차관리 「신청 내역」에서 한 건·한 해 모음 PDF(발급번호·회사 직인·결재 내역·사유), 관리팀 「확인서 발급」 탭 · 발급 기록 leave_certs · config LEAVE_CERT · 권한 키 leave_cert
+  - 3.4.2 · 2026-12-31 · 홈 「통합 달력」 월력형(승우 결정) — 색깔 박스·이모지 없이 용역·직원 이름을 글로, 연차·회사 일정을 접지 않고 모두, 주간·연간·날짜 창 같은 모양, 휴대폰 월간은 건수만(누르면 시트) · 팀 색은 글자색만(config TEAMS) · DB 변경 없음. 시험 = docs/calendar/ui_test.js
   - 3.4.1 · 2026-12-31 · 휴대폰 홈에도 「오늘 사무실」(팀별 목록, 전 직원) — config OFFICE_VIEW.SHOW_ON 에 'mobile'
   - 3.4.0 · 2026-12-31 · 직원별 근무시간 — 직원관리 「근무시간」 칸(비우면 회사 기본 09:00~18:00), 홈 「오늘 사무실」은 그 시간 밖이면 이름을 흐리게 「근무시간 외」(회의·외근·출장·휴가는 그대로), 변경 기록도 각자 근무시간 기준. 연차 일수 계산은 그대로(8시간 = 1일)
   - 3.3.0 · 2026-12-31 · **전 직원 공개(시범판, 승우 결정)** — config CHAT.ENABLED true · CHAT.ATTACH false(글만) · OFFICE_VIEW.STAGE 'all' · HOME_DASHBOARD.STAGE 'all'(ENABLED false 그대로). DB 변경 없음. 메뉴 이름 「메인메뉴」 → 「홈」(왼쪽 메뉴·앱 탭·권한 탭 그룹). 대화 알림은 관리자가 직원관리를 열 때 app_settings.chat 로 복사된 뒤부터 나감. 되돌리기 = 이 커밋 revert + 버전 올림 + 관리자가 직원관리 열기
@@ -288,11 +291,17 @@
 
 ## ✅ 완료된 작업
 
-### 「진행현황」 · 「직원 타임라인」 (2026-12-31, v3.5.0)
+### 「진행현황」 · 「직원 타임라인」 (2026-12-31, v3.6.0)
 - 목적 = 직원은 「프로젝트 대화」에 한 줄만 쓰고, 그 글이 용역별·사람별 타임라인이 된다. **따로 적게 하는 입력 칸을 만들지 말 것.** 정리(일한 날·구분·동행자)는 승우가 Claude 에게 시키고, 초안을 확인받은 뒤에만 `project_timeline` 에 넣는다. 정리할 때는 시킨 용역의 대화 글만 읽는다.
 - 보기 = 내부 직원 전체, 정리된 줄 고치기·빼기 = 그 용역 PM 또는 `project_manage`(함수 `timeline_update`). 원래 글을 고치면 「다시 확인」, 지우면 정리된 줄도 빠짐(트리거 `chat_messages_timeline_trg`). 금액은 적지 않는다.
 - **구분을 색깔 배지로 보이지 말 것**(승우 결정). 답글·글 수정·삭제는 「프로젝트 대화」에만.
 - 창(`.tl-ov`)은 휴대폰에서 상단 막대(z 300)보다 위, 서랍(955)보다 아래. SQL·시험 = `docs/timeline/`.
+
+### 연차 사용 확인서 (2026-12-31, v3.5.0)
+- **번호·내용·자격 판정 = DB `leave_cert_issue(kind, leave, user, year)` 하나**, PDF = `leave-cert.js`(전역 `LeaveCert`, 누를 때만 pdf-lib·글꼴을 받음). 화면에서 이름·결재자를 만들지 말 것. 조건 = 승인 + 사용일이 지난 건, 모음은 「연차」만(공가 제외).
+- 발급 기록 `leave_certs`(직접 쓰기 불가)에 그때 내용(`content`)을 그대로 남겨 다시 받아도 같은 내용. 같은 날 같은 내용이면 번호를 새로 받지 않음. 발급 뒤 연차가 취소돼도 기록은 남음.
+- 결재 기록이 없는 건은 「전산 결재기록 없음」, 관리자 계정이 승인한 건은 config `ADMIN_NAME`. 문구·번호 모양 = config **`LEAVE_CERT`**(번호 모양은 `syncAppSettings` 가 `app_settings.leave_cert` 로 복사).
+- **배포 순서: 운영 DB `docs/leave-cert/db/02_apply.sql` 먼저, 그 뒤 main 병합**(반대면 설정 복사가 없는 칸 때문에 실패). 시험 = `docs/leave-cert/`(DB 역할 시험 · 화면).
 
 ### 홈페이지 「문의하기」 contact.html → 메일 (2026-12-31, 홈페이지만 — 웹 버전 번호 변경 없음)
 - 흐름 = contact.html → Edge Function **`contact-inquiry`**(verify_jwt false, handler.ts = 본문 · index.ts = 연결) → 표 `contact_inquiries` 저장 → Resend(Secret `RESEND_API_KEY`, 급여 알림과 같은 것)로 회사 메일. 답장 = 방문자 메일로 감. 못 보낸 메일은 예약 `contact-mail`(10분)이 다시 보내고, 예약 `contact-purge` 가 보관 일수가 지난 문의를 지운다.
