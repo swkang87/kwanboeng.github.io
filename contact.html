@@ -113,8 +113,7 @@
   .side h2 { font-size:1rem; color:var(--navy); margin-bottom:6px; }
   .side .tel { display:block; padding:6px 0; font-size:1.5rem; font-weight:800; color:var(--navy); letter-spacing:-.02em; }
   .side .ml2 { display:inline-block; padding:8px 0; color:var(--navy); text-decoration:underline; word-break:break-all; }
-  .side ul { margin:6px 0 0; padding-left:18px; list-style:disc; }
-  .side h2 + ul { margin-bottom:0; } .side .gap { margin-top:22px; }
+  .side .gap { margin-top:22px; }
   .done { display:none; max-width:640px; margin:0 auto; padding:24px 5% 60px; text-align:center; }
   .done h2 { font-size:1.6rem; font-weight:800; color:var(--navy); margin-bottom:14px; }
   .done p { color:var(--gray); line-height:1.9; }
@@ -155,13 +154,12 @@
 
       <div class="f">
         <label class="lb" for="location">대상지 위치<span class="op">선택</span></label>
-        <input type="text" id="location" maxlength="200" placeholder="예: 김해시 진영읍 ○○리 100"/>
+        <input type="text" id="location" maxlength="200" placeholder="예: 부산시 강서구 대저동 100"/>
       </div>
 
       <div class="f">
         <label class="lb" for="message">문의 내용<span class="rq">필수</span></label>
-        <p class="hint" id="h-message">면적, 하려는 일, 희망 일정을 적어 주시면 더 정확히 안내할 수 있습니다. 주민등록번호는 적지 마세요.</p>
-        <textarea id="message" maxlength="4000" aria-describedby="h-message e-message" placeholder="예: 밭 900㎡에 창고를 지으려고 합니다. 허가가 필요한지, 기간이 얼마나 걸리는지 궁금합니다."></textarea>
+        <textarea id="message" maxlength="4000" aria-describedby="e-message" placeholder="예: 밭 900㎡에 창고를 지으려고 합니다. 허가가 필요한지, 기간이 얼마나 걸리는지 궁금합니다."></textarea>
         <div class="er" id="e-message"></div>
       </div>
 
@@ -219,8 +217,6 @@
       <h2 class="gap">도면·사진이 있다면</h2>
       메일로 보내 주세요.<br/>
       <a class="ml2" href="mailto:kwanboeng@naver.com">kwanboeng@naver.com</a>
-      <h2 class="gap">하지 않는 일</h2>
-      <ul><li>공사 시공</li><li>정밀안전진단</li></ul>
     </aside>
   </div>
 
