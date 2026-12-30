@@ -31,25 +31,55 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 .fi:focus{border-color:#818cf8;}
 .ta{min-height:70px;resize:vertical;}
 .fl{font-size:11px;font-weight:600;color:#64748b;margin-bottom:3px;display:block;}
-/* 달력 */
-.cal-wrap{background:#fff;border-radius:10px;border:1px solid #e2e8f0;overflow:hidden;}
-.cal-hdr{display:flex;align-items:center;background:var(--theme,#0f172a);padding:10px 14px;gap:6px;}
-.cal-title{font-size:14px;font-weight:800;color:#fff;flex:1;text-align:center;}
-.cal-nav{background:transparent;border:none;color:#94a3b8;font-size:18px;cursor:pointer;padding:2px 8px;}
-.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));}
-.cal-dh{text-align:center;font-size:10px;font-weight:700;padding:7px 0;color:#64748b;background:#f8fafc;}
-.cal-cell{border:0.5px solid #f1f5f9;min-height:78px;padding:3px;cursor:default;background:#fff;}
-.cal-cell.today{background:#fef9c3;border:2px solid #f59e0b;}
-.cal-cell.holiday{background:#fff1f2;}
-.cal-cell.weekend{background:#fafafa;}
-.cal-dn{font-size:10px;font-weight:400;width:18px;height:18px;display:flex;align-items:center;justify-content:center;border-radius:50%;margin-bottom:1px;}
-.cal-dn.t{background:#1d4ed8;color:#fff;font-weight:700;}
-.cal-hol{font-size:8px;color:#dc2626;font-weight:600;margin-bottom:1px;overflow:hidden;white-space:nowrap;}
-.cal-ev{font-size:8px;padding:1px 3px;border-radius:2px;margin-bottom:1px;overflow:hidden;white-space:nowrap;font-weight:600;}
-.cal-ev-badge{font-size:7px;padding:0 3px;border-radius:2px;font-weight:700;white-space:nowrap;display:inline-block;margin-right:2px;border:1px solid;}
-.legend{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;border-top:1px solid #f1f5f9;}
-.legend-item{display:flex;align-items:center;gap:4px;font-size:10px;color:#64748b;}
-.legend-dot{width:10px;height:10px;border-radius:2px;}
+/* 통합 달력 — 월력형(2026-12-31): 색깔 박스·이모지 없이 글로 적고, 팀 색(config TEAMS)은 글자색으로만 */
+.cal{--ink:var(--theme,#0f172a);--sub:#5b6472;--line:#d5d9e0;--red:#b42318;--sat:#31599c;color:var(--ink);background:#fff;border:1px solid var(--line);padding:18px 20px 16px;font-size:12.5px;}
+.cal-hd button{font-family:inherit;cursor:pointer;color:inherit;background:none;border:none;}
+.cal-hd{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px;}
+.cal-hd .sec-title{margin:0;font-size:17px;font-weight:700;color:var(--ink);}
+.cal-mo{display:flex;align-items:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.cal .cal-nav{font-size:18px;color:var(--sub);padding:2px 10px;}
+.cal-tabs{display:flex;gap:14px;margin-left:auto;}
+.cal .cal-tab{font-size:13px;color:var(--sub);padding:4px 0 3px;border-bottom:2px solid transparent;}
+.cal .cal-tab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ink);}
+.cal .cal-add,.btn.cal-act{font-size:12px;font-weight:600;color:var(--ink);background:#fff;border:1px solid #8b93a1;border-radius:3px;padding:6px 11px;}
+.cal-red{color:var(--red)!important;}.cal-sat{color:var(--sat)!important;}
+.cal-grid,.cal-week{border-top:2px solid var(--ink);display:grid;grid-template-columns:minmax(0,.5fr) repeat(5,minmax(0,1fr)) minmax(0,.5fr);}
+.cal-dh{font-size:12.5px;font-weight:600;padding:6px 9px;border-bottom:1px solid var(--ink);}
+.cal-cell{min-width:0;min-height:88px;padding:6px 9px 9px;border-bottom:1px solid var(--line);border-left:1px solid #e8eaee;}
+.cal-cell.first{border-left:0;}
+.cal-cell.has{cursor:pointer;}
+.cal-cell.has:hover{background:#f7f8fa;}
+.cal-cell.today{box-shadow:inset 0 0 0 2px var(--ink);}
+.cal-dn{font-size:14.5px;font-weight:600;margin-bottom:4px;font-variant-numeric:tabular-nums;}
+.cal-dn em{font-style:normal;font-size:11.5px;margin-left:6px;word-break:keep-all;}
+.cal-p{line-height:1.4;margin-bottom:3px;word-break:keep-all;overflow-wrap:anywhere;}
+.cal-p b{font-weight:700;}
+.cal-p.done{color:#6b7380;}.cal-p.done b{font-weight:600;}
+.cal-month .cal-pn{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+.cal-lv{display:flex;flex-wrap:wrap;gap:2px 6px;margin-top:4px;}
+.cal-w{font-weight:600;white-space:nowrap;min-width:calc(50% - 3px);}
+.cal-w i{font-style:normal;font-weight:400;font-size:.9em;color:var(--sub);margin-left:3px;}
+.cal-cnt,.cal-dn .wd{display:none;}
+.cal-week .cal-cell{min-height:170px;}
+.cal-week .cal-lv{display:block;}
+.cal-week .cal-w{display:block;white-space:normal;margin-bottom:3px;}
+.cal-ft{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:12px;color:var(--sub);}
+.cal-ft b{font-weight:600;}
+.cal-year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 28px;border-top:2px solid var(--ink);padding-top:14px;}
+.cal-mm h4{font-size:13.5px;font-weight:700;border-bottom:1px solid var(--ink);padding-bottom:4px;margin-bottom:3px;}
+.cal-mm>div{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-variant-numeric:tabular-nums;}
+.cal-mm .mh1{font-size:10.5px;color:var(--sub);padding:2px 0;}
+.cal-mm .md{font-size:11.5px;line-height:18px;height:27px;border:1px solid transparent;}
+.cal-mm .md.has{cursor:pointer;}
+.cal-mm .md.today{border-color:var(--ink);font-weight:700;}
+.cal-dots{display:flex;justify-content:center;gap:2px;height:5px;}
+.cal-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--theme,#0f172a);}
+.cal-dot.lv{background:#fff;border:1px solid #5b6472;}
+.cal-tbl{width:100%;border-collapse:collapse;border-top:2px solid var(--theme,#0f172a);font-size:13px;color:var(--theme,#0f172a);}
+.cal-tbl td{padding:9px 8px;border-bottom:1px solid #e4e7eb;vertical-align:top;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;}
+.cal-tbl td:first-child{width:78px;font-weight:600;}
+.cal-tbl small{font-size:12px;color:#5b6472;margin-left:6px;}
+.cal-tbl .done{color:#6b7380;}
 /* 모달 */
 .mbg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:900;display:flex;align-items:center;justify-content:center;padding:16px;}
 .mbox{background:#fff;border-radius:12px;width:100%;max-width:480px;max-height:88vh;overflow-y:auto;}
@@ -70,18 +100,30 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 .lbox{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:340px;}
 @media(max-width:640px){
   .page{padding:10px;}
-  .cal-cell{min-height:44px;overflow:hidden;}
-  .cal-ev{font-size:7px;padding:0 2px;}
-  .cal-hol{font-size:7px;}
   .btn{min-height:44px;}
   .nav-btn{min-height:44px;}
-  .cal-week-inner{min-width:0!important;grid-template-columns:repeat(7,minmax(44px,1fr))!important;}
-  /* 좁은 달력 칸: 칸 밖으로 잘리던 일정·이름표는 칸 폭에 맞춰 … 으로 (2026-11-16) */
-  .cal-cell{min-width:0;}
-  .cal-pill{display:flex!important;overflow:hidden;}
-  .cal-pill-t{min-width:0;overflow:hidden;text-overflow:ellipsis;}
-  .cal-lv{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;flex-shrink:1!important;}
-  .cal-year-grid{grid-template-columns:repeat(2,1fr)!important;}
+  .cal{padding:14px 10px 12px;}
+  .cal-hd{gap:6px 12px;}
+  .cal-hd .sec-title{width:100%;}
+  .cal .cal-tab,.cal .cal-nav{min-height:40px;}
+  .cal .cal-nav:first-child{padding-left:2px;}
+  .cal .cal-add{width:100%;min-height:42px;}
+  /* 휴대폰 월간: 이름 대신 건수만 — 누르면 날짜 시트 */
+  .cal-month .cal-cell{min-height:66px;padding:4px 3px 5px;}
+  .cal-month .cal-dh{padding:6px 3px;}
+  .cal-month .cal-full,.cal-month .cal-dn em.td{display:none;}
+  .cal-month .cal-dn{font-size:13px;margin-bottom:2px;}
+  .cal-month .cal-dn em{display:block;margin:0;font-size:10px;}
+  .cal-month .cal-cnt{display:block;font-size:10.5px;line-height:1.45;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cal-month .cal-cnt.lv{color:var(--sub);}
+  .cal-month~.cal-ft{display:none;}
+  /* 휴대폰 주간: 날짜를 위에서 아래로 */
+  .cal-week{display:block;}
+  .cal-week .cal-dh{display:none;}
+  .cal-week .cal-cell{display:grid;grid-template-columns:64px minmax(0,1fr);min-height:44px;border-left:0;padding:8px 4px;}
+  .cal-week .cal-dn .wd{display:inline;}
+  .cal-week .cal-dn em{display:block;margin:0;}
+  .cal-year-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;}
 }
 /* 홈 대시보드(home-dashboard/ — 직원 납품 모듈) 자리. 모듈 CSS 는 고치지 않고, ERP 안에 넣을 때 필요한 것만 여기서 (2026-12-11) */
 #home-dash .hd-dashboard{min-height:auto;}
@@ -89,7 +131,7 @@ body{background:#f1f5f9;color:#0f172a;min-height:100vh;}
 .legacy-head::after{content:'';flex:1;border-top:1px dashed #cbd5e1;}
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026123107"></script>
+<script src="sysbar.js?v=2026123108"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
@@ -135,18 +177,6 @@ const isLeaver=u=>!!(u&&u.leave_date&&u.leave_date<todayStr());
 const fmt=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return (d.getMonth()+1)+'/'+d.getDate();};
 const fmtFull=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');};
 
-// ── 공정 이벤트 타입 색상 ────────────────────────────────
-const EV_C={
-  '착수보고':{bg:'#dbeafe',bd:'#3b82f6',tx:'#1e40af'},
-  '중간보고':{bg:'#e0e7ff',bd:'#6366f1',tx:'#4338ca'},
-  '최종보고':{bg:'#d1fae5',bd:'#059669',tx:'#065f46'},
-  '위원회'  :{bg:'#fce7f3',bd:'#ec4899',tx:'#9d174d'},
-  '협의'    :{bg:'#fef3c7',bd:'#f59e0b',tx:'#92400e'},
-  '납품'    :{bg:'#f3e8ff',bd:'#a855f7',tx:'#6b21a8'},
-  '기타'    :{bg:'#f1f5f9',bd:'#94a3b8',tx:'#334155'},
-};
-const evc=t=>EV_C[t]||EV_C['기타'];
-
 // ── 팀 색상 ──────────────────────────────────────────
 // ── 팀 색상 (config.js 주입) ──────────────────────────────
 // 팀 구성과 색상은 회사마다 다르므로 config.js TEAM_COLORS 에서 관리한다.
@@ -157,6 +187,11 @@ const TEAM_COLOR_DEFAULT=_HC.TEAM_COLOR_DEFAULT||'#94a3b8';
 const teamColorOf=(name)=>{
   if(!name)return TEAM_COLOR_DEFAULT;
   return TEAM_COLORS[name]||TEAM_COLOR_DEFAULT;
+};
+// 흰 바탕에 글자로 쓸 팀 색 — 원래 색을 조금 진하게(어떤 회사 색이어도 읽히게)
+const inkOf=(hex)=>{
+  const m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||'');
+  return m?'#'+m.slice(1).map(x=>Math.round(parseInt(x,16)*0.78).toString(16).padStart(2,'0')).join(''):hex;
 };
 
 // ── LoginScreen → sysbar.js createLoginComponent 로 일원화 ──
@@ -345,12 +380,10 @@ function CalendarView({user,teamName}){
 
   const tColor=uid=>userColorById.get(uid)||TEAM_COLOR_DEFAULT;
 
-  const lvLabel=l=>{
-    const d=Number(l.days);const u=userById.get(l.user_id);const nm=u?.name||'';
-    if(d>=1)return nm;
-    const tag=d<=0.25?'2H':'4H';
-    return l.type==='공가'?nm+'(공가·'+tag+')':nm+'('+tag+')';
-  };
+  const teamNameOf=u=>{const t=u&&teamById.get(u.team_id);return t?t.name:'';};
+  const projById=useMemo(()=>{const m=new Map();for(const p of projs)m.set(p.id,p);return m;},[projs]);
+  // 완료·계약취소 = 끝난 용역(회색 글자)
+  const isDoneProj=p=>!!p&&(p.status==='완료'||Sysbar.projStatus.isInactive(p.status));
 
   const buildMap=()=>{
     const m={};
@@ -362,38 +395,35 @@ function CalendarView({user,teamName}){
       const u2=userById.get(l.user_id);
       const d2=Number(l.days);
       const timeTag=d2>=1?'DAY':d2<=0.25?'2H':'4H';
-      const shortLabel=(u2?u2.name.charAt(0):'?')+'('+timeTag+')';
-      const label=lvLabel(l);
-      const bg=tColor(l.user_id);
+      const color=tColor(l.user_id);
       while(cur<=end&&n<31){
         const ds=cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')+'-'+String(cur.getDate()).padStart(2,'0');
         const dw=cur.getDay();
         // 토·일·공휴일·대체공휴일에는 휴가자 표시 안 함
         if(dw===0||dw===6||HOL[ds]||SUB[ds]){cur.setDate(cur.getDate()+1);n++;continue;}
-        add(ds,{k:'leave',label:label,shortLabel:shortLabel,fullName:u2?u2.name:'',timeTag:timeTag,type:l.type,bg:bg,tx:'#fff',raw:l});
+        add(ds,{k:'leave',name:u2?u2.name:'?',team:teamNameOf(u2),timeTag:timeTag,type:l.type,color:color,raw:l});
         cur.setDate(cur.getDate()+1);n++;
       }
     });
-    // 휴가 계획(예정) — 연차와 같은 날짜 규칙(토·일·공휴일 제외), 옅은 팀색 + 점선
+    // 휴가 계획(예정) — 연차와 같은 날짜 규칙(토·일·공휴일 제외), 이름 뒤에 「예정」
     plans.forEach(pl=>{
       let cur=new Date(pl.start_date+'T00:00:00');
       const end=new Date(pl.end_date+'T00:00:00');
       let n=0;
       const u2=userById.get(pl.user_id);
-      const bd=tColor(pl.user_id);
-      const bg=/^#[0-9a-f]{6}$/i.test(bd)?bd+'26':'#f1f5f9';
+      const color=tColor(pl.user_id);
       const time=pl.start_time?pl.start_time.slice(0,5)+'~'+(pl.end_time||'').slice(0,5):'';
       while(cur<=end&&n<31){
         const ds=cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')+'-'+String(cur.getDate()).padStart(2,'0');
         const dw=cur.getDay();
         if(dw===0||dw===6||HOL[ds]||SUB[ds]){cur.setDate(cur.getDate()+1);n++;continue;}
-        add(ds,{k:'plan',label:(u2?u2.name:'')+' 예정',shortLabel:(u2?u2.name.charAt(0):'?')+'(예정)',fullName:u2?u2.name:'',type:pl.leave_type,time:time,bg:bg,tx:bd,bd:bd,raw:pl});
+        add(ds,{k:'plan',name:u2?u2.name:'?',team:teamNameOf(u2),type:pl.leave_type,time:time,color:color,raw:pl});
         cur.setDate(cur.getDate()+1);n++;
       }
     });
     pevs.forEach(p=>{
-      const c=evc(p.type);
-      add(p.event_date,{k:'proj',type:p.type,label:p.title||p.type,bg:c.bg,tx:c.tx,bd:c.bd,pname:p.projects&&p.projects.name});
+      const pn=(p.projects&&p.projects.name)||'';
+      add(p.event_date,{k:'proj',type:p.type||'기타',pname:pn||p.title||'',note:(pn&&p.title&&p.title!==p.type&&p.title!==pn)?p.title:'',done:isDoneProj(projById.get(p.project_id))});
     });
     cevs.forEach(c=>{
       let cur=new Date(c.date+'T00:00:00');
@@ -401,20 +431,17 @@ function CalendarView({user,teamName}){
       let n=0;
       while(cur<=end&&n<31){
         const ds=cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')+'-'+String(cur.getDate()).padStart(2,'0');
-        add(ds,{k:'comp',label:c.title,bg:'#f3e8ff',tx:'#6b21a8',bd:'#a855f7',raw:c});
+        add(ds,{k:'comp',label:c.title,raw:c});
         cur.setDate(cur.getDate()+1);n++;
       }
     });
     projs.forEach(p=>{
-      if(p.start_date) add(p.start_date,{k:'proj',type:'착수일',label:p.name,bg:'#eff6ff',tx:'#1d4ed8',bd:'#3b82f6',pname:p.name});
-      if(p.end_date){
-        const isDone=p.status==='완료'||Sysbar.projStatus.isInactive(p.status);   // 계약취소도 회색(2026-12-01)
-        add(p.end_date,{k:'proj',type:'준공일',label:p.name,bg:isDone?'#f1f5f9':'#fdf4ff',tx:isDone?'#64748b':'#7c3aed',bd:isDone?'#94a3b8':'#a855f7',pname:p.name});
-      }
+      if(p.start_date) add(p.start_date,{k:'proj',type:'착수',pname:p.name,done:isDoneProj(p)});
+      if(p.end_date) add(p.end_date,{k:'proj',type:'준공',pname:p.name,done:isDoneProj(p)});
     });
     return m;
   };
-  const evMap = useMemo(buildMap, [leaves, plans, pevs, cevs, projs, userById, userColorById]);
+  const evMap = useMemo(buildMap, [leaves, plans, pevs, cevs, projs, projById, userById, userColorById, teamById]);
 
   // ── 날짜 유틸 ──────────────────────────────────────────
   const mkDs=(y,m,d)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
@@ -448,27 +475,37 @@ function CalendarView({user,teamName}){
   const navLbl=tab==='week'?wlabel():tab==='year'?yr+'년':yr+'년 '+(mo+1)+'월';
 
   // ── 이벤트 모달 ────────────────────────────────────────
-  // 휴대폰 시트용: 이벤트 → 공통 시트 항목(색은 달력과 같게, 회사 일정은 권한 있으면 수정·삭제)
+  // 순서: 회사 일정 → 용역 → 연차(팀 순서) → 예정 (칸·날짜 창·휴대폰 시트 모두 같게)
+  const teamOrder=Object.keys(TEAM_COLORS);
+  const byTeam=(a,b)=>{const x=teamOrder.indexOf(a.team),y=teamOrder.indexOf(b.team);return (x<0?99:x)-(y<0?99:y);};
+  const splitEvs=evs=>({
+    comp:evs.filter(e=>e.k==='comp'),proj:evs.filter(e=>e.k==='proj'),
+    leave:evs.filter(e=>e.k==='leave').sort(byTeam),plan:evs.filter(e=>e.k==='plan').sort(byTeam),
+  });
+  const orderEvs=evs=>{const g=splitEvs(evs);return g.comp.concat(g.proj,g.leave,g.plan);};
+  const lvText=ev=>{   // 연차 · 09:00~11:00 / 휴가 계획(예정) · 연차
+    if(ev.k==='plan') return '휴가 계획(예정) · '+ev.type+(ev.time?' · '+ev.time:'');
+    const r=ev.raw||{};
+    return (ev.type==='공가'?'공가':'연차')+' · '+(ev.timeTag==='DAY'?'종일':ev.timeTag)+(r.start_time?' · '+r.start_time.slice(0,5)+'~'+(r.end_time||'').slice(0,5):'');
+  };
+  // 휴대폰 시트용: 이벤트 → 공통 시트 항목(팀 색, 회사 일정은 권한 있으면 수정·삭제)
   const daySheetItem=ev=>{
-    if(ev.k==='leave'){
-      const tm=ev.raw&&ev.raw.start_time?` (${ev.raw.start_time.slice(0,5)}~${ev.raw.end_time?ev.raw.end_time.slice(0,5):''})`:'';
-      return {color:ev.bg,name:ev.fullName||ev.label,meta:(ev.type==='공가'?'공가':'연차')+' · '+(ev.timeTag==='DAY'?'하루':ev.timeTag)+tm};
-    }
-    if(ev.k==='plan') return {color:ev.bd||ev.bg,dashed:true,name:ev.fullName,meta:'휴가 계획(예정) · '+ev.type+(ev.time?` (${ev.time})`:''),tag:'예정'};
-    if(ev.k==='proj') return {color:ev.bd||ev.bg,name:ev.label||ev.type,meta:ev.pname?('📋 '+ev.pname):(ev.type||''),tag:(ev.type&&ev.type!==ev.label)?ev.type:undefined};
+    if(ev.k==='leave') return {color:ev.color,name:ev.name,meta:lvText(ev)};
+    if(ev.k==='plan') return {color:ev.color,dashed:true,name:ev.name,meta:lvText(ev)};
+    if(ev.k==='proj') return {color:ev.done?'#94a3b8':'var(--theme,#0f172a)',name:ev.pname||ev.type,meta:ev.type+(ev.note?' · '+ev.note:'')+(ev.done?' · 끝난 용역':'')};
     const cat=ev.raw&&ev.raw.category&&ev.raw.category!=='일반'?ev.raw.category:'';
-    return {color:ev.tx||'#64748b',name:ev.label,meta:cat||undefined,memo:(ev.raw&&ev.raw.memo)||undefined,
+    return {color:'var(--theme,#0f172a)',name:ev.label,meta:'회사 일정'+(cat?' · '+cat:''),memo:(ev.raw&&ev.raw.memo)||undefined,
       actions:canWrite?[
         {label:'수정',onClick:()=>{setEditEv(ev.raw);setEvF({title:ev.raw.title,date:ev.raw.date,end_date:ev.raw.end_date||'',category:ev.raw.category,memo:ev.raw.memo||''});setShowEvF(true);}},
         {label:'삭제',variant:'danger',onClick:()=>delEv(ev.raw.id)}
       ]:undefined};
   };
   const openDay=ds=>{
-    const evs=evMap[ds]||[];
+    const evs=orderEvs(evMap[ds]||[]);
     const h=HOL[ds]||SUB[ds];
     if(!evs.length&&!h)return;
     if(Sysbar.isMobile()){
-      Sysbar.openDaySheet({title:fmtFull(ds)+' 일정',sub:h?('🎌 '+h):undefined,items:evs.map(daySheetItem),empty:'이 날은 일정이 없습니다.'});
+      Sysbar.openDaySheet({title:fmtFull(ds)+' 일정',sub:h||undefined,items:evs.map(daySheetItem),empty:'이 날은 일정이 없습니다.'});
       return;
     }
     setSelDay({date:ds,events:evs,hol:h});
@@ -495,249 +532,105 @@ function CalendarView({user,teamName}){
     setSelDay(null);load();
   };
 
-  // ── 월간 셀 렌더 ───────────────────────────────────────
-  const renderCell=(ds,d,dow)=>{
-    const allEvs=evMap[ds]||[];
-    const h=HOL[ds],s=SUB[ds];
-    const isHol=!!(h||s);
-    const isTd=ds===td,isSun=dow===0,isSat=dow===6;
-    const nc=isHol?'#dc2626':isSun?'#ef4444':isSat?'#3b82f6':'#374151';
-    const bg=isTd?'#fef9c3':isHol?'#fff1f2':(isSun||isSat)?'#fafafa':'#fff';
-    const projEvs=allEvs.filter(e=>e.k==='proj');
-    const compEvs=allEvs.filter(e=>e.k==='comp');
-    const lvEvs=allEvs.filter(e=>e.k==='leave');
-    const plEvs=allEvs.filter(e=>e.k==='plan');
+  // ── 칸 내용 (월간·주간 공통) — 접지 않고 모두 ──
+  const lvTag=ev=>ev.k==='plan'?'예정':[ev.type==='공가'?'공가':'',ev.timeTag==='DAY'?'':ev.timeTag].filter(Boolean).join(' ');
+  const weekTag=ev=>{   // 주간은 시간까지: 2H 09:00~11:00
+    const r=ev.raw||{},tm=ev.k==='plan'?ev.time:r.start_time?r.start_time.slice(0,5)+'~'+(r.end_time||'').slice(0,5):'';
+    return [lvTag(ev)||'종일',tm].filter(Boolean).join(' ');
+  };
+  const cellBody=(g,week)=>(
+    <div className="cal-full">
+      {g.comp.map((ev,j)=><div key={'c'+j} className="cal-p"><b>{ev.label}</b></div>)}
+      {g.proj.map((ev,j)=>(
+        <div key={'p'+j} className={'cal-p'+(ev.done?' done':'')} title={ev.type+' '+ev.pname}><span className="cal-pn"><b>{ev.type}</b> {ev.pname}</span></div>
+      ))}
+      {(g.leave.length>0||g.plan.length>0)&&(
+        <div className="cal-lv">
+          {g.leave.concat(g.plan).map((ev,j)=>{
+            const tag=week?weekTag(ev):lvTag(ev);
+            return <span key={'l'+j} className="cal-w" style={{color:inkOf(ev.color)}} title={ev.name+' · '+lvText(ev)}>{ev.name}{tag&&<i>{tag}</i>}</span>;
+          })}
+        </div>
+      )}
+    </div>
+  );
+  // 휴대폰 월간 칸: 「준공 1」 「연차 3」
+  const cellCounts=g=>{
+    const m=new Map();const inc=(k,lv)=>{const c=m.get(k)||{n:0,lv:lv};c.n++;m.set(k,c);};
+    g.comp.forEach(()=>inc('회사',false));g.proj.forEach(e=>inc(e.type,false));
+    g.leave.forEach(()=>inc('연차',true));g.plan.forEach(()=>inc('예정',true));
+    return Array.from(m).map(x=><div key={x[0]} className={'cal-cnt'+(x[1].lv?' lv':'')}>{x[0]} {x[1].n}</div>);
+  };
+  const dayCls=(ds,dow)=>(HOL[ds]||SUB[ds]||dow===0)?' cal-red':dow===6?' cal-sat':'';
+  const holName=ds=>HOL[ds]||(SUB[ds]?'대체공휴일':'');
+  const renderCell=(ds,d,dow,week)=>{
+    const evs=evMap[ds]||[];
+    const g=splitEvs(evs),h=holName(ds);
     return(
-      <div key={ds} className={'cal-cell'+(isTd?' today':'')}
-        style={{background:bg,border:isTd?'2px solid #f59e0b':'0.5px solid #f1f5f9',cursor:allEvs.length||h||s?'pointer':'default'}}
-        onClick={()=>openDay(ds)}>
-        <div className={'cal-dn'+(isTd?' t':'')} style={{color:isTd?'#fff':nc,fontWeight:isHol?700:400}}>{d}</div>
-        {h&&<div className="cal-hol">{h}</div>}
-        {s&&!h&&<div className="cal-hol">대체공휴일</div>}
-        {projEvs.map((ev,j)=>{
-          const isAuto=ev.type==='착수일'||ev.type==='준공일';
-          const dispText=isAuto?(ev.type==='착수일'?'🚀 착수':'📅 준공'):ev.type;
-          return(
-            <div key={'p'+j} className="cal-pill" style={{display:'inline-flex',alignItems:'center',gap:2,marginBottom:2,background:ev.bg,border:'1px solid '+ev.bd,borderRadius:4,padding:'2px 6px',maxWidth:'100%'}}>
-              <span className="cal-pill-t" style={{background:isAuto?'transparent':ev.bd,color:isAuto?ev.tx:'#fff',borderRadius:2,padding:isAuto?'0':'0 4px',fontSize:9,fontWeight:800,whiteSpace:'nowrap'}}>{dispText}</span>
-            </div>
-          );
-        })}
-        {compEvs.slice(0,1).map((ev,j)=>(
-          <div key={'c'+j} className="cal-pill-t" style={{background:'#f3e8ff',border:'1px solid #a855f7',borderRadius:4,padding:'2px 5px',fontSize:9,fontWeight:700,color:'#6b21a8',marginBottom:2,overflow:'hidden',whiteSpace:'nowrap'}}>{ev.label}</div>
-        ))}
-        {lvEvs.length>0&&(
-          <div style={{display:'flex',flexWrap:'wrap',gap:2,marginTop:2}}>
-            {lvEvs.slice(0,4).map((ev,j)=>(
-              <span key={'l'+j} className="cal-lv" style={{background:ev.bg,color:'#fff',borderRadius:10,padding:'1px 4px',fontSize:8,fontWeight:800,whiteSpace:'nowrap',flexShrink:0}} title={ev.label}>
-                {ev.shortLabel||ev.label}
-              </span>
-            ))}
-            {lvEvs.length>4&&<span style={{fontSize:7,color:'#94a3b8',alignSelf:'center'}}>+{lvEvs.length-4}</span>}
-          </div>
-        )}
-        {plEvs.length>0&&(
-          <div style={{display:'flex',flexWrap:'wrap',gap:2,marginTop:2}}>
-            {plEvs.slice(0,4).map((ev,j)=>(
-              <span key={'pl'+j} className="home-plan" style={{background:ev.bg,color:ev.tx,border:'1px dashed '+ev.bd,borderRadius:10,padding:'0 4px',fontSize:8,fontWeight:700,whiteSpace:'nowrap',flexShrink:0}} title={ev.fullName+' · 휴가 계획(예정)'}>
-                {ev.shortLabel}
-              </span>
-            ))}
-            {plEvs.length>4&&<span style={{fontSize:7,color:'#94a3b8',alignSelf:'center'}}>+{plEvs.length-4}</span>}
-          </div>
-        )}
+      <div key={ds} className={'cal-cell'+(dow===0?' first':'')+(ds===td?' today':'')+(evs.length||h?' has':'')} onClick={()=>openDay(ds)}>
+        <div className={'cal-dn'+dayCls(ds,dow)}>{d}<span className="wd"> {WD[dow]}</span>{h&&<em>{h}</em>}{ds===td&&<em className="td">오늘</em>}</div>
+        {cellBody(g,week)}
+        {!week&&cellCounts(g)}
       </div>
     );
   };
-
-  // ── 주간 뷰 ────────────────────────────────────────────
-  const renderWeekView=()=>{
-    return(
-      <div style={{overflowX:'auto'}}>
-        <div className="cal-week-inner" style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(120px,1fr))',minWidth:700}}>
-          {/* 요일 헤더 */}
-          {wdays.map((ds,i)=>{
-            const dow=new Date(ds+'T12:00:00').getDay();
-            const dn=parseInt(ds.split('-')[2]);
-            const mm=parseInt(ds.split('-')[1]);
-            const h=HOL[ds]||SUB[ds];
-            const isHol=!!h;
-            const isTd=ds===td,isSun=dow===0,isSat=dow===6;
-            const hc=isHol?'#dc2626':isSun?'#ef4444':isSat?'#3b82f6':'#e2e8f0';
-            const bg=isTd?'#1d4ed8':isHol?'#7f1d1d':(isSun||isSat)?'#1e293b':'var(--theme,#0f172a)';
-            const tc=isTd?'#fff':isHol?'#fca5a5':(isSun||isSat)?'#94a3b8':'#e2e8f0';
-            return(
-              <div key={ds} style={{background:bg,padding:'8px 10px',borderRight:'1px solid #1e293b',textAlign:'center'}}>
-                <div style={{fontSize:10,color:hc,fontWeight:600,marginBottom:2}}>{WD[dow]}</div>
-                <div style={{fontSize:18,fontWeight:800,color:tc,lineHeight:1}}>{dn}</div>
-                <div style={{fontSize:9,color:'#64748b',marginTop:1}}>{mm}월</div>
-                {h&&<div style={{fontSize:9,color:'#fca5a5',marginTop:3,fontWeight:700,lineHeight:1.2}}>{h}</div>}
-              </div>
-            );
-          })}
-          {/* 이벤트 열 */}
-          {wdays.map((ds,i)=>{
-            const dow=new Date(ds+'T12:00:00').getDay();
-            const allEvs=evMap[ds]||[];
-            const h=HOL[ds],s=SUB[ds];
-            const isHol=!!(h||s);
-            const isTd=ds===td,isSun=dow===0,isSat=dow===6;
-            const bg=isTd?'#fffbeb':isHol?'#fff5f5':(isSun||isSat)?'#f8fafc':'#fff';
-            const projEvs=allEvs.filter(e=>e.k==='proj');
-            const compEvs=allEvs.filter(e=>e.k==='comp');
-            const lvEvs=allEvs.filter(e=>e.k==='leave');
-            const plEvs=allEvs.filter(e=>e.k==='plan');
-            const isEmpty=!allEvs.length&&!h&&!s;
-            return(
-              <div key={ds} style={{background:bg,borderRight:'1px solid #f1f5f9',borderTop:'2px solid '+(isTd?'#f59e0b':isHol?'#fca5a5':(isSun||isSat)?'#e2e8f0':'#f1f5f9'),padding:'8px 6px',minHeight:160,cursor:isEmpty?'default':'pointer'}}
-                onClick={()=>openDay(ds)}>
-                {isEmpty&&<div style={{color:'#cbd5e1',fontSize:11,textAlign:'center',marginTop:20}}>—</div>}
-                {/* 대체공휴일 */}
-                {s&&!h&&(
-                  <div style={{background:'#fee2e2',color:'#dc2626',borderRadius:5,padding:'3px 7px',fontSize:10,fontWeight:700,marginBottom:5}}>🎌 대체공휴일</div>
-                )}
-                {/* 주요공정 — 전부 표시 */}
-                {projEvs.map((ev,j)=>{
-                  const isAuto=ev.type==='착수일'||ev.type==='준공일';
-                  return(
-                    <div key={'wp'+j} style={{background:ev.bg,border:'1px solid '+ev.bd,borderRadius:5,padding:'4px 7px',marginBottom:5,display:'flex',alignItems:'flex-start',gap:5}}>
-                      <span style={{background:isAuto?ev.bg:ev.bd,color:isAuto?ev.tx:'#fff',border:isAuto?'1px solid '+ev.bd:'none',borderRadius:3,padding:'0 4px',fontSize:9,fontWeight:800,whiteSpace:'nowrap',flexShrink:0,lineHeight:'16px'}}>
-                        {isAuto?(ev.type==='착수일'?'🚀착수':'📅준공'):ev.type}
-                      </span>
-                      {ev.pname&&<span style={{fontSize:10,color:ev.tx,fontWeight:700,lineHeight:'16px',wordBreak:'keep-all'}}>{ev.pname}</span>}
-                    </div>
-                  );
-                })}
-                {/* 회사일정 — 전부 표시 */}
-                {compEvs.map((ev,j)=>(
-                  <div key={'wc'+j} style={{background:'#f3e8ff',border:'1px solid #a855f7',borderRadius:5,padding:'4px 7px',marginBottom:5}}>
-                    <div style={{fontSize:10,fontWeight:700,color:'#6b21a8',wordBreak:'keep-all'}}>{ev.label}</div>
-                    {ev.raw&&ev.raw.category&&ev.raw.category!=='일반'&&<div style={{fontSize:9,color:'#94a3b8',marginTop:1}}>{ev.raw.category}</div>}
-                  </div>
-                ))}
-                {/* 연차/공가 — 전부 표시 */}
-                {lvEvs.map((ev,j)=>(
-                  <div key={'wl'+j} style={{background:ev.bg,borderRadius:5,padding:'4px 7px',marginBottom:5,display:'flex',alignItems:'center',gap:5,flexWrap:'wrap'}}>
-                    <span style={{color:'#fff',fontSize:10,fontWeight:800}}>{ev.fullName||ev.label}</span>
-                    <span style={{background:'rgba(255,255,255,0.25)',color:'#fff',borderRadius:3,padding:'0 4px',fontSize:8,fontWeight:700}}>
-                      {ev.type==='공가'?'공가':'연차'}{ev.timeTag!=='DAY'?' · '+ev.timeTag:''}
-                    </span>
-                  </div>
-                ))}
-                {/* 휴가 계획(예정) — 전부 표시 */}
-                {plEvs.map((ev,j)=>(
-                  <div key={'wpl'+j} className="home-plan" style={{background:ev.bg,border:'1px dashed '+ev.bd,borderRadius:5,padding:'3px 7px',marginBottom:5,display:'flex',alignItems:'center',gap:5,flexWrap:'wrap'}}>
-                    <span style={{color:ev.tx,fontSize:10,fontWeight:800}}>{ev.fullName}</span>
-                    <span style={{color:ev.tx,fontSize:8,fontWeight:700}}>예정 · {ev.type}{ev.time?' '+ev.time:''}</span>
-                  </div>
-                ))}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
-  // ── 연간 뷰 ────────────────────────────────────────────
-  const renderMiniMonth=(y,m)=>{
-    const dim2=new Date(y,m+1,0).getDate();
-    const fd2=new Date(y,m,1).getDay();
-    const cells2=[];
-    for(let i=0;i<fd2;i++)cells2.push(null);
-    for(let d=1;d<=dim2;d++)cells2.push(d);
-    while(cells2.length%7!==0)cells2.push(null);
-    return(
-      <div key={m} style={{background:'#fff',borderRadius:8,border:'1px solid #e2e8f0',overflow:'hidden',cursor:'default'}}>
-        {/* 미니 월 헤더 */}
-        <div style={{background:'var(--theme,#0f172a)',padding:'6px 10px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-          <span style={{fontSize:12,fontWeight:800,color:'#fff'}}>{m+1}월</span>
-          <span style={{fontSize:10,color:'#64748b'}}>{y}</span>
-        </div>
-        {/* 요일 헤더 */}
-        <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',background:'#f8fafc'}}>
-          {WD.map((w,i)=>(
-            <div key={w} style={{textAlign:'center',fontSize:8,fontWeight:700,padding:'3px 0',color:i===0?'#ef4444':i===6?'#3b82f6':'#94a3b8'}}>{w}</div>
-          ))}
-        </div>
-        {/* 날짜 그리드 */}
-        <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)'}}>
-          {cells2.map((d2,idx)=>{
-            if(!d2)return<div key={'me'+idx} style={{padding:'3px 0',minHeight:28}}/>;
-            const ds=mkDs(y,m,d2);
-            const dow=idx%7;
-            const h2=HOL[ds]||SUB[ds];
-            const isHol2=!!h2;
-            const isTd2=ds===td,isSun2=dow===0,isSat2=dow===6;
-            const hasEv=(evMap[ds]||[]).length>0;
-            const nc2=isHol2?'#dc2626':isSun2?'#ef4444':isSat2?'#3b82f6':'#374151';
-            const bg2=isTd2?'#1d4ed8':isHol2?'#fff1f2':'transparent';
-            const tc2=isTd2?'#fff':nc2;
-            return(
-              <div key={ds} style={{textAlign:'center',padding:'2px 0',minHeight:28,cursor:hasEv||isHol2?'pointer':'default',background:bg2,borderRadius:isTd2?'50%':'0'}}
-                onClick={()=>openDay(ds)}>
-                <div style={{fontSize:9,fontWeight:isHol2||isTd2?700:400,color:tc2,lineHeight:'16px'}}>{d2}</div>
-                {/* 이벤트 점 표시 */}
-                {hasEv&&!isTd2&&(
-                  <div style={{display:'flex',justifyContent:'center',gap:1,marginTop:1}}>
-                    {(evMap[ds]||[]).filter(e=>e.k==='proj').length>0&&<div style={{width:4,height:4,borderRadius:'50%',background:'#3b82f6'}}/>}
-                    {(evMap[ds]||[]).filter(e=>e.k==='comp').length>0&&<div style={{width:4,height:4,borderRadius:'50%',background:'#a855f7'}}/>}
-                    {(evMap[ds]||[]).filter(e=>e.k==='leave').length>0&&<div style={{width:4,height:4,borderRadius:'50%',background:'#22c55e'}}/>}
-                    {(evMap[ds]||[]).filter(e=>e.k==='plan').length>0&&<div style={{width:4,height:4,borderRadius:'50%',boxSizing:'border-box',border:'1px dashed #22c55e'}}/>}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
-  const renderYearView=()=>(
-    <div style={{padding:'14px 14px 10px'}}>
-      <div className="cal-year-grid" style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12}}>
-        {Array.from({length:12},(_,m)=>renderMiniMonth(yr,m))}
-      </div>
-      {/* 연간 범례 */}
-      <div style={{display:'flex',flexWrap:'wrap',gap:10,padding:'12px 2px 0',borderTop:'1px solid #f1f5f9',marginTop:12}}>
-        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'#64748b'}}>
-          <div style={{width:8,height:8,borderRadius:'50%',background:'#3b82f6'}}/><span>공정</span>
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'#64748b'}}>
-          <div style={{width:8,height:8,borderRadius:'50%',background:'#a855f7'}}/><span>회사일정</span>
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'#64748b'}}>
-          <div style={{width:8,height:8,borderRadius:'50%',background:'#22c55e'}}/><span>연차</span>
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'#64748b'}}>
-          <div style={{width:8,height:8,borderRadius:'50%',boxSizing:'border-box',border:'1px dashed #22c55e'}}/><span>휴가 계획</span>
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'#64748b'}}>
-          <div style={{width:10,height:10,borderRadius:'50%',background:'#1d4ed8',display:'flex',alignItems:'center',justifyContent:'center',fontSize:7,color:'#fff',fontWeight:800}}>오</div><span>오늘</span>
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'#64748b'}}>
-          <span style={{color:'#ef4444',fontWeight:700}}>일</span><span>/ 공휴일</span>
-        </div>
-      </div>
+  const dayHeads=WD.map((d,i)=><div key={d} className={'cal-dh'+(i===0?' cal-red':i===6?' cal-sat':'')}>{d}</div>);
+  const renderMonthView=()=>(
+    <div className="cal-grid cal-month">
+      {dayHeads}
+      {cells.map((d,i)=>d?renderCell(ds2(d),d,i%7,false):<div key={'e'+i} className={'cal-cell'+(i%7===0?' first':'')}/>)}
+    </div>
+  );
+  const renderWeekView=()=>(
+    <div className="cal-week">
+      {dayHeads}
+      {wdays.map((ds,i)=>renderCell(ds,parseInt(ds.split('-')[2],10),i,true))}
     </div>
   );
 
-  // ── 탭 버튼 스타일 ─────────────────────────────────────
-  const tabBtn=(key,label)=>(
-    <button key={key} onClick={()=>setTab(key)}
-      style={{background:tab===key?'#1d4ed8':'#1e293b',color:tab===key?'#fff':'#94a3b8',border:'none',borderRadius:4,padding:'2px 9px',fontSize:10,fontWeight:700,cursor:'pointer'}}>
-      {label}
-    </button>
+  // ── 연간 뷰 — 채운 점 = 용역·회사 일정, 빈 점 = 연차·휴가 계획 ──
+  const renderMiniMonth=(y,m)=>{
+    const dim2=new Date(y,m+1,0).getDate();
+    const fd2=new Date(y,m,1).getDay();
+    return(
+      <div key={m} className="cal-mm">
+        <h4>{m+1}월</h4>
+        <div>
+          {WD.map((w,i)=><span key={w} className={'mh1'+(i===0?' cal-red':i===6?' cal-sat':'')}>{w}</span>)}
+          {Array.from({length:fd2},(_,i)=><span key={'e'+i}/>)}
+          {Array.from({length:dim2},(_,i)=>{
+            const ds=mkDs(y,m,i+1),evs=evMap[ds]||[];
+            const work=evs.some(e=>e.k==='proj'||e.k==='comp'),off=evs.some(e=>e.k==='leave'||e.k==='plan');
+            return(
+              <div key={ds} className={'md'+dayCls(ds,(fd2+i)%7)+(ds===td?' today':'')+(evs.length||holName(ds)?' has':'')} onClick={()=>openDay(ds)}>
+                {i+1}
+                <div className="cal-dots">{work&&<span className="cal-dot"/>}{off&&<span className="cal-dot lv"/>}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+  const renderYearView=()=>(
+    <div className="cal-year-grid">{Array.from({length:12},(_,m)=>renderMiniMonth(yr,m))}</div>
   );
 
+  // ── 탭 버튼 ────────────────────────────────────────────
+  const tabBtn=(key,label)=><button key={key} className={'cal-tab'+(tab===key?' on':'')} onClick={()=>setTab(key)}>{label}</button>;
+
   return(
-    <div>
-      {canWrite&&!showEvF&&(
-        <div style={{marginBottom:10,display:'flex',justifyContent:'flex-end'}}>
-          <button className="btn btn-p btn-sm" onClick={()=>{setEditEv(null);setEvF({title:'',date:'',end_date:'',category:'일반',memo:''});setShowEvF(true);}}>+ 회사 일정</button>
+    <div className="cal">
+      <div className="cal-hd">
+        <div className="sec-title">통합 달력</div>
+        <div className="cal-mo">
+          <button className="cal-nav" onClick={prev} aria-label="이전">‹</button>{navLbl}<button className="cal-nav" onClick={next} aria-label="다음">›</button>
         </div>
-      )}
+        <div className="cal-tabs">{tabBtn('year','연간')}{tabBtn('month','월간')}{tabBtn('week','주간')}</div>
+        {canWrite&&!showEvF&&(
+          <button className="cal-add" onClick={()=>{setEditEv(null);setEvF({title:'',date:'',end_date:'',category:'일반',memo:''});setShowEvF(true);}}>회사 일정 등록</button>
+        )}
+      </div>
       {showEvF&&(
         <div className="nform" style={{marginBottom:12}}>
           <div style={{fontWeight:700,fontSize:13,marginBottom:10}}>{editEv?'일정 수정':'회사 일정 등록'}</div>
@@ -756,44 +649,20 @@ function CalendarView({user,teamName}){
         </div>
       )}
 
-      <div className="cal-wrap">
-        {/* 헤더 — 공통 */}
-        <div className="cal-hdr">
-          <button className="cal-nav" onClick={prev}>‹</button>
-          <span className="cal-title">{navLbl}</span>
-          <button className="cal-nav" onClick={next}>›</button>
-          <div style={{display:'flex',gap:4,marginLeft:8}}>
-            {tabBtn('year','연간')}
-            {tabBtn('month','월간')}
-            {tabBtn('week','주간')}
-          </div>
-        </div>
-
-        {/* 월간 */}
-        {tab==='month'&&(
+      {tab==='month'&&renderMonthView()}
+      {tab==='week'&&renderWeekView()}
+      {tab==='year'&&renderYearView()}
+      <div className="cal-ft">
+        {tab==='year'?(
+          <><span><span className="cal-dot"/> 용역·회사 일정</span><span><span className="cal-dot lv"/> 연차·휴가 계획</span></>
+        ):(
           <>
-            <div className="cal-grid">
-              {WD.map((d,i)=><div key={d} className="cal-dh" style={{color:i===0?'#ef4444':i===6?'#3b82f6':'#64748b'}}>{d}</div>)}
-              {cells.map((d,i)=>{
-                if(!d)return<div key={'e'+i} className="cal-cell" style={{background:'#fafafa',border:'0.5px solid #f1f5f9'}}/>;
-                return renderCell(ds2(d),d,i%7);
-              })}
-            </div>
-            <div className="legend">
-              <div className="legend-item"><div className="legend-dot" style={{background:'#2563eb'}}/><span>연차/공가(팀색)</span></div>
-              <div className="legend-item"><div className="legend-dot" style={{background:'#2563eb26',border:'1px dashed #2563eb',boxSizing:'border-box'}}/><span>휴가 계획(예정)</span></div>
-              <div className="legend-item"><div className="legend-dot" style={{background:'#dbeafe',border:'1px solid #3b82f6'}}/><span>주요공정</span></div>
-              <div className="legend-item"><div className="legend-dot" style={{background:'#f3e8ff',border:'1px solid #a855f7'}}/><span>회사일정</span></div>
-              <div className="legend-item"><div className="legend-dot" style={{background:'#fee2e2',border:'1px solid #ef4444'}}/><span>공휴일</span></div>
-            </div>
+            {teamOrder.map(t=><b key={t} style={{color:inkOf(TEAM_COLORS[t])}}>{t}</b>)}
+            {tab==='month'&&<span className="cal-full">이름만 있으면 종일 연차</span>}
+            <span>예정은 결재 전 휴가 계획</span>
+            <span>회색 글자는 끝난 용역</span>
           </>
         )}
-
-        {/* 주간 */}
-        {tab==='week'&&renderWeekView()}
-
-        {/* 연간 */}
-        {tab==='year'&&renderYearView()}
       </div>
 
       {/* 일별 상세 모달 */}
@@ -802,48 +671,29 @@ function CalendarView({user,teamName}){
           <div className="mbox" onClick={e=>e.stopPropagation()}>
             <div className="mh"><span className="mht">{fmtFull(selDay.date)} 일정</span><button className="mc" onClick={()=>setSelDay(null)}>×</button></div>
             <div className="mb">
-              {selDay.hol&&<div style={{background:'#fef2f2',color:'#dc2626',padding:'5px 9px',borderRadius:5,fontSize:12,fontWeight:700,marginBottom:8}}>🎌 {selDay.hol}</div>}
-              {selDay.events.length===0&&<div style={{color:'#94a3b8',fontSize:13}}>이벤트 없음</div>}
-              {selDay.events.map((ev,i)=>(
-                <div key={i} style={{borderRadius:7,padding:'8px 12px',marginBottom:8,background:'#fff',border:'1px solid #e2e8f0',borderLeft:'4px solid '+(ev.bd||ev.bg)}}>
-                  {ev.k==='proj'&&(
-                    <div>
-                      <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:ev.pname?4:0}}>
-                        <span style={{background:ev.bd,color:'#fff',borderRadius:4,padding:'1px 7px',fontSize:11,fontWeight:800}}>{ev.type}</span>
-                        {ev.label!==ev.type&&<span style={{fontSize:12,fontWeight:700,color:'#1e293b'}}>{ev.label}</span>}
-                      </div>
-                      {ev.pname&&<div style={{fontSize:12,color:'#334155',fontWeight:600,marginTop:2}}>📋 {ev.pname}</div>}
-                    </div>
-                  )}
-                  {ev.k==='leave'&&(
-                    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-                      <span style={{background:ev.bg,color:'#fff',borderRadius:10,padding:'2px 10px',fontSize:13,fontWeight:800}}>{ev.fullName||ev.label}</span>
-                      <span style={{fontSize:12,color:'#1e293b',fontWeight:700}}>{ev.type==='공가'?'공가':'연차'} · {ev.timeTag==='DAY'?'하루':ev.timeTag}</span>
-                      {ev.raw&&ev.raw.start_time&&<span style={{fontSize:11,color:'#64748b'}}>{ev.raw.start_time.slice(0,5)}~{ev.raw.end_time&&ev.raw.end_time.slice(0,5)}</span>}
-                    </div>
-                  )}
-                  {ev.k==='plan'&&(
-                    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-                      <span style={{background:ev.bg,color:ev.tx,border:'1px dashed '+ev.bd,borderRadius:10,padding:'2px 10px',fontSize:13,fontWeight:800}}>{ev.fullName}</span>
-                      <span style={{fontSize:12,color:'#1e293b',fontWeight:700}}>휴가 계획(예정) · {ev.type}</span>
-                      {ev.time&&<span style={{fontSize:11,color:'#64748b'}}>{ev.time}</span>}
-                    </div>
-                  )}
-                  {ev.k==='comp'&&(
-                    <div>
-                      <div style={{fontSize:12,fontWeight:700,color:ev.tx}}>{ev.label}</div>
-                      {ev.raw&&ev.raw.category&&ev.raw.category!=='일반'&&<div style={{fontSize:10,color:'#94a3b8',marginTop:2}}>{ev.raw.category}</div>}
-                      {ev.raw&&ev.raw.memo&&<div style={{fontSize:11,color:'#64748b',marginTop:3}}>{ev.raw.memo}</div>}
-                      {canWrite&&(
-                        <div style={{display:'flex',gap:6,marginTop:6}}>
-                          <button className="btn btn-s btn-sm" onClick={()=>{setEditEv(ev.raw);setEvF({title:ev.raw.title,date:ev.raw.date,end_date:ev.raw.end_date||'',category:ev.raw.category,memo:ev.raw.memo||''});setSelDay(null);setShowEvF(true);}}>수정</button>
-                          <button className="btn btn-d btn-sm" onClick={()=>delEv(ev.raw.id)}>삭제</button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
+              {selDay.hol&&<div className="cal-red" style={{fontSize:13,fontWeight:700,marginBottom:10}}>{selDay.hol}</div>}
+              {selDay.events.length===0&&<div style={{color:'#64748b',fontSize:13}}>등록된 일정이 없습니다.</div>}
+              {selDay.events.length>0&&(
+                <table className="cal-tbl"><tbody>
+                  {selDay.events.map((ev,i)=>{
+                    if(ev.k==='proj')return <tr key={i} className={ev.done?'done':''}><td>{ev.type}</td><td>{ev.pname}{ev.note&&<small>{ev.note}</small>}</td></tr>;
+                    if(ev.k!=='comp')return <tr key={i}><td>{ev.k==='plan'?'예정':ev.type==='공가'?'공가':'연차'}</td><td><b style={{color:inkOf(ev.color)}}>{ev.name}</b><small>{[ev.team,lvText(ev).split(' · ').slice(1).join(' · ')].filter(Boolean).join(' · ')}</small></td></tr>;
+                    const r=ev.raw||{};
+                    return(
+                      <tr key={i}><td>회사</td><td>
+                        <b>{ev.label}</b>{r.category&&r.category!=='일반'&&<small>{r.category}</small>}
+                        {r.memo&&<div style={{fontSize:12,color:'#5b6472',marginTop:2}}>{r.memo}</div>}
+                        {canWrite&&(
+                          <div style={{display:'flex',gap:6,marginTop:7}}>
+                            <button className="btn cal-act" onClick={()=>{setEditEv(r);setEvF({title:r.title,date:r.date,end_date:r.end_date||'',category:r.category,memo:r.memo||''});setSelDay(null);setShowEvF(true);}}>수정</button>
+                            <button className="btn cal-act cal-red" onClick={()=>delEv(r.id)}>삭제</button>
+                          </div>
+                        )}
+                      </td></tr>
+                    );
+                  })}
+                </tbody></table>
+              )}
             </div>
             <div className="mf"><button className="btn btn-s btn-sm" onClick={()=>setSelDay(null)}>닫기</button></div>
           </div>
@@ -1141,7 +991,6 @@ function App(){
         </div>
         <NoticeView user={user} teamName={teamName} readIds={readIds} onRead={onRead} openReq={noticeReq}/>
         <div className="divider"/>
-        <div className="sec-title">📅 통합 달력</div>
         <CalendarView user={user} teamName={teamName}/>
       </div>
     </div>
