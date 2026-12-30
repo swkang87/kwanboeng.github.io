@@ -258,7 +258,7 @@ var APP_CONFIG = {
     PUSH:              true,           // 공개 뒤 휴대폰 앱 알림을 보낼지(ENABLED 가 false 면 늘 보내지 않음)
     PUSH_PREVIEW:      true,           // 알림에 글 앞부분을 보일지(false = 「○○ 님의 새 메시지」만 — 휴대폰 잠금 화면에 보이므로)
     MENU_LABEL:        '프로젝트 대화',
-    ATTACH:            true,           // 파일 첨부(앱 3.0.0 · NAS 용역 폴더 필요). false = 📎 단추·끌어다 놓기 없이 글만
+    ATTACH:            false,           // 파일 첨부(앱 3.0.0 · NAS 용역 폴더 필요). false = 📎 단추·끌어다 놓기 없이 글만
     ATTACH_SUBDIR:     '주고받은 파일', // NAS 용역 폴더 안 첨부 폴더 이름(데스크탑 앱 설정 attachSubdir 과 같게 — 웹은 안내 문구에만 씀)
     DUE_DAYS:          [7, 1],         // 종료일 며칠 전에 방에 「기한 임박」 소식을 올릴지(하루 1번 예약 실행)
     MEMBER_ROLE_LABEL: '대화 참여',     // 참여인원 역할 'chat' 표시
