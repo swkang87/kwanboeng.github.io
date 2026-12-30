@@ -130,6 +130,9 @@
     if (stOf(s) === 'office' && leaveSoon(s)) return '휴가 ' + s.leaveFrom + '~' + s.leaveTo;
     return ST[stOf(s)][0];
   }
+  function shortTag(s) {   // 옆 이름표와 부딪힐 때만 쓰는 짧은 글자(자리에 없으면 언제까지, 있으면 언제부터)
+    return !s.leaveFrom || tagOf(s).indexOf('~') < 0 ? null : s.status === 'leave' ? '휴가 ~' + s.leaveTo : '휴가 ' + s.leaveFrom + '~';
+  }
   function tagColor(s) { return ST[stOf(s) === 'office' && leaveSoon(s) ? 'leave' : stOf(s)][1]; }
   function placeText(status, dest, ret) {
     var w = whenText(ret);
@@ -142,6 +145,8 @@
     if (s.leaveFrom) return '자리에 있음 · 오늘 휴가 ' + s.leaveFrom + '~' + s.leaveTo + (leaveSoon(s) ? ' 예정' : ' 끝');
     return '자리에 있음';
   }
+
+  var OWN = -16;   // 자기 몸 위 이름표의 위쪽 끝(엉덩이 높이 기준, 그림 단위) — 얼굴과 어깨는 보인다
 
   // ── 그림: layout + 직원 → 도형 목록(그리는 순서대로) + 이름표 자리 ─────────
   function buildScene(L, staff) {
@@ -217,7 +222,7 @@
       desk(s.desk, facing(s.desk, s.chair), false, s.zone);
       if (s.chair && !s.fixed) {
         var fa = pr(s.chair[0], s.chair[1], 0.48), fb = facing(s.desk, s.chair) === 'N';
-        free.push({ seatId: s.seatId, below: fb, at: [fa[0], fa[1] + (fb ? 28 : -8)], z: Math.round(s.chair[1] * 10) });
+        free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? 28 : OWN)], z: Math.round(s.chair[1] * 10) });
       }
       if (s.chair) chair(s.chair[0], s.chair[1], facing(s.desk, s.chair));
     });
@@ -226,18 +231,18 @@
     used.forEach(function (u) {
       var s = u[0], who = u[1], c = s.chair, st = stOf(who), f = facing(s.desk, c), long = s.avatar === 'b', color = (zones[who.team] || zones[s.zone] || {}).color || '#5B5E66';
       desk(s.desk, f, true, s.zone); chair(c[0], c[1], f);
-      var over = st === 'meet' && mi >= MT.length, away = over || (st !== 'office' && st !== 'meet'), below, at, a;
+      var over = st === 'meet' && mi >= MT.length, away = over || (st !== 'office' && st !== 'meet'), below, at, a, own = false;
       if (over) more++;                                // 회의실 의자가 모자라면 자기 자리는 비우고 회의실 옆 「외 N명」
       if (st === 'meet' && !over) {
         var i = mi++, m = MT[i];
         person(m[0], m[1], m[2], color, long);
-        a = pr(m[0], m[1], 0.48); below = i > 1; at = [a[0], a[1] + (below ? 28 : -48)];
+        a = pr(m[0], m[1], 0.48); below = own = i > 1; at = [a[0], a[1] + (below ? OWN : -48)];
       } else {
         if (!away) person(c[0], c[1], f, color, long);
-        a = pr(c[0], c[1], 0.48); below = f === 'N';   // 앞줄은 발밑, 나머지는 머리 위, 빈자리는 의자 위
-        at = [a[0], a[1] + (below ? 28 : (away ? -8 : -46))];
+        a = pr(c[0], c[1], 0.48); below = true; own = f !== 'N';   // 앞줄은 발밑, 나머지는 자기 가슴 아래(위·아래 사람과 구역 이름을 가리지 않게)
+        at = [a[0], a[1] + (own ? OWN : 28)];
       }
-      labels.push({ staff: who, seat: s, away: away, below: below, at: at, z: Math.round(c[1] * 10) });
+      labels.push({ staff: who, seat: s, away: away, below: below, own: own, at: at, z: Math.round(c[1] * 10) });
     });
     sh.sort(function (p, q) { return (p.k - q.k) || (p.q - q.q); });
     return {
@@ -248,22 +253,29 @@
     };
   }
 
-  // 이름표끼리 겹치면 위로(발밑 이름표는 아래로) 조금 옮긴다
+  // 이름표끼리 겹치면 ① 휴가 시간을 짧게 ② 자기 몸 위 이름표는 옆으로, 그 밖은 위(발밑 이름표는 아래)로 조금 옮긴다
   function separate(els) {
-    var done = [];
-    els.forEach(function (o) {
+    function touch(p, q) {
+      var a = p.el.getBoundingClientRect(), b = q.el.getBoundingClientRect();
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? { a: a, b: b } : null;
+    }
+    els.forEach(function (o, i) {
+      for (var j = 0; j < i; j++) if (touch(o, els[j])) [o, els[j]].forEach(function (p) { if (p.short) p.tag.textContent = p.short; });
+    });
+    els.forEach(function (o, i) {
       for (var n = 0; n < 8; n++) {
-        var a = o.el.getBoundingClientRect(), hit = null;
-        for (var i = 0; i < done.length && !hit; i++) {
-          var b = done[i].getBoundingClientRect();
-          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hit = b;
+        var t = null;
+        for (var j = 0; j < i && !t; j++) t = touch(o, els[j]);
+        if (!t) break;
+        var a = t.a, b = t.b, z = a.height && o.el.offsetHeight ? a.height / o.el.offsetHeight : 1;   // 화면 배율(zoom)
+        if (o.own) {
+          o.dx = (o.dx || 0) + (a.left + a.right < b.left + b.right ? b.left - a.right - 2 : b.right - a.left + 2) / z;
+          o.el.style.marginLeft = o.dx + 'px';
+        } else {
+          o.dy = (o.dy || 0) + (o.below ? (b.bottom - a.top + 2) : (b.top - a.bottom - 2)) / z;
+          o.el.style.marginTop = o.dy + 'px';
         }
-        if (!hit) break;
-        var z = a.height && o.el.offsetHeight ? a.height / o.el.offsetHeight : 1;   // 화면 배율(zoom)
-        o.dy = (o.dy || 0) + (o.below ? (hit.bottom - a.top + 2) : (hit.top - a.bottom - 2)) / z;
-        o.el.style.marginTop = o.dy + 'px';
       }
-      done.push(o.el);
     });
   }
 
@@ -440,23 +452,23 @@
           if (l.seat.fixed) eb.disabled = true;
           eb.setAttribute('aria-pressed', on ? 'true' : 'false'); eb.onclick = function () { pick(l.staff.id); };
           stage.appendChild(eb);
-          return { el: eb, below: l.below };
+          return { el: eb, below: l.below, own: l.own };
         }
         var s = l.staff, sel = dlg && dlg.id === s.id, b = h('button', 'ov-lb' + (l.away ? ' away' : '') + (l.below ? ' below' : '') + (sel ? ' sel' : '')), t = h('span', 'ov-tag', tagOf(s));
         if (!sel) t.style.color = tagColor(s);
         pos(b, l.at); b.style.zIndex = l.z;
         b.setAttribute('data-ov', 'l' + s.id);
-        b.setAttribute('aria-label', fullName(s) + ' ' + tagOf(s));
+        b.setAttribute('aria-label', fullName(s) + ' ' + tagOf(s)); b.title = tagOf(s);
         b.onclick = function () { open(s.id); };
         stage.appendChild(add(b, h('span', '', fullName(s)), t));
-        return { el: b, below: l.below };
+        return { el: b, below: l.below, own: l.own, tag: t, short: shortTag(s) };
       });
       if (edit) {
         sc.free.forEach(function (l) {
           var b = h('button', 'ov-lb free' + (l.below ? ' below' : '') + (edit.sel ? ' on' : ''), edit.sel ? '여기로' : '빈자리');
           pos(b, l.at); b.style.zIndex = l.z; b.setAttribute('data-ov', 's' + l.seatId);
           b.setAttribute('aria-label', '빈자리 ' + l.seatId); b.onclick = function () { sit(l.seatId); };
-          stage.appendChild(b); els.push({ el: b, below: l.below });
+          stage.appendChild(b); els.push({ el: b, below: l.below, own: l.own });
         });
         add(parent, add(card, add(h('div', 'ov-scroll'), stage), h('div', 'ov-hint', '직원을 누른 다음 책상을 누르면 옮겨요 · 다른 직원을 누르면 서로 바뀌어요 · 「저장」 전에는 아무에게도 바뀌지 않아요')));
         if (sc.unseated.length) {
