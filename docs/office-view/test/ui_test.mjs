@@ -207,7 +207,7 @@ for (const width of [1000, 1360]) { // 자리배치(사람만 옮기기)
   await f.locator('.ov').first().screenshot({ path: `${OUT}/seat_edit_${width}.png` })
   await cl('save'); await f.waitForSelector('.ov-bar', { state: 'detached' })
   const seats = s.saves[0].layout.seats
-  T(N + '저장 값: 옮김·바꿈·비움·앉힘·머리 모양', who('S02').userId === null && who('E02').userId === 'u1' && who('E02').avatar === 'b' && who('S02').avatar === 'a' && who('S04').userId === 'u8' && who('S09').userId === 'u3' && who('S05').userId === null && who('E05').userId === 'u10' && who('S10').avatar === 'b' && seats.length === 17, seats.map((x) => [x.seatId, x.userId, x.avatar].join()))
+  T(N + '저장 값: 옮김·바꿈·비움·앉힘·머리 모양', who('S02').userId === null && who('E02').userId === 'u1' && who('E02').avatar === 'b' && who('S02').avatar === 'a' && who('S04').userId === 'u8' && who('S09').userId === 'u3' && who('S05').userId === null && who('E05').userId === 'u10' && who('S10').avatar === 'b' && seats.length === layout.seats.length, seats.map((x) => [x.seatId, x.userId, x.avatar].join()))
   T(N + '책상·방은 그대로', JSON.stringify({ ...s.saves[0].layout, seats: seats.map((x) => ({ ...x, userId: 0, avatar: 0 })) }) === JSON.stringify({ ...layout, seats: layout.seats.map((x) => ({ ...x, userId: 0, avatar: 0 })) }) && Object.keys(s.saves[0]).join() === 'layout')
   T(N + '저장 뒤 보통 화면', (await s.count('.ov-lb.edit')) === 0 && (await s.count('.ov-lb')) === 10 && (await s.count('[data-ov=me]')) === 1)
   await cl('arrange'); await f.waitForSelector('.ov-bar'); await cl('lu0'); await cl('lu3'); await cl('cancel')
