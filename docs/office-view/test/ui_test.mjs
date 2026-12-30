@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 const pw = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright')
-const [NM, OUT, PART] = process.argv.slice(2)   // PART: 'main'(기본 화면 세 폭) · 'rest'(나머지) · 없으면 전부
+const [NM, OUT, PART] = process.argv.slice(2)   // PART: 'main'(기본 화면 세 폭) · 'rest'(나머지) · 'hours'(근무시간) · 없으면 전부
 const ROOT = new URL('../../../', import.meta.url).pathname
 let pass = 0, fail = 0
 const T = (n, good, got = '') => { good ? pass++ : fail++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`) }
@@ -29,8 +29,9 @@ const srv = createServer((q, r) => {
 const BASE = 'http://localhost:' + srv.address().port, cfg = readFileSync(ROOT + 'config.js', 'utf8'), REF = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(cfg)[1], PRE = /SESSION_PREFIX:\s*'([^']+)'/.exec(cfg)[1]
 const CDN = { 'react.production.min.js': 'react/umd/', 'react-dom.production.min.js': 'react-dom/umd/', 'babel.min.js': '@babel/standalone/', 'supabase.js': '@supabase/supabase-js/dist/umd/' }
 const br = await pw.chromium.launch()
-async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, conflict = false, install = false, folded = false, showOn = "'app','web','mobile'", stage = 'manage' }) {
+async function open({ width = 1360, shell = false, role = 'manager', perms = { home_manage: true }, noLayout = false, conflict = false, install = false, folded = false, showOn = "'app','web','mobile'", stage = 'manage', mut = null, path = null }) {
   const s = { staff: base(), log: [{ id: 1, user_id: 'u7', status: 'meet', destination: '회의실', return_at: D + 'T06:00:00+00:00', changed_by: 'u7', changed_at: D + 'T04:55:00+00:00' }], writes: [], saves: [], ver: 1, layout: structuredClone(layout), prefs: [], errs: [], js: [], next: D + 'T15:00:00+09:00', todayCalls: 0 }
+  if (mut) mut(s.staff)
   const mobile = width < 500
   const ctx = await br.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 2, locale: 'ko-KR', timezoneId: 'Asia/Seoul', hasTouch: mobile, isMobile: mobile, serviceWorkers: 'block' })
   await ctx.addInitScript(([ref, pre, role]) => {
@@ -55,7 +56,10 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
       } else body = noLayout ? [] : [{ id: 'L1', layout: s.layout, updated_at: 'v' + s.ver }]
     }
     if (n === 'user_prefs') { if (m === 'POST') s.prefs.push(q.postDataJSON()); body = folded ? [{ value: { folded: true } }] : [] }
-    if (n === 'users') body = NAME.map((nm, i) => ({ id: 'u' + i, name: nm }))
+    if (n === 'users_work_hours') body = { start: '09:00', end: '18:00', users: { u1: ['10:00', '16:00'] } }
+    if (n === 'users_set_work_hours' || (n === 'users' && m === 'PATCH')) s.saves.push([n, q.postDataJSON()])
+    if (n === 'users_private_list') body = NAME.map((nm, i) => ({ id: 'u' + i, name: nm, role: i ? 'employee' : 'admin', phone: '0100000000' + i, team_id: null }))
+    if (n === 'users' && m === 'GET') body = NAME.map((nm, i) => ({ id: 'u' + i, name: nm, role: 'employee' }))
     if (n === 'staff_status_log') body = s.log.filter((l) => 'eq.' + l.user_id === u.searchParams.get('user_id'))
     if (n === 'staff_status' && m === 'POST') {
       const j = q.postDataJSON(), row = Array.isArray(j) ? j[0] : j, p = s.staff.find((x) => x.id === row.user_id)
@@ -75,8 +79,9 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
   page.on('request', (q) => { if (/office-view\.js|home-data\.js/.test(q.url())) s.js.push(q.url()) })
   const at = new Date(D + 'T14:20:00+09:00')
   if (install) await page.clock.install({ time: at }); else await page.clock.setFixedTime(at)
-  await page.goto(BASE + (shell ? '/shell' : '/home.html'))
+  await page.goto(BASE + (path || (shell ? '/shell' : '/home.html')))
   s.page = page; s.ctx = ctx; s.f = shell ? page.frames().find((f) => f.url().includes('home.html')) || await page.waitForEvent('frameattached') : page.mainFrame()
+  if (path) { s.f = page.mainFrame(); return s }
   if (role === 'contractor') { await page.waitForURL('**/project.html*'); return s }
   await s.f.waitForSelector('text=공지사항'); await s.f.waitForTimeout(install ? 200 : 500)
   s.count = (sel) => s.f.locator(sel).count()
@@ -103,7 +108,7 @@ const overlaps = (f, sel, lay = layout) => f.evaluate(([sel, L]) => {
   return bad
 }, [sel, lay])
 
-if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1440]]) {
+if (!PART || PART === 'main') for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1440]]) {
   const s = await open({ width, shell: where === '앱 탭' }), f = s.f
   T(`${where} ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > layout.ops.length, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
   T(`${where} ${width}: 이름표가 이름표·사람을 안 가림`, !(await overlaps(f, '.ov')).length, await overlaps(f, '.ov'))
@@ -173,7 +178,7 @@ if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭'
   }
   await s.ctx.close()
 }
-if (PART !== 'main') {
+if (!PART || PART === 'rest') {
 { // 내 상태 바꾸기 · 접기 · 회의 5명 이상
   const s = await open({ shell: true }), f = s.f
   await f.locator('[data-ov=me]').click(); await f.waitForSelector('.ov-dlg')
@@ -243,9 +248,9 @@ for (const [n, o] of [['PC 웹 · 권한 없는 직원', { width: 1440, perms: {
   const s = await open(o)
   T(`${n}: 안 보임 · 스크립트 안 부름 · 오류 0`, (await s.count('.ov')) === 0 && !(await s.f.locator('text=오늘 사무실').count()) && !s.js.length && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
 }
-for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width: 1440 }, false], ['휴대폰', { width: 390 }, false]]) {
+for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width: 1440 }, false], ['휴대폰', { width: 390 }, true], ['휴대폰 직원', { width: 360, perms: {}, role: 'employee' }, true], ['휴대폰 큰 화면', { width: 430, perms: {}, role: 'employee' }, true]]) {
   const s = await open({ ...o, showOn: null })
-  T(`지금 config 그대로 · ${n}: ${shown ? '보임' : '안 보임 · 스크립트 안 부름'}`, shown ? (await s.count('.ov-lb')) === 10 : !(await s.count('.ov')) && !s.js.some((u) => n === '휴대폰' ? u.includes('office-view') : true) && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
+  T(`지금 config 그대로 · ${n}: ${shown ? '보임' : '안 보임 · 스크립트 안 부름'}`, shown ? (o.width ? (await s.count('.ov-row')) === 11 && await s.f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth) && !s.errs.length : (await s.count('.ov-lb')) === 10) : !(await s.count('.ov')) && !s.js.some((u) => n === '휴대폰' ? u.includes('office-view') : true) && !s.errs.length, [s.js, s.errs]); await s.ctx.close()
 }
 {
   const s = await open({ width: 1440, role: 'contractor' })
@@ -261,6 +266,36 @@ for (const [n, o, shown] of [['앱', { shell: true }, true], ['PC 웹', { width:
   s.staff[7].status = 'office'; s.next = '2026-12-25T00:00:00+09:00'
   await s.page.clock.runFor(63e3); await new Promise((r) => setTimeout(r, 300))
   T('회의 끝나는 시각에 저절로 다시 읽음', b === a && s.todayCalls === a + 1 && (await s.f.locator('[data-ov=lu7]').innerText()).endsWith('사무실'), [a, b, s.todayCalls]); await s.ctx.close()
+}
+}
+if (!PART || PART === 'hours') {
+{ // 근무시간 밖(offHours) — 사무실인 사람만 「근무시간 외」, 회의·외근·출장·휴가는 그대로
+  const mut = (st) => { st.forEach((x) => Object.assign(x, { workFrom: '09:00', workTo: '18:00', offHours: true })); Object.assign(st[1], { workFrom: '10:00', workTo: '14:00' }); Object.assign(st[0], { offHours: false }) }
+  for (const width of [1000, 1440]) {
+    const s = await open({ width, shell: width === 1000, mut }), cls = (i) => s.f.locator(`[data-ov=lu${i}]`).getAttribute('class')
+    T(`근무시간 외 ${width}: 흐린 이름표 · 다른 상태는 그대로`, (await s.f.locator('[data-ov=lu1]').innerText()).endsWith('근무시간 외') && (await cls(1)).includes(' off') && !(await cls(0)).includes(' off') && !(await cls(3)).includes(' off') && !(await cls(7)).includes(' off'), await s.f.locator('.ov-lb').allInnerTexts())
+    T(`근무시간 외 ${width}: 인원 칩`, (await s.f.locator('.ov-chip').allInnerTexts()).join(' ') === '사무실 1 회의 중 2 외근 1 출장 1 휴가 2 근무시간 외 4', await s.f.locator('.ov-chip').allInnerTexts())
+    T(`근무시간 외 ${width}: 이름표가 안 가림`, !(await overlaps(s.f, '.ov')).length, await overlaps(s.f, '.ov'))
+    await s.f.locator('.ov').first().screenshot({ path: OUT + `/off_${width}.png` })
+    await s.f.locator('[data-ov=lu1]').click()
+    T(`근무시간 외 ${width}: 상태 창에 근무시간`, /근무시간 외[\s\S]*근무시간 10:00~14:00/.test(await s.text('.ov-now')) && !s.errs.length, [await s.text('.ov-now'), s.errs]); await s.ctx.close()
+  }
+  const s = await open({ width: 390, mut }), r = s.f.locator('[data-ov=ru1]')
+  T('근무시간 외 휴대폰 목록', (await r.innerText()).includes('근무시간 10:00~14:00') && (await r.getAttribute('class')).includes('off') && !s.errs.length, [await r.innerText(), s.errs]); await s.ctx.close()
+}
+{ // 직원관리 「근무시간」 칸
+  const s = await open({ width: 1440, role: 'admin', perms: { staff: true }, path: '/admin-staff.html' }), f = s.f
+  await f.waitForSelector('text=10:00~16:00')
+  T('직원관리: 목록에 근무시간', (await f.locator('td', { hasText: '09:00~18:00' }).count()) >= 9 && !s.errs.length, s.errs)
+  await f.locator('tr', { hasText: '10:00~16:00' }).locator('button', { hasText: '수정' }).first().click()
+  const a = f.getByLabel('근무 시작'), b = f.getByLabel('근무 끝'), sv = f.locator('.mbox button', { hasText: /저장|수정/ }).last()
+  T('직원관리: 창에 지금 값', (await a.inputValue()) === '10:00' && (await b.inputValue()) === '16:00')
+  await f.locator('.mbox').first().screenshot({ path: OUT + '/staff_hours.png' })
+  await b.fill('09:00'); await sv.click(); await f.waitForTimeout(200)
+  T('직원관리: 거꾸로 된 시간은 저장 안 함', !s.saves.length && (await f.locator('.mbox').first().innerText()).includes('끝이 시작보다 늦어야'), s.saves)
+  await b.fill('17:00'); await sv.click(); await f.waitForTimeout(500)
+  T('직원관리: users 에는 안 보내고 따로 저장', s.saves.length === 2 && !('work_start' in s.saves[0][1]) && JSON.stringify(s.saves[1]) === JSON.stringify(['users_set_work_hours', { p_user: 'u1', p_start: '10:00', p_end: '17:00' }]), s.saves)
+  await s.ctx.close()
 }
 }
 console.log(`\nPASS ${pass} · FAIL ${fail}`)

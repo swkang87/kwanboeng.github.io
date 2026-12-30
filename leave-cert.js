@@ -1,5 +1,5 @@
 /*
- * leave-cert.js — 연차 사용 확인서 PDF (화이트라벨 공용, 회사 고유값 없음) (2026-12-31, v3.4.0)
+ * leave-cert.js — 연차 사용 확인서 PDF (화이트라벨 공용, 회사 고유값 없음) (2026-12-31, v3.5.0)
  *
  * 내용은 전부 DB 함수 leave_cert_issue 가 만들어 준 줄(leave_certs)의 content 를 쓴다 — 화면이 이름·결재 내역을 만들지 않는다.
  * 회사 이름·문구는 config.js COMPANY_KO · LEAVE_CERT, 도장은 doc_company_seals 의 직인(leave_cert_seal_path).

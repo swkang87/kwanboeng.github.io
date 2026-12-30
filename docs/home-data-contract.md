@@ -17,7 +17,7 @@
 | `getPrefs()` | `{ theme:'light'\|'dark', greeting:{ title, subtitle }, cards:[{ id:'greeting'\|'weather'\|'today'\|'calendar'\|'notice'\|'poll', order, width:'half'\|'full', height:'compact'\|'normal'\|'tall', hidden }] }` (저장된 것이 없으면 기본값) |
 | `savePrefs(prefs)` | `prefs` |
 | `getWeather()` | `{ label, updatedAt, current:{ temp, sky, icon }, hourly:[{ time, temp, sky, icon, pop }], error }` — icon: `'clear'\|'partly'\|'cloudy'\|'rain'\|'snow'\|'sleet'\|'shower'` |
-| `getToday()` | `{ date, staff:[{ id, name, team, position, status:'office'\|'meet'\|'out'\|'trip'\|'leave', destination, returnAt, leaveType, leaveFrom, leaveTo, leaveActive, updatedByName, updatedAt, canEdit }] }` |
+| `getToday()` | `{ date, staff:[{ id, name, team, position, status:'office'\|'meet'\|'out'\|'trip'\|'leave', destination, returnAt, leaveType, leaveFrom, leaveTo, leaveActive, updatedByName, updatedAt, workFrom, workTo, offHours, canEdit }] }` |
 | `setTrip(userId, { destination, returnAt })` | staff 한 명 |
 | `clearTrip(userId)` | staff 한 명 |
 | `setStatus(userId, { status:'office'\|'meet'\|'out'\|'trip', destination, returnAt })` | staff 한 명 (2026-12-24) |
@@ -48,9 +48,10 @@
   상태값 `meet`(회의)·`out`(외근)이 2026-12-24 에 더해졌다. 휴가 시간 중 > 회의·외근·출장 > 사무실. `returnAt` 이 지나면 `office`, `returnAt` 없는 회의·외근은 바꾼 그날(한국 날짜)만. 상태를 넣은 적 없으면 `office`.
   `leaveType` = 종류 이름만(`'연차'` · `'반차'` · `'반반차'` · `'공가'`) — 시간은 붙지 않는다. 시간 단위 휴가의 시각은 `leaveFrom`·`leaveTo`(`'HH:mm'`, 종일이면 `null`), 지금 휴가 중이면 `leaveActive: true`.
   그래서 반차 시간 전에는 `status: 'office'` + `leaveFrom` 이 온다. `destination`·`returnAt` 은 회의·외근·출장일 때만 값이 있다. `position` = 직급(없으면 `''`). `canEdit` = 내부 직원이면 늘 `true`.
+  `workFrom`·`workTo`(`'HH:mm'`) = 정해 둔 근무시간(직원별 `users.work_start/work_end`, 비우면 회사 기본 `app_settings.work_hours`), 지금 그 밖이면(쉬는 요일 포함) `offHours: true` — `status` 는 바뀌지 않는다(2026-12-31).
 - **setTrip** 의 `returnAt`: `null` · `Date` · ISO 글자 · `'YYYY-MM-DDTHH:mm'`(한국시간) · `'HH:mm'`(오늘 한국시간)을 받는다. `destination` 은 100자까지, 비워도 된다.
 - **setStatus**: 내부 직원은 누구나 다른 직원 상태를 바꾼다. `returnAt` 형식은 setTrip 과 같고 지난 시각은 거부, 출장(`trip`)은 `returnAt` 필수. 휴가는 연차관리에서만 바뀐다.
-- **getStatusLog**: `date` 를 비우면 오늘. 근무시간(DB `app_settings.work_hours`) 중에 바뀐 것만 남는다 — 그 밖의 시간에도 상태는 바뀐다. 접속·출근 시각은 어디에도 모으지 않는다.
+- **getStatusLog**: `date` 를 비우면 오늘. 그 직원의 근무시간 중에 바뀐 것만 남는다 — 그 밖의 시간에도 상태는 바뀐다. 접속·출근 시각은 어디에도 모으지 않는다.
 - **getEvents** = 회사 일정(`company_events`, 기존 홈 달력의 「회사 일정」과 같은 표). 시간 칸이 없어 늘 `allDay: true`, `startTime`·`endTime` = `null`.
   여러 날 일정은 범위 안 **날마다 한 줄**(`id = '일정id:날짜'`), 하루 일정은 `id = '일정id'`(글자). 범위는 400일까지.
 - **getNotices**: 고정 공지 먼저, 그다음 최신순. `limit` 기본 5, 최대 50.
