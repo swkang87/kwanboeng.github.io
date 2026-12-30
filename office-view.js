@@ -147,6 +147,7 @@
   }
 
   var OWN = -16;   // 자기 몸 위 이름표의 위쪽 끝(엉덩이 높이 기준, 그림 단위) — 얼굴과 어깨는 보인다
+  var FRONT = 2;   // 맨 앞줄(등을 보이는 자리) 이름표의 위쪽 끝 — 몸 바로 아래, 의자를 덮는다
 
   // ── 그림: layout + 직원 → 도형 목록(그리는 순서대로) + 이름표 자리 ─────────
   function buildScene(L, staff) {
@@ -222,7 +223,7 @@
       desk(s.desk, facing(s.desk, s.chair), false, s.zone);
       if (s.chair && !s.fixed) {
         var fa = pr(s.chair[0], s.chair[1], 0.48), fb = facing(s.desk, s.chair) === 'N';
-        free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? 28 : OWN)], z: Math.round(s.chair[1] * 10) });
+        free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? FRONT : OWN)], z: Math.round(s.chair[1] * 10) });
       }
       if (s.chair) chair(s.chair[0], s.chair[1], facing(s.desk, s.chair));
     });
@@ -239,8 +240,8 @@
         a = pr(m[0], m[1], 0.48); below = own = i > 1; at = [a[0], a[1] + (below ? OWN : -48)];
       } else {
         if (!away) person(c[0], c[1], f, color, long);
-        a = pr(c[0], c[1], 0.48); below = true; own = f !== 'N';   // 앞줄은 발밑, 나머지는 자기 가슴 아래(위·아래 사람과 구역 이름을 가리지 않게)
-        at = [a[0], a[1] + (own ? OWN : 28)];
+        a = pr(c[0], c[1], 0.48); below = true; own = f !== 'N';   // 앞줄은 의자 위(몸 바로 아래), 나머지는 자기 가슴 아래(위·아래 사람과 구역 이름을 가리지 않게)
+        at = [a[0], a[1] + (own ? OWN : FRONT)];
       }
       labels.push({ staff: who, seat: s, away: away, below: below, own: own, at: at, z: Math.round(c[1] * 10) });
     });
