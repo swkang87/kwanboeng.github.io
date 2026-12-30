@@ -18,7 +18,7 @@ window.__KB_ERP_SHELL__ = { version: window.ERP_SHELL_VERSION };
 html, body, #root, button, input, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026122910"></script>
+<script src="sysbar.js?v=2026123001"></script>
 <script>
 // ERP 셸은 관보ERP 앱 안에서만 쓴다. 웹 브라우저로 들어오면 지금 화면(v2)으로 — 웹 사용자 화면은 바뀌지 않는다.
 if (!(window.Sysbar && Sysbar.isDesktopApp())) location.replace((window.APP_CONFIG && APP_CONFIG.HOME_URL) || 'home.html');
@@ -752,7 +752,7 @@ function Shell({ user, onLogout }) {
 
   return (
     <div className={'erp' + (sideOff ? ' off' : '')} style={{ '--erp-brand': CFG.COLOR_PRIMARY2 || CFG.COLOR_PRIMARY || '#1b3a6b' }}>
-      <div className="ebrand"><b>{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}</b><span>ERP v{window.ERP_SHELL_VERSION} · 화면 v{Sysbar.APP_VERSION}</span></div>
+      <div className="ebrand"><b>{CFG.COMPANY_SHORT || CFG.COMPANY_KO || ''}{CFG.RELEASE_LABEL ? <i className="sys-rel">{CFG.RELEASE_LABEL}</i> : null}</b><span>ERP v{window.ERP_SHELL_VERSION} · 화면 v{Sysbar.APP_VERSION}</span></div>
       {tabBar()}
       <aside className="et" aria-label="메뉴">
         <div className="et-mode" role="tablist">

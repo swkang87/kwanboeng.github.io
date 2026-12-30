@@ -51,6 +51,7 @@ async function open(br, { file = 'erp.html', width = 1440, height = 900, perms =
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|manifest/.test(m.text())) errs.push(m.text()); });
   let cfg = fs.readFileSync(path.join(REPO, 'config.js'), 'utf8');
   if (release) cfg = cfg.replace(/ENABLED:\s+false,(\s+PUSH:)/, 'ENABLED: true,$1').replace(/STAGE:(\s*)'manage'/g, "STAGE:$1'all'");   // 공개 때 바꿀 값
+  else cfg = cfg.replace(/ENABLED:\s+true,(\s+PUSH:)/, 'ENABLED: false,$1').replace(/STAGE:(\s*)'all'/g, "STAGE:$1'manage'");   // 공개 설정 브랜치에서도 공개 전 모습을 시험
   const sd = seed(perms, role);
   await page.route('**/*', async r => {
     const url = r.request().url();
@@ -104,6 +105,9 @@ const tests = {
     await h.waitForSelector('.ov-lb'); await h.waitForSelector('#home-dash .hd-card');
     T(n + ': 「파일」 단추 없음', await s.page.locator('.eb-btn[title*="파일"]').count() === 0);
     T(n + ': 트레이 「파일」도 열지 않음', await s.page.evaluate(() => window.__kbDeskOpenFiles() === false && !window.__CALLS.some(c => c.cmd === 'desk_open_files')));
+    T(n + ': 회사 이름 옆 「시범판」 · 안 잘림', await s.page.evaluate(() => { const b = document.querySelector('.ebrand b'), i = b.querySelector('.sys-rel'); return !!i && i.textContent === '시범판' && b.scrollWidth <= b.clientWidth; }));
+    await h.waitForSelector('button:has-text("내 상태 바꾸기")');
+    T(n + ': 자리배치 · 관리포털 없음', await h.locator('button:has-text("자리배치")').count() === 0 && await s.page.locator('.et-row:has-text("관리포털")').count() === 0);
     // 공지 카드 → 상세
     await h.locator('#home-dash button:has-text("연말 휴무 안내"), #home-dash [role=button]:has-text("연말 휴무 안내")').first().click();
     await h.waitForSelector('text=12월 31일은 오전 근무입니다.');
@@ -153,6 +157,7 @@ const tests = {
     const t = await s.page.innerText(`[data-staff-id="${U(4)}"]`);
     T(n + ': 외근 = 출장·외근으로', t.includes('출장·외근') && t.includes('○○군 현장'), t);
     T(n + ': 가로 넘침 0', await s.page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), await s.page.evaluate(() => document.documentElement.scrollWidth));
+    T(n + ': 서랍에 「시범판」', await s.page.evaluate(() => document.querySelector('.sys-side-brand .sys-rel').textContent) === '시범판');
     await sleep(400); await s.shot('mobile_home', { fullPage: true });
     T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
   },

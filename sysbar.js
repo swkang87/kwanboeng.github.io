@@ -1973,6 +1973,7 @@
       '.sys-side-brand{display:flex;align-items:center;gap:10px;height:45px;box-sizing:border-box;padding:0 16px;text-decoration:none;color:#fff;border-bottom:1px solid rgba(255,255,255,.07);}' +
       '.sys-side-brand img{width:30px;height:30px;object-fit:contain;flex-shrink:0;}' +
       '.sys-side-tt{display:flex;flex-direction:column;min-width:0;}' +
+      '.sys-rel{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:#fbbf24;color:#1e293b;font-size:10px;font-style:normal;font-weight:700;letter-spacing:0;line-height:15px;vertical-align:1px;}' +
       '.sys-side-ver{font-size:10px;font-weight:500;color:#64748b;line-height:1.2;letter-spacing:0;}' +
       '.sys-side-brand b{display:block;font-size:15px;font-weight:800;letter-spacing:-.3px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '.sys-side-nav{flex:1;min-height:0;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin;}' +
@@ -2921,7 +2922,7 @@
           style:{background:'none',border:'none',borderBottom:'1px solid rgba(255,255,255,.07)',width:'100%',cursor:'pointer',fontFamily:'inherit',textAlign:'left'}},
           cfg.LOGO_URL ? e('img', {key:'i', src:cfg.LOGO_URL, alt:''}) : null,
           e('span', {key:'t', className:'sys-side-tt'},
-            e('b', {key:'n'}, cfg.COMPANY_SHORT || cfg.COMPANY_KO || ''),
+            e('b', {key:'n'}, cfg.COMPANY_SHORT || cfg.COMPANY_KO || '', cfg.RELEASE_LABEL ? e('i', {className:'sys-rel'}, cfg.RELEASE_LABEL) : null),
             e('span', {key:'v', className:'sys-side-ver'}, 'v' + APP_VERSION)
           )
         ),
@@ -3222,7 +3223,7 @@
         e('a', {key:'brand', className:'sys-side-brand', href:cfg.HOME_URL||'home.html'},
           cfg.LOGO_URL ? e('img', {key:'i', src:cfg.LOGO_URL, alt:''}) : null,
           e('span', {key:'t', className:'sys-side-tt'},
-            e('b', {key:'n'}, cfg.COMPANY_SHORT || cfg.COMPANY_KO || ''),
+            e('b', {key:'n'}, cfg.COMPANY_SHORT || cfg.COMPANY_KO || '', cfg.RELEASE_LABEL ? e('i', {className:'sys-rel'}, cfg.RELEASE_LABEL) : null),
             e('span', {key:'v', className:'sys-side-ver'}, 'v' + APP_VERSION)
           )
         ),
