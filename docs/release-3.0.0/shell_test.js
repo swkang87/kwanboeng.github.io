@@ -42,7 +42,7 @@ let ok = 0, bad = 0;
 const T = (n, good, got) => { good ? ok++ : bad++; console.log(`| ${n} | ${good ? 'PASS' : 'FAIL ' + JSON.stringify(got)} |`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, attach = true, tauri = true }) {
+async function open(br, { file = 'erp.html', width = 1440, height = 900, perms = {}, role, release = true, attach = true, dash = false, tauri = true }) {
   const mobile = width < 500;
   const ctx = await br.newContext({ viewport: { width, height }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
   ctx.setDefaultTimeout(20000);
@@ -53,6 +53,7 @@ async function open(br, { file = 'erp.html', width = 1440, height = 900, perms =
   if (release) cfg = cfg.replace(/ENABLED:\s+false,(\s+PUSH:)/, 'ENABLED: true,$1').replace(/STAGE:(\s*)'manage'/g, "STAGE:$1'all'");   // 공개 때 바꿀 값
   else cfg = cfg.replace(/ENABLED:\s+true,(\s+PUSH:)/, 'ENABLED: false,$1').replace(/STAGE:(\s*)'all'/g, "STAGE:$1'manage'");   // 공개 설정 브랜치에서도 공개 전 모습을 시험
   cfg = cfg.replace(/ATTACH:(\s+)(true|false),/, 'ATTACH:$1' + attach + ',');
+  cfg = cfg.replace(/(HOME_DASHBOARD: \{\s+ENABLED:\s*)(true|false)/, '$1' + dash);   // 새 홈은 꺼 둠(2026-12-31) — 다시 켤 때를 위해 dash:true 로도 시험
   const sd = seed(perms, role);
   await page.route('**/*', async r => {
     const url = r.request().url();
@@ -89,7 +90,7 @@ async function open(br, { file = 'erp.html', width = 1440, height = 900, perms =
 
 const tests = {
   async '셸 · 관리팀'(br) {
-    const s = await open(br, { perms: { home_manage: true, staff: true } }), n = '셸 · 관리팀';
+    const s = await open(br, { dash: true, perms: { home_manage: true, staff: true } }), n = '셸 · 관리팀';
     const h = await s.frame('home.html');
     await h.waitForSelector('.ov-lb'); await h.waitForSelector('#home-dash .hd-card');
     await s.page.waitForSelector('.et-row:has-text("프로젝트 대화") .et-badge');
@@ -102,7 +103,7 @@ const tests = {
     T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
   },
   async '셸 · 직원'(br) {
-    const s = await open(br, {}), n = '셸 · 직원', h = await s.frame('home.html');
+    const s = await open(br, { dash: true }), n = '셸 · 직원', h = await s.frame('home.html');
     await h.waitForSelector('.ov-lb'); await h.waitForSelector('#home-dash .hd-card');
     T(n + ': 「파일」 단추 없음', await s.page.locator('.eb-btn[title*="파일"]').count() === 0);
     T(n + ': 트레이 「파일」도 열지 않음', await s.page.evaluate(() => window.__kbDeskOpenFiles() === false && !window.__CALLS.some(c => c.cmd === 'desk_open_files')));
@@ -152,7 +153,7 @@ const tests = {
     T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
   },
   async '휴대폰'(br) {
-    const s = await open(br, { file: 'home.html', width: 390, height: 844, tauri: false }), n = '휴대폰';
+    const s = await open(br, { dash: true, file: 'home.html', width: 390, height: 844, tauri: false }), n = '휴대폰';
     await s.page.waitForSelector('#home-dash .hd-card'); await s.page.waitForSelector('.hd-person');
     T(n + ': 카드 6개(오늘 포함) · 사무실 그림 없음', await s.page.locator('#home-dash .hd-card').count() === 6 && await s.page.locator('.ov').count() === 0);
     const t = await s.page.innerText(`[data-staff-id="${U(4)}"]`);
@@ -179,6 +180,23 @@ const tests = {
     await c.fill('.cu-ta', '글만 보내기'); await c.click('.cu-send'); await c.waitForSelector('.cu-list >> text=글만 보내기', { timeout: 5000 }).catch(() => {});
     T(n + ': 글 보내기', await c.locator('text=글만 보내기').count() > 0);
     await s.shot('app_chat_noattach'); T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+  },
+  async '첫 화면 · 새 홈 끔'(br) {
+    // 지금 배포된 설정 그대로(관리팀 · 앱)와 공개 설정(직원 · 앱 / 휴대폰)
+    const run = async (n, opt, office) => {
+      const s = await open(br, opt), h = opt.file ? s.page : await s.frame('home.html');
+      await h.waitForSelector('text=통합 달력'); await h.waitForSelector('text=연말 휴무 안내');
+      if (office) await h.waitForSelector('.ov-lb'); await sleep(600);
+      const ys = await h.evaluate(() => { const y = q => { const e = q; return e ? e.getBoundingClientRect().top : null; }; const ti = [...document.querySelectorAll('.sec-title')]; return [y(document.querySelector('.ov')), y(ti.find(e => e.textContent.includes('공지사항'))), y(ti.find(e => e.textContent.includes('통합 달력')))]; });
+      T(n + ': ' + (office ? '사무실 → 공지 → 달력 순서' : '공지 → 달력'), (office ? ys[0] !== null && ys[0] < ys[1] : ys[0] === null) && ys[1] < ys[2], ys);
+      T(n + ': 새 홈 없음(모듈 요청 0)', await h.locator('#home-dash,.legacy-head').count() === 0 && !s.reqs.some(p => /home-dashboard/.test(p)));
+      T(n + ': 가로 넘침 0', await h.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+      await s.shot('simple_' + (opt.file ? 'mobile' : opt.release === false ? 'app_manage' : 'app_staff'), { fullPage: true });
+      await h.locator('text=연말 휴무 안내').first().click(); await h.waitForSelector('text=12월 31일은 오전 근무입니다.');
+      T(n + ': 공지 누르면 내용', true);
+      T(n + ': 오류 0', !s.errs.length, s.errs); await s.ctx.close();
+    };
+    await Promise.all([run('새 홈 끔 · 관리팀 앱', { release: false, perms: { home_manage: true, staff: true } }, true), run('새 홈 끔 · 직원 앱', {}, true), run('새 홈 끔 · 직원 휴대폰', { file: 'home.html', width: 390, height: 844, tauri: false }, false)]);
   },
   async '공개 전 설정 · 직원'(br) {
     const n = '공개 전 설정 · 직원', s = await open(br, { release: false }), h = await s.frame('home.html');
