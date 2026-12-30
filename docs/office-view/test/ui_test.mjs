@@ -84,30 +84,32 @@ async function open({ width = 1360, shell = false, role = 'manager', perms = { h
   return s
 }
 // 이름표끼리 · 이름표가 (다른) 사람 머리를 덮는지. shapes 의 머리 자리는 배치 좌표에서 계산
-const overlaps = (f, sel) => f.evaluate(([sel, L]) => {
-  const root = document.querySelector(sel), st = root.querySelector('.ov-stage').getBoundingClientRect(), V = L.view, k = st.width / V.width
+const overlaps = (f, sel, lay = layout) => f.evaluate(([sel, L]) => {
+  const root = document.querySelector(sel), st = root.querySelector('.ov-stage').getBoundingClientRect(), V = L.view, k = st.width / V.width, u = k * V.scale / 54
   const mx = (X) => X < V.squeezeTo ? X * V.squeeze : V.squeezeTo * V.squeeze + X - V.squeezeTo
   const pr = (x, y) => [mx(x) * V.scale + V.ox, y * V.cy * V.scale - 0.48 * V.cz * V.scale + V.oy]
   const lb = [...root.querySelectorAll('.ov-lb')].map((e) => ({ id: e.dataset.ov.slice(1), t: e.innerText, r: e.getBoundingClientRect(), dash: e.classList.contains('away') }))
   const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, bad = []
   lb.forEach((a, i) => lb.slice(i + 1).forEach((b) => { if (hit(a.r, b.r)) bad.push(['이름표', a.t, b.t]) }))
   let mi = 0
+  root.querySelectorAll('.ov-rl').forEach((e) => { const h = e.getBoundingClientRect(); lb.forEach((q) => { if (hit(q.r, h)) bad.push(['방 이름', q.t, e.innerText]) }) })
   lb.forEach((p) => {
     if (p.dash) return
     const s = L.seats.find((x) => x.userId === p.id), m = /회의 중/.test(p.t) && mi < L.meeting.chairs.length ? L.meeting.chairs[mi++] : s.chair, [x, y] = pr(m[0], m[1])
-    const h = { left: st.left + (x - 9) * k, right: st.left + (x + 9) * k, top: st.top + (y - 44) * k, bottom: st.top + (y - 26) * k }
-    lb.forEach((q) => { if (hit(q.r, h)) bad.push(['머리', q.t, p.t]) })
+    const h = { left: st.left + x * k - 9 * u, right: st.left + x * k + 9 * u, top: st.top + y * k - 44 * u, bottom: st.top + y * k - 26 * u }
+    const body = { left: st.left + x * k - 12 * u, right: st.left + x * k + 12 * u, top: h.top, bottom: st.top + y * k }
+    lb.forEach((q) => { if (hit(q.r, h)) bad.push(['머리', q.t, p.t]); if (q !== p && hit(q.r, body)) bad.push(['남의 몸', q.t, p.t]) })
   })
   return bad
-}, [sel, layout])
+}, [sel, lay])
 
 if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭', 1360], ['PC 웹', 1440]]) {
   const s = await open({ width, shell: where === '앱 탭' }), f = s.f
-  T(`${where} ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > 400, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
+  T(`${where} ${width}: 그림 · 이름표 10 · 도형 ${layout.ops.length}+`, (await s.count('.ov-lb')) === 10 && (await s.count('.ov-stage path')) > layout.ops.length, [await s.count('.ov-lb'), await s.count('.ov-stage path')])
   T(`${where} ${width}: 이름표가 이름표·사람을 안 가림`, !(await overlaps(f, '.ov')).length, await overlaps(f, '.ov'))
   const chips = (await f.locator('.ov-chip').allInnerTexts()).join(' ')
   T(`${where} ${width}: 상태별 인원`, chips === '사무실 5 회의 중 2 외근 1 출장 1 휴가 2', chips)
-  T(`${where} ${width}: 이름표 두 줄 · 반차 시간 · 예정`, (await f.locator('[data-ov=lu9]').innerText()) === '차카타 대리\n휴가 14:00~18:00' && (await f.locator('[data-ov=lu6]').innerText()) === '사아자 대리\n휴가 16:00~18:00' && !(await f.locator('[data-ov=lu6]').getAttribute('class')).includes('away'))
+  T(`${where} ${width}: 이름표 두 줄 · 옆자리 둘 다 반차면 시간 짧게`, (await f.locator('[data-ov=lu9]').innerText()) === '차카타 대리\n휴가 ~18:00' && (await f.locator('[data-ov=lu6]').innerText()) === '사아자 대리\n휴가 16:00~' && !(await f.locator('[data-ov=lu6]').getAttribute('class')).includes('away'))
   T(`${where} ${width}: 자리 미배정 1명 · 자리에 없는 사람 4명`, /자리 미배정 1명[\s\S]*카타파/.test(await f.locator('.ov-card').nth(1).innerText()) && /자리에 없는 사람 4명/.test(await f.locator('.ov-card').nth(2).innerText()))
   T(`${where} ${width}: 목적지는 글자로만(태그 안 만듦)`, (await f.locator('.ov-row b b').count()) === 0 && (await f.locator('text=시험 비행단 <b>x</b>').count()) === 1)
   T(`${where} ${width}: 본문 가로 넘침 0`, await f.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
@@ -115,19 +117,27 @@ if (PART !== 'rest') for (const [where, width] of [['앱 탭', 1000], ['앱 탭'
   // 무작위 상태 40벌 + 모두 회의 + 모두 반차
   const S = [() => ({}), () => ({ status: 'meet' }), () => ({ status: 'out' }), () => ({ status: 'trip' }), () => ({ status: 'leave', leaveActive: true }), () => ({ status: 'leave', leaveActive: true, ...HALF }), () => ({ leaveType: '반차', leaveFrom: '16:00', leaveTo: '18:00' })]
   let seed = 11; const R = (n) => (seed = (seed * 48271) % 2147483647) % n
-  const sets = [...Array.from({ length: 40 }, () => Array.from({ length: 10 }, (_, i) => person(i, S[R(7)]()))), Array.from({ length: 10 }, (_, i) => person(i, S[1]())), Array.from({ length: 10 }, (_, i) => person(i, S[5]())), Array.from({ length: 10 }, (_, i) => person(i, S[6]()))]
+  const sets = [Array.from({ length: 10 }, (_, i) => person(i, i === 2 ? { status: 'leave', leaveActive: true, ...HALF } : {})), ...Array.from({ length: 40 }, () => Array.from({ length: 10 }, (_, i) => person(i, S[R(7)]()))), Array.from({ length: 10 }, (_, i) => person(i, S[1]())), Array.from({ length: 10 }, (_, i) => person(i, S[5]())), Array.from({ length: 10 }, (_, i) => person(i, S[6]()))]
+  // 자리배치를 바꿔도: 15자리에 15명을 섞어 앉힌 24벌(상태도 섞음)
+  const jobs = sets.map((x) => [x, layout]), OPEN = layout.seats.filter((x) => !x.fixed).map((x) => x.seatId)
+  for (let n = 0; n < 24; n++) {
+    const ids = OPEN.map((_, i) => i).sort(() => R(3) - 1), L = structuredClone(layout)
+    L.seats.forEach((x) => { const i = OPEN.indexOf(x.seatId); x.userId = i < 0 ? null : 'u' + ids[i] })
+    jobs.push([ids.map((i) => ({ ...person(i, n < 4 ? S[0]() : n < 8 ? S[5 + n % 2]() : S[R(7)]()), name: NAME[i % 11] })), L])
+  }
   let bad = []
   await f.evaluate(() => { const d = document.createElement('div'); d.id = 'T'; document.querySelector('.page').appendChild(d) })
-  for (const st of sets) {
+  for (const [st, lay] of jobs) {
     await f.evaluate(async ([st, L]) => {
       const ok = (v) => () => Promise.resolve(v)
       window._d = OfficeView.mount(document.getElementById('T'), { mode: 'scene', data: { getMe: ok({ id: 'x' }), getOfficeLayout: ok(L), getToday: ok({ date: '2026-12-24', staff: st }), subscribe: () => () => {} } })
       await new Promise((r) => setTimeout(r, 0))
-    }, [st, layout])
-    const o = await overlaps(f, '#T'); if (o.length) { bad.push(o); if (bad.length === 1) await f.locator('#T .ov-stage').screenshot({ path: `${OUT}/bad_${width}.png` }) }
+    }, [st, lay])
+    if (st === sets[0]) await f.locator('#T .ov-scene').screenshot({ path: `${OUT}/all_${width}.png` })
+    const o = await overlaps(f, '#T', lay); if (o.length) { bad.push(o); if (bad.length === 1) await f.locator('#T .ov-stage').screenshot({ path: `${OUT}/bad_${width}.png` }) }
     await f.evaluate(() => window._d())
   }
-  T(`${where} ${width}: 상태 43벌에서 겹침 0`, !bad.length, [bad.length, bad.slice(0, 3)])
+  T(`${where} ${width}: 상태 44벌 + 자리 바꾼 24벌에서 겹침 0`, !bad.length, [bad.length, bad.slice(0, 3)])
   T(`${where} ${width}: destroy 뒤 남은 것 0`, await f.evaluate(() => document.getElementById('T').childNodes.length === 0))
   if (where === 'PC 웹') await s.page.screenshot({ path: OUT + '/web_1440_home.png', fullPage: false })
   T(`${where} ${width}: 콘솔 오류 0`, !s.errs.length, s.errs)

@@ -345,8 +345,9 @@ var APP_CONFIG = {
   // ── 홈 대시보드 (home-dashboard/ — 인사말·날씨·일정·공지·투표 카드, v3.0.0) ──
   //   값의 뜻은 OFFICE_VIEW 와 같다. PC 웹 홈은 예전 그대로 둔다(2026-12-15 결정) → SHOW_ON 에 'web' 을 넣지 않는다.
   //   「오늘 사무실」이 같이 보이는 화면에서는 같은 내용인 「오늘」 카드를 숨긴다.
+  //   2026-12-31 꺼 둠 — 첫 화면은 「오늘 사무실」 · 공지 · 달력만(false 면 모듈 파일도 불러오지 않음).
   HOME_DASHBOARD: {
-    ENABLED: true,
+    ENABLED: false,
     SHOW_ON: ['app', 'mobile'],
     STAGE:   'all',
   },

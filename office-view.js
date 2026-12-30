@@ -43,7 +43,7 @@
     '.ov-scroll{overflow-x:auto}',
     '.ov-stage{position:relative;min-width:900px}',
     '.ov-stage svg{display:block;width:100%;height:auto}',
-    '.ov-lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:inherit;font-size:11.5px;line-height:14px;font-weight:500;white-space:nowrap;background:#fff;color:#1C1C1C;border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:1px 7px 2px;box-shadow:0 2px 6px rgba(40,30,30,.18);cursor:pointer}',
+    '.ov-lb{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font:inherit;font-size:12.5px;line-height:15px;font-weight:500;white-space:nowrap;background:#fff;color:#1C1C1C;border:1px solid rgba(0,0,0,.08);border-radius:8px;padding:1px 7px 2px;box-shadow:0 2px 6px rgba(40,30,30,.18);cursor:pointer}',
     '.ov-lb.below{transform:translate(-50%,0)}',
     '.ov-lb.away{border:1.5px dashed #8C8C8C;background:rgba(255,255,255,.92);color:#4A4A4A}',
     '.ov-lb.sel{background:#2B4C7E;color:#fff}',
@@ -130,6 +130,9 @@
     if (stOf(s) === 'office' && leaveSoon(s)) return '휴가 ' + s.leaveFrom + '~' + s.leaveTo;
     return ST[stOf(s)][0];
   }
+  function shortTag(s) {   // 옆 이름표와 부딪힐 때만 쓰는 짧은 글자(자리에 없으면 언제까지, 있으면 언제부터)
+    return !s.leaveFrom || tagOf(s).indexOf('~') < 0 ? null : s.status === 'leave' ? '휴가 ~' + s.leaveTo : '휴가 ' + s.leaveFrom + '~';
+  }
   function tagColor(s) { return ST[stOf(s) === 'office' && leaveSoon(s) ? 'leave' : stOf(s)][1]; }
   function placeText(status, dest, ret) {
     var w = whenText(ret);
@@ -143,9 +146,12 @@
     return '자리에 있음';
   }
 
+  var OWN = -16;   // 자기 몸 위 이름표의 위쪽 끝(엉덩이 높이 기준, 그림 단위) — 얼굴과 어깨는 보인다
+  var FRONT = 2;   // 맨 앞줄(등을 보이는 자리) 이름표의 위쪽 끝 — 몸 바로 아래, 의자를 덮는다
+
   // ── 그림: layout + 직원 → 도형 목록(그리는 순서대로) + 이름표 자리 ─────────
   function buildScene(L, staff) {
-    var V = L.view, SC = V.scale, sh = [], seq = 0, byId = {}, zones = {}, labels = [], placed = {}, free = [];
+    var V = L.view, SC = V.scale, U = SC / 54, sh = [], seq = 0, byId = {}, zones = {}, labels = [], placed = {}, free = [];
     staff.forEach(function (s) { byId[s.id] = s; });
     (L.zones || []).forEach(function (z) { zones[z.name] = z; });
     function pal(c) { return Array.isArray(c) ? c : (L.palette && L.palette[c]) || DARK; }
@@ -166,7 +172,7 @@
       wallY: function (y, x0, x1, t, ht, c, z) { for (var x = x0; x < x1 - 0.01; x += 1) box(x, y, 0, Math.min(1, x1 - x), t, ht, c, z); },
       rug: function (r, fill, op) { face(-90, [[r[0], r[1], 0], [r[0] + r[2], r[1], 0], [r[0] + r[2], r[1] + r[3], 0], [r[0], r[1] + r[3], 0]], fill, op == null ? undefined : op); },
       face: face,
-      circ: function (z, at, dx, dy, r, fill) { var c = pr(at[0], at[1], at[2]); raw(z, circ(c[0] + dx, c[1] + dy, r), fill); },
+      circ: function (z, at, dx, dy, r, fill) { var c = pr(at[0], at[1], at[2]); raw(z, circ(c[0] + dx * U, c[1] + dy * U, r * U), fill); },
     };
     (L.ops || []).forEach(function (o) { if (OPS[o[0]]) OPS[o[0]].apply(null, o.slice(1)); });
 
@@ -194,7 +200,8 @@
       else box(f === 'E' ? x - 0.29 : x + 0.22, y - 0.25, 0.48, 0.07, 0.5, 0.55, DARK, y + 0.1);
     }
     function person(x, y, f, color, long) {
-      var z = y + 0.26, a = pr(x, y, 0.48), ax = a[0], ay = a[1], hair = long ? '#5A3A2C' : '#2E2A28';
+      var z = y + 0.26, a = pr(x, y, 0.48), ax = a[0] / U, ay = a[1] / U, hair = long ? '#5A3A2C' : '#2E2A28';
+      function raw(k0, dd, fill) { sh.push({ k: k0, q: seq++, d: dd, fill: fill, op: 1, line: true, u: U }); }   // 사람은 54 배율 크기로 그려 U 배로 키운다
       function locks(w, b) {
         return 'M' + (ax - w) + ' ' + (ay - 35) + ' A' + w + ' ' + w + ' 0 0 1 ' + (ax + w) + ' ' + (ay - 35) + ' L' + (ax + w + 1) + ' ' + (ay - b) + ' Q' + ax + ' ' + (ay - b + 5) + ' ' + (ax - w - 1) + ' ' + (ay - b) + ' Z';
       }
@@ -217,7 +224,7 @@
       desk(s.desk, facing(s.desk, s.chair), false, s.zone);
       if (s.chair && !s.fixed) {
         var fa = pr(s.chair[0], s.chair[1], 0.48), fb = facing(s.desk, s.chair) === 'N';
-        free.push({ seatId: s.seatId, below: fb, at: [fa[0], fa[1] + (fb ? 28 : -8)], z: Math.round(s.chair[1] * 10) });
+        free.push({ seatId: s.seatId, below: true, own: !fb, at: [fa[0], fa[1] + (fb ? FRONT : OWN) * U], z: Math.round(s.chair[1] * 10) });
       }
       if (s.chair) chair(s.chair[0], s.chair[1], facing(s.desk, s.chair));
     });
@@ -226,18 +233,18 @@
     used.forEach(function (u) {
       var s = u[0], who = u[1], c = s.chair, st = stOf(who), f = facing(s.desk, c), long = s.avatar === 'b', color = (zones[who.team] || zones[s.zone] || {}).color || '#5B5E66';
       desk(s.desk, f, true, s.zone); chair(c[0], c[1], f);
-      var over = st === 'meet' && mi >= MT.length, away = over || (st !== 'office' && st !== 'meet'), below, at, a;
+      var over = st === 'meet' && mi >= MT.length, away = over || (st !== 'office' && st !== 'meet'), below, at, a, own = false;
       if (over) more++;                                // 회의실 의자가 모자라면 자기 자리는 비우고 회의실 옆 「외 N명」
       if (st === 'meet' && !over) {
         var i = mi++, m = MT[i];
         person(m[0], m[1], m[2], color, long);
-        a = pr(m[0], m[1], 0.48); below = i > 1; at = [a[0], a[1] + (below ? 28 : -48)];
+        a = pr(m[0], m[1], 0.48); below = own = true; at = [a[0], a[1] + OWN * U];
       } else {
         if (!away) person(c[0], c[1], f, color, long);
-        a = pr(c[0], c[1], 0.48); below = f === 'N';   // 앞줄은 발밑, 나머지는 머리 위, 빈자리는 의자 위
-        at = [a[0], a[1] + (below ? 28 : (away ? -8 : -46))];
+        a = pr(c[0], c[1], 0.48); below = true; own = f !== 'N';   // 앞줄은 의자 위(몸 바로 아래), 나머지는 자기 가슴 아래(위·아래 사람과 구역 이름을 가리지 않게)
+        at = [a[0], a[1] + (own ? OWN : FRONT) * U];
       }
-      labels.push({ staff: who, seat: s, away: away, below: below, at: at, z: Math.round(c[1] * 10) });
+      labels.push({ staff: who, seat: s, away: away, below: below, own: own, at: at, z: Math.round(c[1] * 10) });
     });
     sh.sort(function (p, q) { return (p.k - q.k) || (p.q - q.q); });
     return {
@@ -248,22 +255,29 @@
     };
   }
 
-  // 이름표끼리 겹치면 위로(발밑 이름표는 아래로) 조금 옮긴다
+  // 이름표끼리 겹치면 ① 휴가 시간을 짧게 ② 자기 몸 위 이름표는 옆으로, 그 밖은 위(발밑 이름표는 아래)로 조금 옮긴다
   function separate(els) {
-    var done = [];
-    els.forEach(function (o) {
+    function touch(p, q) {
+      var a = p.el.getBoundingClientRect(), b = q.el.getBoundingClientRect();
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? { a: a, b: b } : null;
+    }
+    els.forEach(function (o, i) {
+      for (var j = 0; j < i; j++) if (touch(o, els[j])) [o, els[j]].forEach(function (p) { if (p.short) p.tag.textContent = p.short; });
+    });
+    els.forEach(function (o, i) {
       for (var n = 0; n < 8; n++) {
-        var a = o.el.getBoundingClientRect(), hit = null;
-        for (var i = 0; i < done.length && !hit; i++) {
-          var b = done[i].getBoundingClientRect();
-          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hit = b;
+        var t = null;
+        for (var j = 0; j < i && !t; j++) t = touch(o, els[j]);
+        if (!t) break;
+        var a = t.a, b = t.b, z = a.height && o.el.offsetHeight ? a.height / o.el.offsetHeight : 1;   // 화면 배율(zoom)
+        if (o.own) {
+          o.dx = (o.dx || 0) + (a.left + a.right < b.left + b.right ? b.left - a.right - 2 : b.right - a.left + 2) / z;
+          o.el.style.marginLeft = o.dx + 'px';
+        } else {
+          o.dy = (o.dy || 0) + (o.below ? (b.bottom - a.top + 2) : (b.top - a.bottom - 2)) / z;
+          o.el.style.marginTop = o.dy + 'px';
         }
-        if (!hit) break;
-        var z = a.height && o.el.offsetHeight ? a.height / o.el.offsetHeight : 1;   // 화면 배율(zoom)
-        o.dy = (o.dy || 0) + (o.below ? (hit.bottom - a.top + 2) : (hit.top - a.bottom - 2)) / z;
-        o.el.style.marginTop = o.dy + 'px';
       }
-      done.push(o.el);
     });
   }
 
@@ -426,7 +440,7 @@
       svg.setAttribute('viewBox', '0 0 ' + V.width + ' ' + V.height); svg.setAttribute('aria-hidden', 'true');
       sc.shapes.forEach(function (s) {
         var p = doc.createElementNS(NS, 'path');
-        p.setAttribute('d', s.d); p.setAttribute('fill', s.fill); p.setAttribute('fill-opacity', s.op);
+        p.setAttribute('d', s.d); if (s.u) p.setAttribute('transform', 'scale(' + s.u + ')'); p.setAttribute('fill', s.fill); p.setAttribute('fill-opacity', s.op);
         p.setAttribute('stroke', s.line ? s.fill : 'none'); p.setAttribute('stroke-width', s.line ? 0.6 : 0); p.setAttribute('stroke-linejoin', 'round');
         svg.appendChild(p);
       });
@@ -440,23 +454,23 @@
           if (l.seat.fixed) eb.disabled = true;
           eb.setAttribute('aria-pressed', on ? 'true' : 'false'); eb.onclick = function () { pick(l.staff.id); };
           stage.appendChild(eb);
-          return { el: eb, below: l.below };
+          return { el: eb, below: l.below, own: l.own };
         }
         var s = l.staff, sel = dlg && dlg.id === s.id, b = h('button', 'ov-lb' + (l.away ? ' away' : '') + (l.below ? ' below' : '') + (sel ? ' sel' : '')), t = h('span', 'ov-tag', tagOf(s));
         if (!sel) t.style.color = tagColor(s);
         pos(b, l.at); b.style.zIndex = l.z;
         b.setAttribute('data-ov', 'l' + s.id);
-        b.setAttribute('aria-label', fullName(s) + ' ' + tagOf(s));
+        b.setAttribute('aria-label', fullName(s) + ' ' + tagOf(s)); b.title = tagOf(s);
         b.onclick = function () { open(s.id); };
         stage.appendChild(add(b, h('span', '', fullName(s)), t));
-        return { el: b, below: l.below };
+        return { el: b, below: l.below, own: l.own, tag: t, short: shortTag(s) };
       });
       if (edit) {
         sc.free.forEach(function (l) {
           var b = h('button', 'ov-lb free' + (l.below ? ' below' : '') + (edit.sel ? ' on' : ''), edit.sel ? '여기로' : '빈자리');
           pos(b, l.at); b.style.zIndex = l.z; b.setAttribute('data-ov', 's' + l.seatId);
           b.setAttribute('aria-label', '빈자리 ' + l.seatId); b.onclick = function () { sit(l.seatId); };
-          stage.appendChild(b); els.push({ el: b, below: l.below });
+          stage.appendChild(b); els.push({ el: b, below: l.below, own: l.own });
         });
         add(parent, add(card, add(h('div', 'ov-scroll'), stage), h('div', 'ov-hint', '직원을 누른 다음 책상을 누르면 옮겨요 · 다른 직원을 누르면 서로 바뀌어요 · 「저장」 전에는 아무에게도 바뀌지 않아요')));
         if (sc.unseated.length) {
