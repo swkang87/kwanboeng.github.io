@@ -78,6 +78,8 @@
     + '.tl-go{display:inline-block;margin-top:3px;border:0;background:none;padding:0;font:inherit;font-size:11px;font-weight:600;color:#1a1d24;text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap;}'
     + '.tl-pg{max-width:1060px;margin:0 auto;background:#fff;min-height:60vh;padding-bottom:40px;}'
     + '.tl-pg .tl-hd{position:static;}'
+    // 휴대폰 상단 막대(z 300)가 창 머리와 닫기 단추를 가리지 않게 그 위로, 서랍 메뉴(955)보다는 아래
+    + 'html.sys-m .tl-ov{z-index:950;}.tl .tl-t td{font-size:14px;word-break:keep-all;overflow-wrap:anywhere;}'
     + 'html.sys-m .tl-hd{padding:14px 14px 10px;}html.sys-m .tl-bar{padding:0 14px 10px;}html.sys-m .tl-body{padding:0 14px calc(28px + env(safe-area-inset-bottom));}'
     + 'html.sys-m .tl-hd{padding-top:calc(14px + env(safe-area-inset-top));}html.sys-m .tl-pg .tl-hd{padding-top:14px;}'
     + 'html.sys-m .tl-x{width:44px;height:44px;margin-top:-8px;}html.sys-m .tl-tg button{min-height:40px;}html.sys-m .tl-b{min-height:44px;}'
@@ -102,7 +104,7 @@
   function Ledger(p) {
     var h = React.createElement, m = Sysbar.isMobile(), person = p.person;
     var list = p.years === false ? p.list : withYears(p.list);
-    var W = person ? (m ? [62, 96, 50, null] : [84, 270, 70, null]) : (m ? [62, 50, null, 62] : [84, 70, null, 150]);
+    var W = person ? (m ? [74, 92, 54, null] : [84, 270, 70, null]) : (m ? [74, 54, null, 64] : [84, 70, null, 150]);
     var H = person ? ['일자', '용역', '구분', '내용'] : ['일자', '구분', '내용', '담당'];
     return h('table', { className: 'tl-t' },
       h('colgroup', null, W.map(function (w, i) { return h('col', { key: i, style: w ? { width: w } : null }); })),

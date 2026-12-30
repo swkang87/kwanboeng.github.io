@@ -130,12 +130,12 @@ async function drawer(browser, size, edit) {
   await go.first().waitFor({ timeout: 30000 });
   rec(S, '용역마다 단추', await go.count() === 2, await go.count());
   await shot(page, 'weekly_' + size);
+  const at = await page.$$eval('.tl-go', a => a.filter(e => e.offsetParent).findIndex(e => { let x = e; while (x && !/설계용역/.test(x.textContent)) x = x.parentElement; return /재해예방/.test(x.textContent); }));
+  const btn = go.nth(at);
   const hash = await page.evaluate(() => location.hash), hist = await page.evaluate(() => history.length);
-  const openIt = async () => { await go.first().click(); await page.waitForSelector('.tl-t tbody tr'); };
+  const openIt = async () => { await btn.click(); await page.waitForSelector('.tl-t tbody tr'); };
   await openIt();
   rec(S, '제목 줄', /26-20\d .*PM .*공정률 \d+%/.test(await page.textContent('.tl-sub')), await page.textContent('.tl-sub'));
-  const t = await page.$$eval('.tl-t tbody tr', a => a.map(x => x.innerText.replace(/\s+/g, ' ')));
-  if (!t[0] || !/3\. 31 미정리 보완도면/.test(t[0])) { await page.keyboard.press('Escape'); await page.waitForSelector('.tl-ov', { state: 'detached' }); await go.nth(1).click(); await page.waitForSelector('.tl-t tbody tr'); }
   const t2 = await page.$$eval('.tl-t tbody tr', a => a.map(x => x.innerText.replace(/\s+/g, ' ')));
   rec(S, '최신순 9줄, 미정리 포함', t2.length === 9 && /3\. 31 미정리/.test(t2[0]) && /1\. 7 행정/.test(t2[8]), t2.length + ' / ' + t2[0]);
   rec(S, '여러 날 표시', t2.some(x => /1\. 12~13/.test(x)));
@@ -167,7 +167,7 @@ async function drawer(browser, size, edit) {
   await shot(page, 'grid_' + size);
   await page.goBack(); await page.waitForSelector('.tl-ov', { state: 'detached' });
   rec(S, '뒤로 = 창만 닫힘, 주소 그대로', await page.evaluate(() => location.hash) === hash && await go.count() === 2, await page.evaluate(() => location.hash));
-  await go.first().click(); await page.waitForSelector('.tl-tg .on');
+  await btn.click(); await page.waitForSelector('.tl-tg .on');
   rec(S, '고른 모양 기억', await page.textContent('.tl-tg .on') === '공정표');
   await page.click('.tl-x'); await page.waitForSelector('.tl-ov', { state: 'detached' });
   rec(S, '닫은 뒤 본문 스크롤 풀림', await page.evaluate(() => document.body.style.overflow) === '');
