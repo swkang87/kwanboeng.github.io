@@ -22,10 +22,11 @@ const LONG = '이사 준비와 관공서 서류 발급 및 자녀 학교 상담�
 const leaves = [L(1, 'u1', '2026-11-12', '2026-11-13', 2, '가족 행사 참석'), L(2, 'u1', '2026-09-11', '2026-09-11', 0.5, '', { start_time: '14:00', end_time: '18:00' }), L(3, 'u1', '2026-02-06', '2026-02-06', 1, '개인 사유'),
   L(4, 'u1', kd(0), kd(0), 1, '오늘'), L(5, 'u1', '2026-08-03', '2026-08-03', 1, '대기', { status: 'pending' }), L(6, 'u1', '2026-07-03', '2026-07-03', 1, LONG), L(7, 'u2', '2026-05-04', '2026-05-04', 1, '병원 진료')]
 for (let i = 0; i < 24; i++) leaves.push(L(20 + i, 'u3', `2026-${String(1 + (i >> 1)).padStart(2, '0')}-${i % 2 ? '20' : '06'}`, `2026-${String(1 + (i >> 1)).padStart(2, '0')}-${i % 2 ? '20' : '06'}`, 1, i % 5 ? '개인 사유' : LONG))
+for (let i = 0; i < 3; i++) leaves.push(L(60 + i, 'u4', `2026-0${i + 3}-10`, `2026-0${i + 3}-10`, 1, '개인 사유'))
 const users = [['u0', '가나회사', 'admin', '-'], ['u1', '홍길동', 'employee', '대리'], ['u2', '김관리', 'employee', '과장'], ['u3', '박많음', 'employee', '사원'], ['u4', '이팀장', 'manager', '이사']].map(([id, name, role, position]) => ({ id, name, role, position, team_id: 't1', total_days: 15, hire_date: '2021-03-02', join_date: '2021-03-02', leave_date: null, leave_eligible: true }))
 const nolog = new Set(['l3'])
 const item = (l) => ({ id: l.id, type: l.type, start: l.start_date, end: l.end_date, from: l.start_time, to: l.end_time, days: l.days, reason: l.reason || null, retro: l.is_retroactive, applied_at: l.created_at,
-  first: nolog.has(l.id) || l.id === 'l2' ? null : { name: '이팀장', position: '이사', role: 'manager', at: l.start_date + 'T01:40:00Z' }, final: nolog.has(l.id) ? null : { name: '가나회사', position: '-', role: 'admin', at: l.start_date + 'T05:03:00Z' } })
+  first: nolog.has(l.id) || l.id === 'l2' || l.user_id === 'u4' ? null : { name: '이팀장', position: '이사', role: 'manager', at: l.start_date + 'T01:40:00Z' }, final: nolog.has(l.id) ? null : { name: '가나회사', position: '-', role: 'admin', at: l.start_date + 'T05:03:00Z' } })
 const br = await pw.chromium.launch()
 let seal = null
 { const p = await br.newPage(); await p.setContent('<div style="width:300px;height:300px;border:12px solid #c22;color:#c22;font:bold 70px sans-serif;display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:#fff">시험</div>'); seal = await p.locator('div').screenshot(); await p.close() }
@@ -93,22 +94,30 @@ for (const width of [1500, 1024, 390].filter((w) => String(w) === PART)) {
   await p.waitForSelector('text=연차-2027-001 확인서를'); T(`${width} 가로 넘침 0`, await noX(p)); await p.screenshot({ path: `${OUT}/history_${width}.png` })
   if (width === 1500) {
     const f = OUT + '/single.pdf'; await d.saveAs(f); const t = txt(f)
-    T('한 건 PDF: 1쪽 · 내용', pages(f) === 1 && ['연차-2027-001', '홍길동', '2026. 11. 12.(목) ~ 2026. 11. 13.(금)', '가족 행사 참석', '이팀장 이사', '2026. 11. 12. 10:40', '관리자 계정', '2027. 01. 04.'].every((x) => t.includes(x)), t)
+    T('한 건 PDF: 1쪽 · 내용', pages(f) === 1 && ['연차-2027-001', '홍길동', '2026. 11. 12.(목) ~ 2026. 11. 13.(금)', '가족 행사 참석', '이팀장 이사', '2026. 11. 12. 10:40', '1차 승인', '관리부', '2027. 01. 04.'].every((x) => t.includes(x)) && !/입사일|2021|관리자 계정/.test(t), t)
     const y = await dl(p, btns(p, '한 해 모아서 발급')); await y.saveAs(OUT + '/year.pdf'); const yt = txt(OUT + '/year.pdf'), ys = await sums(p, s.certs[1])
-    T('모음 PDF: 합계 4.5일 · 4건 · 기재 없음 · 전산 결재기록 없음 · 오늘 건 빠짐', pages(OUT + '/year.pdf') === 1 && ['4.5일', '4건'].every((x) => ys.includes(x)) && yt.includes('기재 없음') && yt.includes('전산 결재기록 없음') && yt.includes('해당 없음') && !yt.includes('오늘'), yt)
+    T('모음 PDF: 합계 4.5일 · 4건 · 기재 없음 · 전산 결재기록 없음 · 오늘 건 빠짐', pages(OUT + '/year.pdf') === 1 && ['4.5일', '4건'].every((x) => ys.includes(x)) && yt.includes('기재 없음') && yt.includes('전산 결재기록 없음') && yt.includes('해당 없음') && yt.includes('관리부') && !/입사일|관리자 계정/.test(yt) && !yt.includes('오늘'), yt)
     const n = await dl(p, btns(p, '확인서').last()); await n.saveAs(OUT + '/nolog.pdf'); const nt = txt(OUT + '/nolog.pdf')
-    T('결재기록 없는 건: 이름 지어내지 않음', nt.includes('전산 결재기록 없음') && !nt.includes('관리자 계정') && !nt.includes('이팀장'), nt)
+    T('결재기록 없는 건: 이름 지어내지 않음', nt.includes('전산 결재기록 없음') && !nt.includes('관리부') && !nt.includes('이팀장'), nt)
   }
   T(`${width} 연차 기록에 쓰기 0 · 콘솔 오류 0`, !s.writes && !s.errs.length, s.errs); await s.ctx.close()
   const m = await open({ hash: '#admin_certs', width, me: 'u2', perms: { leave_cert: true } }), q = m.page
   await q.locator('#cert-user option').nth(1).waitFor({ state: 'attached' })
-  T(`${width} 관리팀: 쓴 연차가 있는 직원만 목록`, (await q.locator('#cert-user option').count()) === 4, await q.locator('#cert-user option').allInnerTexts())
+  T(`${width} 관리팀: 쓴 연차가 있는 직원만 목록`, (await q.locator('#cert-user option').count()) === 5, await q.locator('#cert-user option').allInnerTexts())
   await q.locator('#cert-user').selectOption('u3')
   T(`${width} 관리팀: 그 직원 24건`, (await btns(q, '확인서').count()) === 24, await btns(q, '확인서').count())
   const yy = await dl(q, btns(q, '한 해 모아서 발급')); await yy.saveAs(`${OUT}/long_${width}.pdf`)
   T(`${width} 24건 모음 PDF: 2쪽 이상 · 쪽 번호`, pages(`${OUT}/long_${width}.pdf`) >= 2 && /1\s*\/\s*3/.test(txt(`${OUT}/long_${width}.pdf`)) && (await sums(q, m.certs[0])).includes('24건'), pages(`${OUT}/long_${width}.pdf`))
   T(`${width} 관리팀 대상 = 고른 직원`, m.rpc[0].p_user === 'u3' && m.rpc[0].p_year === Y, m.rpc)
-  await q.waitForSelector('text=내려받았습니다'); T(`${width} 관리팀 가로 넘침 0`, await noX(q)); await q.screenshot({ path: `${OUT}/admin_${width}.png` }); T(`${width} 관리팀 콘솔 오류 0`, !m.errs.length, m.errs); await m.ctx.close()
+  await q.waitForSelector('text=내려받았습니다')
+  if (width === 1500) {   // 팀장 = 1차 승인 줄·칸 없음
+    await q.locator('#cert-user').selectOption('u4')
+    const l1 = await dl(q, btns(q, '확인서').first()); await l1.saveAs(OUT + '/lead_single.pdf'); const l1r = await sums(q, m.certs.at(-1)), l1t = txt(OUT + '/lead_single.pdf')
+    T('팀장 한 건: 1차 승인 줄 없음 · 최종 승인 관리부', !/1차 승인|해당 없음/.test(l1t) && /최종 승인\s+관리부/.test(l1t), l1t)
+    const l2 = await dl(q, btns(q, '한 해 모아서 발급')); await l2.saveAs(OUT + '/lead_year.pdf'); const l2r = await sums(q, m.certs.at(-1)), l2t = txt(OUT + '/lead_year.pdf')
+    T('팀장 모음: 1차 승인 칸 없음 · 관리부', !l2r.includes('1차 승인') && l2r.includes('최종 승인') && !l2t.includes('해당 없음') && l2t.includes('관리부') && !l1r.includes('입사일'), l2r)
+  }
+  T(`${width} 관리팀 가로 넘침 0`, await noX(q)); await q.screenshot({ path: `${OUT}/admin_${width}.png` }); T(`${width} 관리팀 콘솔 오류 0`, !m.errs.length, m.errs); await m.ctx.close()
 }
 if (PART === 'etc') { const s = await open({ hash: '#admin_certs', perms: {} }); await s.page.waitForTimeout(2500); T('권한 없는 직원: 확인서 발급 탭 없음', (await s.page.locator('#cert-user').count()) === 0 && !s.page.url().includes('admin_certs'), s.page.url()); await s.ctx.close()
   const n = await open({ hash: '#history', noSeal: true }); await dl(n.page, btns(n.page, '확인서').first()); T('직인 없는 회사: 도장 없이 + 안내', await n.page.waitForSelector('text=도장 없이').then(() => true)); await n.ctx.close()

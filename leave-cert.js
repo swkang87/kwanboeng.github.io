@@ -15,7 +15,7 @@
   var GRAY = 0.953;
   var DEF = {
     TITLE: '{종류} 사용 확인서', CLOSING: '위와 같이 {종류}를 사용하였음을 확인합니다.', SENDER: '{회사} 대표이사', NO_LABEL: '발급번호',
-    NO_REASON: '기재 없음', NO_RECORD: '전산 결재기록 없음', NO_FIRST: '해당 없음', ADMIN_NAME: '관리자 계정', FILE: '{종류}사용확인서_{이름}_{기간}'
+    NO_REASON: '기재 없음', NO_RECORD: '전산 결재기록 없음', NO_FIRST: '해당 없음', ADMIN_NAME: '관리자 계정', FINAL_NAME: '', FILE: '{종류}사용확인서_{이름}_{기간}'
   };
   var LIBS = [
     ['PDFLib', 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js', 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'],
@@ -42,6 +42,7 @@
   function num(n) { return String(Number(n)); }
   function person(p) { return [p.name, p.position].filter(Boolean).join(' '); }
   function approver(a, cfg) { return a.role === 'admin' && cfg.ADMIN_NAME ? cfg.ADMIN_NAME : person(a); }
+  function finalBy(a, cfg) { return cfg.FINAL_NAME || approver(a, cfg); }
   function timeOf(i) { return i.from && i.to ? i.from + '~' + i.to : ''; }
 
   /* ── 배치(pt, 위에서부터) ── */
@@ -92,9 +93,8 @@
     page();
     y = 112; mid(W / 2, y, fill(cfg.TITLE, { '종류': type }), 24, true, 5.3); y += 15;
     head('1. 사용자');
-    var a = 85, b = 115, d = R - L - a * 2 - b, p = c.person;
-    row_([{ t: '성명', w: a, h: 1 }, { t: p.name, w: b, a: 'l' }, { t: '소속', w: a, h: 1 }, { t: p.team || '-', w: d, a: 'l' }]);
-    row_([{ t: '직급', w: a, h: 1 }, { t: p.position || '-', w: b, a: 'l' }, { t: '입사일', w: a, h: 1 }, { t: dots(p.hired), w: d, a: 'l' }]);
+    var a = 85, h = 58, b = (R - L - a - h * 2) / 3, p = c.person;     // 입사일은 찍지 않는다(2026-12-31 승우 결정)
+    row_([{ t: '성명', w: a, h: 1 }, { t: p.name, w: b, a: 'l' }, { t: '소속', w: h, h: 1 }, { t: p.team || '-', w: b, a: 'l' }, { t: '직급', w: h, h: 1 }, { t: p.position || '-', w: b, a: 'l' }]);
 
     if (single) {
       var it = items[0], full = R - L, tm = timeOf(it);
@@ -113,13 +113,14 @@
         row_([{ t: '승인', w: k1 }, { t: cfg.NO_RECORD, w: k2 + k3 }]);
       } else {
         line(it.retro ? '신청(사후)' : '신청', person(p), it.applied_at);
-        if (it.first) line('1차 승인', approver(it.first, cfg), it.first.at); else line('1차 승인', cfg.NO_FIRST);
-        if (it.final) line('최종 승인', approver(it.final, cfg), it.final.at); else row_([{ t: '최종 승인', w: k1 }, { t: cfg.NO_RECORD, w: k2 + k3 }]);
+        if (it.first) line('1차 승인', approver(it.first, cfg), it.first.at);     // 1차 승인을 거치지 않은 건(팀장 등)은 줄을 두지 않는다
+        if (it.final) line('최종 승인', finalBy(it.final, cfg), it.final.at); else row_([{ t: '최종 승인', w: k1 }, { t: cfg.NO_RECORD, w: k2 + k3 }]);
       }
     } else {
-      var w = [118, 48, 0, 82, 92]; w[2] = R - L - w[0] - w[1] - w[3] - w[4];
-      var hd = function () { row_(['사용 기간', '일수', '사유', '1차 승인', '최종 승인'].map(function (t, i) { return { t: t, w: w[i], h: 1 }; })); };
-      var ap = function (q) { var s = kst(q.at); return approver(q, cfg) + '\n' + (s.slice(0, 4) === String(row.use_year) ? mdots(s) : dots(s)); };
+      var hasFirst = items.some(function (i) { return i.first; });         // 한 해 모두 1차 승인이 없으면(팀장 등) 칸을 두지 않는다
+      var w = [118, 48, 0, hasFirst ? 82 : 0, hasFirst ? 92 : 118]; w[2] = R - L - w[0] - w[1] - w[3] - w[4];
+      var hd = function () { row_(['사용 기간', '일수', '사유', '1차 승인', '최종 승인'].map(function (t, i) { return { t: t, w: w[i], h: 1 }; }).filter(function (q) { return q.w; })); };
+      var ap = function (q, who) { var s = kst(q.at); return who(q, cfg) + '\n' + (s.slice(0, 4) === String(row.use_year) ? mdots(s) : dots(s)); };
       head('2. 사용 내역 (' + row.use_year + '. 01. 01. ~ ' + row.use_year + '. 12. 31.)');
       hd();
       items.forEach(function (it) {
@@ -127,7 +128,10 @@
         var cells = [{ t: mdots(it.start) + (it.end !== it.start ? ' ~ ' + (cross ? dots(it.end) : mdots(it.end)) : '') + (timeOf(it) ? '\n' + timeOf(it) : ''), w: w[0] },
           { t: num(it.days) + '일', w: w[1] }, { t: it.reason || cfg.NO_REASON, w: w[2], a: 'l' }];
         if (!it.first && !it.final) cells.push({ t: cfg.NO_RECORD, w: w[3] + w[4] });
-        else cells.push({ t: it.first ? ap(it.first) : cfg.NO_FIRST, w: w[3] }, { t: it.final ? ap(it.final) : cfg.NO_RECORD, w: w[4] });
+        else {
+          if (hasFirst) cells.push({ t: it.first ? ap(it.first, approver) : cfg.NO_FIRST, w: w[3] });
+          cells.push({ t: it.final ? ap(it.final, finalBy) : cfg.NO_RECORD, w: w[4] });
+        }
         var r = prep(cells);
         if (need(r.height)) hd();
         draw(r);
