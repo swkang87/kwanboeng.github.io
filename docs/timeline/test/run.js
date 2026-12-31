@@ -54,7 +54,10 @@ function seed(me, o) {
     project_members: [], chat_messages: [], chat_reads: [], chat_mutes: [], chat_prefs: [], perms: {},
     weekly_reports: projects.map((p, i) => ({ id: 'w' + i, project_id: p.id, week_date: Y + '-01-05', progress: i ? 20 : 65, summary: '도면 작성 중' })),
     tl: { [P(1)]: { can_edit: !!o.edit, rows, raw } },
-    tlp: { [U(1)]: { [Y]: { first_year: Y - 1, rows: rows.filter(r => r.names.includes('정바다')).map(r => of(r, 1)).concat([of(row(20, '03-18', 'site', '관로 노선 현장 확인', ['정바다']), 2)]), raw: [of(raw[0], 1)] } } } };
+    tlp: { [U(1)]: { [Y]: { first_year: Y - 1, rows: rows.filter(r => r.names.includes('정바다')).map(r => of(r, 1)).concat([of(row(20, '03-18', 'site', '관로 노선 현장 확인', ['정바다']), 2)]),
+      away: [{ id: 's1', kind: 'out', date: Y + '-03-24', end: null, content: '○○시청 하천과' }, { id: 's2', kind: 'trip', date: Y + '-03-16', end: Y + '-03-17', content: '△△리 현장' },
+        { id: 's3', kind: 'out', date: Y + '-03-10', end: null, content: null }, { id: 'l1', kind: 'leave', date: Y + '-03-19', end: null, type: '연차', days: 0.5, from: '14:00', to: '18:00' },
+        { id: 'l2', kind: 'leave', date: Y + '-02-26', end: Y + '-02-27', type: '연차', days: 2, from: null, to: null }], raw: [of(raw[0], 1)] } } } };
 }
 const results = [];
 function rec(sc, step, ok, actual) { results.push({ sc, step, ok: !!ok, actual: actual === undefined ? '' : String(actual) }); }
@@ -180,7 +183,10 @@ async function person(browser, size) {
   await page.goto(BASE + 'timeline.html');
   await page.waitForSelector('.tl-t tbody tr', { timeout: 20000 });
   const n = () => page.locator('.tl-pg .tl-t tbody tr').count();
-  rec(S, '내 기록부터', await page.textContent('.tl-hd h2') === '정바다' && await n() === 7, await n());
+  rec(S, '내 기록부터', await page.textContent('.tl-hd h2') === '정바다' && await n() === 12, await n());
+  const txt = (await page.locator('.tl-pg .tl-t tbody tr').allTextContents()).join('|');
+  rec(S, '출장·외근·휴가', /3\. 16~17출장△△리 현장/.test(txt) && /3\. 24외근○○시청 하천과/.test(txt) && /3\. 10외근\(행선지 안 적음\)/.test(txt) && /3\. 19휴가반차 14:00~18:00/.test(txt) && /2\. 26~27휴가연차 2일/.test(txt), txt);
+  rec(S, '용역 목록에 빈 항목 없음', await page.locator('select[aria-label="용역"] option').count() === 3);
   rec(S, '가로 넘침 없음', await over(page, '.tl-pg') <= 0, await over(page, '.tl-pg'));
   await shot(page, 'person_' + size);
   if (size === 'pc') rec(S, '업무관리 메뉴에 있음', /직원 타임라인/.test(await page.textContent('.sys-side')));

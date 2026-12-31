@@ -12,6 +12,7 @@
   var PERSON_LABEL = CFG.PERSON_LABEL || '직원 타임라인';
   var KINDS = CFG.KINDS || [{ key: 'admin', label: '행정' }];
   var RAW = CFG.RAW_LABEL || '미정리';
+  var AWAY = CFG.AWAY_LABELS || { trip: '출장', out: '외근', leave: '휴가' };   // 직원 타임라인에만
   var RECHECK = CFG.RECHECK_LABEL || '다시 확인';
   var VIEW_KEY = ((global.APP_CONFIG && APP_CONFIG.SESSION_PREFIX) || 'app') + '_timeline_view';
 
@@ -23,9 +24,15 @@
     if (!r.end) return md(r.date);
     return md(r.date) + '~' + (r.end.slice(0, 7) === r.date.slice(0, 7) ? parseInt(r.end.slice(8, 10), 10) : md(r.end));
   }
+  // 출장·외근 = 행선지, 휴가 = 종류와 일수(하루가 안 되면 시각)
+  function awayText(x) {
+    if (x.kind !== 'leave') return x.content || '(행선지 안 적음)';
+    var d = Number(x.days), nm = x.type === '연차' && d === 0.5 ? '반차' : x.type === '연차' && d === 0.25 ? '반반차' : x.type;
+    return d < 1 ? nm + (x.from && x.to ? ' ' + x.from + '~' + x.to : '') : nm + ' ' + d + '일';
+  }
   // 정리된 줄 + 정리 전 글을 한 줄로(최신순)
   function merge(d) {
-    var a = (d.raw || []).map(function (x) { return Object.assign({ raw: true }, x); }).concat(d.rows || []);
+    var a = (d.raw || []).map(function (x) { return Object.assign({ raw: true }, x); }).concat(d.rows || [], (d.away || []).map(function (x) { return Object.assign({ away: true }, x, { content: awayText(x) }); }));
     return a.map(function (x, i) { return { x: x, i: i }; })
       .sort(function (p, q) { return p.x.date < q.x.date ? 1 : p.x.date > q.x.date ? -1 : p.i - q.i; }).map(function (o) { return o.x; });
   }
@@ -112,13 +119,13 @@
       h('tbody', null, list.map(function (r) {
         if (r.year) return h('tr', { key: 'y' + r.year, className: 'yr' }, h('td', { colSpan: 4 }, r.year + '년'));
         if (p.editId === r.id) return h('tr', { key: r.id }, h('td', { colSpan: 4, style: { padding: '8px 0' } }, p.editor(r)));
-        var kind = h('td', { key: 'k' }, r.raw ? RAW : kindLabel(r.kind));
+        var kind = h('td', { key: 'k' }, r.raw ? RAW : r.away ? (AWAY[r.kind] || r.kind) : kindLabel(r.kind));
         var body = h('td', { key: 'c', className: 'c' }, r.raw ? rawText(r) : r.content,
           r.check ? h('span', { className: 'tl-ck' }, RECHECK) : null,
           !r.raw && p.onEdit ? h('button', { className: 'tl-ed', onClick: function () { p.onEdit(r.id); } }, '고치기') : null);
         return h('tr', { key: r.id, className: r.raw ? 'raw' : null },
           h('td', { className: 'd' }, dateText(r)),
-          person ? h('td', null, h('button', { className: 'tl-lnk', style: { textAlign: 'left', whiteSpace: 'normal', color: 'inherit', textDecorationColor: '#aab1bc' },
+          person ? h('td', null, r.away ? null : h('button', { className: 'tl-lnk', style: { textAlign: 'left', whiteSpace: 'normal', color: 'inherit', textDecorationColor: '#aab1bc' },
             onClick: function () { p.onProject(r); } }, (r.no ? r.no + ' ' : '') + r.project)) : null,
           kind, body, person ? null : h('td', null, (r.names || []).join(', ')));
       })));
@@ -290,7 +297,7 @@
       }, function (x) { if (n === seq.current) setErr(Sysbar.describeError(x)); });
     }, [uid, year]);
     var all = data ? merge(data) : [], pjs = [], seen = {};
-    all.forEach(function (r) { if (!seen[r.project_id]) { seen[r.project_id] = 1; pjs.push({ id: r.project_id, t: (r.no ? r.no + ' ' : '') + r.project }); } });
+    all.forEach(function (r) { if (r.project_id && !seen[r.project_id]) { seen[r.project_id] = 1; pjs.push({ id: r.project_id, t: (r.no ? r.no + ' ' : '') + r.project }); } });
     pjs.sort(function (x, y) { return x.t < y.t ? -1 : 1; });
     var pf = seen[pid] ? pid : '';
     var list = pf ? all.filter(function (r) { return r.project_id === pf; }) : all;
