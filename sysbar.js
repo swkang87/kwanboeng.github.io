@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.9.1';
+  var APP_VERSION = '3.10.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -211,13 +211,13 @@
     worklog: [
       { key:'my_log',   label:'내 업무일지',   short:'내 일지', icon:'📝', svg:'pencil' },
       { key:'all_logs', label:'전체 업무일지', short:'전체',    icon:'👥', svg:'people' },
-      { key:'history',  label:'내 기록',       short:'기록',    icon:'📅', svg:'cal' },
+      { key:'history',  label:'내 기록',       short:'기록',    icon:'📅', svg:'cal', show:function() { return !worklogAuto(); } },   // 자동 기록부터는 「내 업무일지」에서 지난 달로
       { key:'supply',   label:'비품관리',      short:'비품',    icon:'🧾', svg:'box' },
       { key:'logs',     label:'작성이력',      short:'이력',    icon:'🗒️', svg:'list', show:function(c) { return c.can('worklog_history'); } },
       // 내 용역(2026-12-09) — 용역별 기여도 입력(contrib.html, 다른 화면). 내부 직원 전체(협력업체 제외). 이름 = config CONTRIB.MENU_LABEL
       { key:'contrib',  label:((global.APP_CONFIG && global.APP_CONFIG.CONTRIB && global.APP_CONFIG.CONTRIB.MENU_LABEL) || '내 용역'), short:'용역', icon:'🧮', svg:'chart',
         url:'contrib.html', show:function(c) { return !c.contractor; } },
-      // 타임라인(2026-12-31) — 직원별 · 날짜별 한 일(timeline.html, 다른 화면). 내부 직원 전체. 이름 = config TIMELINE.PERSON_LABEL
+      // 타임라인(2026-12-31) — 날짜별 한 일(직원별은 자동 업무일지로, timeline.html, 다른 화면). 내부 직원 전체. 이름 = config TIMELINE.PERSON_LABEL
       { key:'timeline', label:((global.APP_CONFIG && global.APP_CONFIG.TIMELINE && global.APP_CONFIG.TIMELINE.PERSON_LABEL) || '타임라인'), short:'타임라인', icon:'📒', svg:'list',
         url:'timeline.html', show:function(c) { return !c.contractor && !!(global.APP_CONFIG && global.APP_CONFIG.TIMELINE && global.APP_CONFIG.TIMELINE.ENABLED); } },
     ],
@@ -3919,6 +3919,12 @@
   // 'YYYY-MM-DD'(그 시각의 한국 날짜)
   function dtDate(v) { var p = dtParts(v); return p ? p.y + '-' + p.m + '-' + p.d : ''; }
 
+  // 업무일지가 자동 기록으로 바뀐 뒤인지 — config WORKLOG.AUTO_FROM(비우면 늘 false, 예전처럼 직접 쓰기)
+  function worklogAuto() {
+    var from = global.APP_CONFIG && global.APP_CONFIG.WORKLOG && global.APP_CONFIG.WORKLOG.AUTO_FROM;
+    return !!from && dtDate(new Date().toISOString()) >= from;
+  }
+
   // ── embed 모드 — ERP 셸(erp.html) 탭 안 화면 (2026-12-14, 셸 3.0.0) ──────────────────────
   //   셸과의 약속(postMessage, 같은 출처만 — 받는 쪽도 event.origin·event.source 확인). 보내는 글 = { kbErp:1, type, ... }
   //     탭 → 셸: loc{file, hash, title}(화면을 열었을 때·탭(해시)이 바뀔 때) · open{file, hash}(다른 시스템 화면으로 가는 링크를 가로챔)
@@ -3993,6 +3999,7 @@
     dtParts:             dtParts,
     dtText:              dtText,
     dtDate:              dtDate,
+    worklogAuto:         worklogAuto,
     authPolicy:          authPolicy,
     loginLocalFromInput: loginLocalFromInput,
     checkLoginId:        checkLoginId,

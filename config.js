@@ -246,13 +246,24 @@ var APP_CONFIG = {
     EXTERNAL_COLOR:       '#64748b',                      // PM 배지 색(직원 색이 없을 때 쓰는 회색 기본색)
   },
 
+  // ── 업무일지 자동 기록 (worklog-ui.js · worklog.html · admin-worklog.html, 2026-12-31) ──
+  //   AUTO_FROM = 이 날부터 직접 쓰지 않고, 다른 화면에 남은 기록이 사람·날짜별로 모인다. 비우면('') 예전처럼 직접 쓰는 업무일지.
+  //   그 전에 직접 쓴 일지는 지우지 않고 보기만 한다. 관리팀 = ADMIN_TEAM_NAME. DB = docs/worklog-auto/sql.
+  WORKLOG: {
+    AUTO_FROM: '2027-01-01',
+    TEAMS:     ['설계1팀', '설계2팀', '지반팀'],   // 「전체 업무일지」에 나오는 팀 · 초과근무를 입력하는 팀
+    LABELS:    { weekly: '주간보고', letter: '공문', doc: '서류', todo: '할 일', overtime: '초과근무', task: '업무', issue: '이슈' },
+    DOC_LABELS: { chaksu: '착수계', jungonggye: '준공계' },   // 키 = 서류 키(doc-defs.js)
+    OT_START:  '18:30',                          // 초과근무 시작 시각
+  },
+
   // ── 진행현황(용역별) · 타임라인(직원별 · 날짜별) (timeline-ui.js · timeline.html, 2026-12-31) ──
   //   직원은 「프로젝트 대화」에만 쓰고, 여기서는 그 글과 정리된 기록을 날짜순으로 본다. DB = docs/timeline/sql.
   //   KINDS 의 key 는 DB 저장값이라 바꾸지 말 것(이름 label 만 바꿈, 새 종류는 줄 추가).
   TIMELINE: {
     ENABLED:       true,
     PROJECT_LABEL: '진행현황',
-    PERSON_LABEL:  '타임라인',     // 업무관리 메뉴·화면 이름(직원별 · 날짜별 두 탭)
+    PERSON_LABEL:  '타임라인',     // 업무관리 메뉴·화면 이름(직원별 기록은 WORKLOG.AUTO_FROM 부터 업무일지에서, 여기는 날짜별)
     RAW_LABEL:     '미정리',      // 아직 정리 전인 대화 글
     RECHECK_LABEL: '다시 확인',   // 정리한 뒤 원래 글이 바뀐 줄
     AUTO_LABEL:    '자동',        // 날짜별에만 — 저절로 남는 소식(상태·계약·서류·주요공정 완료)

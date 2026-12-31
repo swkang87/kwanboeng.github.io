@@ -10,9 +10,11 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026123113"></script>
+<script src="sysbar.js?v=2026123114"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="timeline-ui.js?v=2026123104"></script>
+<script src="worklog-ui.js?v=2026123101"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <style>
@@ -434,7 +436,7 @@ const STATUS_CLS = { '완료': 'done-active', '진행중': 'prog-active', '보�
 const STATUS_BADGE = { '완료': 'vt-done', '진행중': 'vt-prog', '보류': 'vt-hold' };
 
 // ─── 업무일지 허용 팀 ───────────────────────────────────────────────────────
-const ALLOWED_TEAMS = ['설계1팀', '설계2팀', '지반팀'];
+const ALLOWED_TEAMS = (APP_CONFIG.WORKLOG && APP_CONFIG.WORKLOG.TEAMS) || [];
 const DAY_KR = ['일','월','화','수','목','금','토'];
 
 // ─── 수당 연동 이벤트 유형 (공정관리 project_events.type 기준) ───────────────
@@ -2159,6 +2161,7 @@ function App() {
     );
   }
 
+  const AUTO = Sysbar.worklogAuto();
   const canWrite = (user && user.role === 'admin') || ALLOWED_TEAMS.includes(userTeamName);
 
   return (
@@ -2181,9 +2184,10 @@ function App() {
       <TopNavBar view={view} setView={nv} user={user} onLogout={logout} canWrite={canWrite} />
       <div className="app-inner">
         <main className="main-content">
-          {view === VIEWS.MY_LOG   && <MyLogView user={user} canWrite={canWrite} />}
-          {view === VIEWS.ALL_LOGS && <AllLogsView user={user} />}
-          {view === VIEWS.HISTORY  && <MyHistoryView user={user} />}
+          {/* 자동 업무일지(config WORKLOG.AUTO_FROM 부터) = worklog-ui.js. 그 전 날짜에는 예전 화면 */}
+          {view === VIEWS.MY_LOG   && (AUTO ? <WorklogUI.MyPage sb={sb} user={user} canWrite={canWrite} /> : <MyLogView user={user} canWrite={canWrite} />)}
+          {view === VIEWS.ALL_LOGS && (AUTO ? <WorklogUI.TeamPage sb={sb} user={user} /> : <AllLogsView user={user} />)}
+          {view === VIEWS.HISTORY  && !AUTO && <MyHistoryView user={user} />}
           {view === VIEWS.SUPPLY   && <SupplyView user={user} />}
           {view === VIEWS.LOGS     && Sysbar.can('worklog_history') && <LogsView user={user} />}
         </main>

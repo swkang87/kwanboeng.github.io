@@ -10,10 +10,12 @@
 html, body, #app, button, input, textarea, select { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026123113"></script>
+<script src="sysbar.js?v=2026123114"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="timeline-ui.js?v=2026123104"></script>
+<script src="worklog-ui.js?v=2026123101"></script>
 <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js" integrity="sha384-AISI5AuDG6E8DeEiFMVB3rGQxhZt24OU0avMp+GMV64+tpnA3+Z6F5MT0f96iPva" crossorigin="anonymous"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -412,9 +414,11 @@ function FI({ label, field, form, set }) {
   );
 }
 
-function WorklogView({ user }) {
+// archive = 자동 업무일지 뒤에 지난 일지를 보기만 할 때(「전체 조회」만, lastDay 까지)
+function WorklogView({ user, archive, lastDay, onBack }) {
+  const MAXD = archive ? lastDay : TODAY();
   const { useCallback } = React;
-  const [tab, setTab]         = useState('my');
+  const [tab, setTab]         = useState(archive ? 'all' : 'my');
   const [allMode, setAllMode] = useState('day');
   // 내 업무일지
   const [date, setDate]       = useState(TODAY());
@@ -432,7 +436,7 @@ function WorklogView({ user }) {
   const [todoEditText, setTodoEditText] = useState('');
   const [todoSaving, setTodoSaving]     = useState(false);
   // 전체 조회
-  const [selDate, setSelDate]     = useState(TODAY());
+  const [selDate, setSelDate]     = useState(MAXD);
   const [allUsers, setAllUsers]   = useState([]);
   const [allLogs, setAllLogs]     = useState([]);
   const [allLoading, setAllLoading] = useState(false);
@@ -576,7 +580,7 @@ function WorklogView({ user }) {
     setAllLoading(true);
     sb.from('teams').select('id,name').then(function(tr) {
       const teams = tr.data || [];
-      const mgmt = teams.find(function(t) { return t.name === '관리팀'; });
+      const mgmt = teams.find(function(t) { return t.name === APP_CONFIG.ADMIN_TEAM_NAME; });
       sb.from('users').select('id,name,team_id').then(function(ur) {
         const filtered = (ur.data || []).filter(function(u) {
           return mgmt && u.team_id === mgmt.id;
@@ -634,7 +638,8 @@ function WorklogView({ user }) {
     if (allMode === 'day')        d.setDate(d.getDate() + dir);
     else if (allMode === 'week')  d.setDate(d.getDate() + dir * 7);
     else                          d.setMonth(d.getMonth() + dir);
-    setSelDate(localDateStr(d));
+    const nd = localDateStr(d);
+    setSelDate(archive && nd > MAXD ? MAXD : nd);
   }
   function allRangeLabel() {
     if (allMode === 'day')  return fmtDateKo(selDate) + ' (' + DAY_KO[new Date(selDate+'T00:00:00').getDay()] + ')';
@@ -647,10 +652,11 @@ function WorklogView({ user }) {
   return (
     <div className="page">
       <div className="ph">
-        <div className="pt">📝 관리팀 업무일지</div>
-        <div className="ps">관리팀 전용 업무 기록</div>
+        <div className="pt">{archive ? lastDay.slice(0, 4) + "년 " : "📝 "}{APP_CONFIG.ADMIN_TEAM_NAME} 업무일지</div>
+        <div className="ps">{archive ? "직접 쓴 업무일지입니다. 보기만 할 수 있습니다." : APP_CONFIG.ADMIN_TEAM_NAME + " 전용 업무 기록"}</div>
+        {archive && <button className="btn btn-s" style={{marginTop:10}} onClick={onBack}>지금 업무일지로</button>}
       </div>
-      <div className="itabs">
+      <div className="itabs" style={archive ? {display:"none"} : null}>
         <button className={tab === 'my' ? 'itab active' : 'itab'} onClick={function() { changeTab('my'); }}>내 업무일지</button>
         <button className={tab === 'all' ? 'itab active' : 'itab'} onClick={function() { changeTab('all'); }}>전체 조회</button>
       </div>
@@ -837,7 +843,7 @@ function WorklogView({ user }) {
 
           {/* 날짜 네비 */}
           <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16,flexWrap:'wrap',gap:8}}>
-            <span style={{fontSize:14,fontWeight:800,color:'#1e293b'}}>👥 관리팀 전체 · {allRangeLabel()}</span>
+            <span style={{fontSize:14,fontWeight:800,color:'#1e293b'}}>👥 {APP_CONFIG.ADMIN_TEAM_NAME} 전체 · {allRangeLabel()}</span>
             <div className="wl-date-nav">
               <button className="wl-date-btn" onClick={function(){shiftAllDate(-1);}}>◀</button>
               {allMode === 'week' ? (function(){
@@ -854,13 +860,13 @@ function WorklogView({ user }) {
                   </span>
                 );
               })() : allMode === 'day' ? (
-                <input type="date" className="fi" value={selDate} max={TODAY()}
+                <input type="date" className="fi" value={selDate} max={MAXD}
                   onChange={function(e){setSelDate(e.target.value);}}
                   style={{width:'auto',maxWidth:140}} />
               ) : null}
-              {allMode !== 'month' && <MiniCalendar value={selDate} maxDate={TODAY()} onChange={setSelDate} />}
+              {allMode !== 'month' && <MiniCalendar value={selDate} maxDate={MAXD} onChange={setSelDate} />}
               <button className="wl-date-btn" onClick={function(){shiftAllDate(1);}}>▶</button>
-              <button className="wl-today-btn" onClick={function(){setSelDate(TODAY());}}>오늘</button>
+              <button className="wl-today-btn" onClick={function(){setSelDate(MAXD);}}>{archive ? "마지막 날" : "오늘"}</button>
             </div>
           </div>
 
@@ -1088,7 +1094,13 @@ const SysBar = Sysbar.createComponent(React);
 
 
 const CURRENT_PAGE = 'wl';
-const PageView = WorklogView;
+// config WORKLOG.AUTO_FROM 부터 = 자동 업무일지(worklog-ui.js), 그 전에 직접 쓴 일지는 「…년 업무일지 보기」. 그 전 날짜에는 예전 화면 그대로
+function PageView({ user }) {
+  const [old, setOld] = useState(false);
+  if (!Sysbar.worklogAuto()) return <WorklogView user={user} />;
+  if (old) return <WorklogView user={user} archive={true} lastDay={TimelineUI.util.addDay(APP_CONFIG.WORKLOG.AUTO_FROM, -1)} onBack={function() { setOld(false); }} />;
+  return <WorklogUI.AdminPage sb={sb} user={user} onArchive={function() { setOld(true); }} />;
+}
 
 // ── 관리포털 페이지 정의 (네비게이션) ──────────────────────────────────────
 // 각 페이지 파일은 상단에서 CURRENT_PAGE 를 지정한다.

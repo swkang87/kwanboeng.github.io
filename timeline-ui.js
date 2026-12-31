@@ -367,14 +367,14 @@
     for (i = 1; i <= last; i++) cells.push(ym + '-' + (i < 10 ? '0' + i : i));
     while (cells.length) weeks.push(cells.splice(0, 7));
     return h('div', { className: 'tl-cal' },
-      h('div', { className: 'h' }, h('button', { 'aria-label': '이전 달', onClick: function () { p.onMonth(addMonth(ym, -1)); } }, '‹'),
+      h('div', { className: 'h' }, h('button', { 'aria-label': '이전 달', disabled: !!p.min && ym <= p.min.slice(0, 7), onClick: function () { p.onMonth(addMonth(ym, -1)); } }, '‹'),
         h('span', { 'aria-live': 'polite' }, +ym.slice(0, 4) + '년 ' + +ym.slice(5) + '월'),
         h('button', { 'aria-label': '다음 달', disabled: ym >= now.slice(0, 7), onClick: function () { p.onMonth(addMonth(ym, 1)); } }, '›')),
       h('table', null, h('thead', null, h('tr', null, '일월화수목금토'.split('').map(function (x) { return h('th', { key: x, className: x === '일' ? 'sun' : null }, x); }))),
         h('tbody', null, weeks.map(function (w, wi) { return h('tr', { key: wi }, [0, 1, 2, 3, 4, 5, 6].map(function (k) {
           var d = w[k]; if (!d) return h('td', { key: k });
           var n = p.items ? p.items.filter(function (x) { return onDay(x, d); }).length : 0;
-          return h('td', { key: k }, h('button', { className: (d === p.day ? 'on ' : '') + (k === 0 ? 'sun ' : '') + (d === now ? 'tod' : ''), disabled: d > now, 'aria-pressed': d === p.day,
+          return h('td', { key: k }, h('button', { className: (d === p.day ? 'on ' : '') + (k === 0 ? 'sun ' : '') + (d === now ? 'tod' : ''), disabled: d > now || (!!p.min && d < p.min), 'aria-pressed': d === p.day,
             'aria-label': md(d) + (n ? ' 기록 ' + n + '건' : ''), onClick: function () { p.onDay(d); } }, +d.slice(8), h('i', null, n || '')));
         })); }))));
   }
@@ -430,9 +430,10 @@
   }
 
   // 주소: 없음 = 직원별, #day = 오늘, #day/YYYY-MM-DD = 그날(새로고침·앱 탭 복원 때 그대로)
+  //   업무일지가 자동 기록이 된 뒤(Sysbar.worklogAuto)에는 직원별이 업무일지로 가고 날짜별만 남는다 — 주소 없음 = 오늘
   function readHash() {
     var x = /^day(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(Sysbar.hashTab()), now = today();
-    if (!x) return null;
+    if (!x) return Sysbar.worklogAuto() ? now : null;
     return x[1] && !isNaN(dayMs(x[1])) && ymd(dayMs(x[1])) === x[1] && x[1] <= now ? x[1] : now;
   }
   function Page(p) {
@@ -448,11 +449,12 @@
       try { history.replaceState(history.state, '', d ? '#day/' + d : location.pathname + location.search); } catch (e) {}
     }
     return h('div', { className: 'tl tl-pg' },
-      h('div', { className: 'tl-tabs', role: 'tablist' }, [['직원별', !day, function () { go(null); }], ['날짜별', !!day, function () { if (!day) go(kept.current || today()); }]].map(function (t) {
+      Sysbar.worklogAuto() ? null : h('div', { className: 'tl-tabs', role: 'tablist' }, [['직원별', !day, function () { go(null); }], ['날짜별', !!day, function () { if (!day) go(kept.current || today()); }]].map(function (t) {
         return h('button', { key: t[0], role: 'tab', 'aria-selected': t[1], className: t[1] ? 'on' : '', onClick: t[2] }, t[0]);
       })),
       day ? h(DayPage, { sb: p.sb, day: day, onDay: go }) : h(PersonPage, p));
   }
 
-  global.TimelineUI = { enabled: enabled, label: LABEL, personLabel: PERSON_LABEL, open: open, css: css, Page: Page };
+  global.TimelineUI = { enabled: enabled, label: LABEL, personLabel: PERSON_LABEL, open: open, css: css, Page: Page,
+    util: { AWAY: AWAY, RAW: RAW, RECHECK: RECHECK, kindLabel: kindLabel, awayText: awayText, rawText: rawText, md: md, dateText: dateText, addDay: addDay, addMonth: addMonth, dow: dow, today: today, onDay: onDay, Calendar: Calendar } };   // worklog-ui.js 가 씀
 })(window);
