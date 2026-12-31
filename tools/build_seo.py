@@ -158,7 +158,10 @@ def json_ld_script(obj):
 
 
 def area_served(profile):
-    return [{"@type": "AdministrativeArea", "name": a} for a in profile["areaServed"]]
+    areas = [{"@type": "AdministrativeArea", "name": a} for a in profile["areaServed"]]
+    if profile.get("areaServedCountry"):
+        areas.append({"@type": "Country", "name": profile["areaServedCountry"]})
+    return areas
 
 
 def org_node(profile):
@@ -276,7 +279,7 @@ def service_node(profile, page):
 
 
 def sub_service_nodes(profile, page):
-    """페이지 서비스 중 수행 지역이 다른 것(예: 지하안전평가 = 전국). site-profile.json subServices."""
+    """페이지 서비스 중 따로 드러낼 것(예: 지하안전평가와 다른 이름들). site-profile.json subServices."""
     base = profile["site"]["baseUrl"]
     url = page_url(base, page["path"])
     nodes = []
@@ -955,10 +958,11 @@ def build_llms(profile):
         lines.append("- 주차: %s" % ct["parking"])
     lines.append("")
     lines.append("## 서비스 지역")
-    lines.append(", ".join(profile["areaServed"]))
+    lines.append("%s를 중심으로 전국의 민간 및 공공사업을 수행합니다." % ", ".join(profile["areaServed"])
+                 if profile.get("areaServedCountry") else ", ".join(profile["areaServed"]))
     for p in existing_service_pages(profile):
         for s in p.get("subServices") or []:
-            lines.append("- %s(%s)는 전국에서 수행합니다." % (s["name"], ", ".join(s["alternateName"])))
+            lines.append("- %s의 다른 이름: %s" % (s["name"], ", ".join(s["alternateName"])))
     lines.append("")
     lines.append("## 서비스")
     for p in existing_service_pages(profile):
