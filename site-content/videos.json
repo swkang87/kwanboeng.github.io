@@ -271,6 +271,66 @@
       }
     },
     {
+      "id": "ground-1",
+      "topic": "geo",
+      "series": "지반보강 1편",
+      "title": "땅도 보강이 필요할 때",
+      "subject": "지반보강이 필요한 이유",
+      "description": "탑이 기운 건 탑 탓이 아니라 밑의 땅이 물러서입니다. 땅이 주저앉고, 가라앉고, 미끄러지는 세 가지 경우를 살펴봅니다.",
+      "duration": "1:05",
+      "file": "/videos/file/ground-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "ground-2",
+      "topic": "geo",
+      "series": "지반보강 2편",
+      "title": "무른 땅 단단하게 만들기",
+      "subject": "연약지반을 개량하는 방법",
+      "description": "흙을 바꾸고, 물을 짜내고, 다지고, 섞습니다. 물길을 촘촘히 내면 땅이 왜 빨리 단단해지는지도 알아봅니다.",
+      "duration": "1:12",
+      "file": "/videos/file/ground-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "ground-3",
+      "topic": "geo",
+      "series": "지반보강 3편",
+      "title": "이미 지은 건물 밑 보강하기",
+      "subject": "마이크로파일과 주입 공법",
+      "description": "건물이 서 있어 큰 장비가 못 들어갈 때는 어떻게 할까요? 가는 말뚝으로 받치고 땅에 주사를 놓는 방법을 보여 드립니다.",
+      "duration": "1:09",
+      "file": "/videos/file/ground-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "ground-4",
+      "topic": "geo",
+      "series": "지반보강 4편",
+      "title": "비탈 붙잡기",
+      "subject": "비탈면 안전율과 앵커, 네일",
+      "description": "비탈 속에서는 늘 줄다리기가 벌어집니다. 물을 빼고, 앵커와 네일로 붙잡고, 몇 개가 필요한지 세어 봅니다.",
+      "duration": "1:10",
+      "file": "/videos/file/ground-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "ground-5",
+      "topic": "geo",
+      "series": "지반보강 5편",
+      "title": "보강은 몇 개나 해야 할까",
+      "subject": "숫자로 하는 보강설계",
+      "description": "40톤을 받치는 기둥을 예로 들어, 기초를 넓힐지 말뚝을 박을지, 말뚝은 몇 개인지 차근차근 계산합니다.",
+      "duration": "1:06",
+      "file": "/videos/file/ground-5.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
       "id": "development-permit",
       "topic": "permit",
       "series": "개발행위허가",
