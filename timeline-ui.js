@@ -1,7 +1,7 @@
-/* timeline-ui.js — 용역 「진행현황」 · 「직원 타임라인」 화면 부품 (전역 TimelineUI, Babel 없이 React.createElement)
+/* timeline-ui.js — 용역 「진행현황」 · 「타임라인」 화면 부품 (전역 TimelineUI, Babel 없이 React.createElement)
  *   TimelineUI.open(sb, project)  용역 하나의 진행현황 창(PC 오른쪽 창 · 휴대폰 전체 화면). project = { id, name, mgmt_no, sub }
- *   TimelineUI.PersonPage         직원 타임라인(timeline.html)
- * 자료 = DB 함수 timeline_project · timeline_person · timeline_staff · timeline_update (docs/timeline/sql).
+ *   TimelineUI.Page               타임라인(timeline.html) — 직원별 · 날짜별 탭
+ * 자료 = DB 함수 timeline_project · timeline_person · timeline_month · timeline_staff · timeline_update (docs/timeline/sql).
  * 직원이 쓰는 곳은 「프로젝트 대화」뿐 — 여기는 보는 화면(정리된 줄만 PM·관리팀이 고침). 이름·종류 = config TIMELINE.
  * 이 파일을 고치면 부르는 HTML 의 ?v= 도 올릴 것.
  */
@@ -9,10 +9,11 @@
   'use strict';
   var CFG = (global.APP_CONFIG && global.APP_CONFIG.TIMELINE) || {};
   var LABEL = CFG.PROJECT_LABEL || '진행현황';
-  var PERSON_LABEL = CFG.PERSON_LABEL || '직원 타임라인';
+  var PERSON_LABEL = CFG.PERSON_LABEL || '타임라인';
+  var AUTO = CFG.AUTO_LABEL || '자동';
   var KINDS = CFG.KINDS || [{ key: 'admin', label: '행정' }];
   var RAW = CFG.RAW_LABEL || '미정리';
-  var AWAY = CFG.AWAY_LABELS || { trip: '출장', out: '외근', leave: '휴가' };   // 직원 타임라인에만
+  var AWAY = CFG.AWAY_LABELS || { trip: '출장', out: '외근', leave: '휴가' };   // 타임라인에만
   var RECHECK = CFG.RECHECK_LABEL || '다시 확인';
   var VIEW_KEY = ((global.APP_CONFIG && APP_CONFIG.SESSION_PREFIX) || 'app') + '_timeline_view';
 
@@ -92,6 +93,24 @@
     + 'html.sys-m .tl-x{width:44px;height:44px;margin-top:-8px;}html.sys-m .tl-tg button{min-height:40px;}html.sys-m .tl-b{min-height:44px;}'
     + 'html.sys-m .tl-t th,html.sys-m .tl-t td{padding:8px 5px;}html.sys-m .tl-go{font-size:13px;padding:6px 0;}'
     + 'html.sys-m .tl-f input,html.sys-m .tl-f select,html.sys-m .tl-f textarea,html.sys-m .tl-sel{font-size:16px;}'
+    + '.tl-tabs{display:flex;gap:22px;margin:0 24px;padding-top:14px;border-bottom:1px solid #c5cad2;}'
+    + '.tl-tabs button{border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;font:inherit;font-size:15px;color:#5b6472;padding:6px 2px 9px;cursor:pointer;}'
+    + '.tl-tabs button.on{color:#1a1d24;font-weight:700;border-bottom-color:#1a1d24;}'
+    + '.tl-day{display:grid;grid-template-columns:232px minmax(0,1fr);gap:26px;align-items:start;padding:18px 24px 32px;}'
+    + '.tl-dn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}.tl-dn h2{font-size:20px;font-weight:800;margin:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums;}'
+    + '.tl-n{font:inherit;font-size:13px;border:1px solid #aab1bc;border-radius:3px;background:#fff;color:#1a1d24;padding:5px 11px;cursor:pointer;white-space:nowrap;}.tl-n:disabled{opacity:.4;cursor:default;}'
+    + '.tl-dc{color:#5b6472;font-size:13px;margin:6px 0 12px;}.tl-w{color:#5b6472;font-size:12px;margin-left:6px;white-space:nowrap;}'
+    + '.tl-cal .h{display:flex;justify-content:space-between;align-items:center;font-weight:700;padding-bottom:6px;}'
+    + '.tl-cal .h button{border:0;background:none;font:inherit;font-size:18px;line-height:1;width:32px;height:32px;color:#1a1d24;cursor:pointer;}.tl-cal button:disabled{opacity:.35;cursor:default;}'
+    + '.tl-cal table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;}.tl-cal th{font-weight:400;font-size:12px;color:#5b6472;padding:4px 0;border-top:1px solid #dcdfe4;}'
+    + '.tl-cal td{padding:0;border-top:1px solid #dcdfe4;}.tl-cal td button{display:block;width:100%;height:40px;border:0;background:none;font:inherit;font-size:13px;line-height:1.25;color:#1a1d24;padding:3px 0;cursor:pointer;font-variant-numeric:tabular-nums;}'
+    + '.tl-cal td button:hover:enabled{background:#f2f3f5;}.tl-cal i{display:block;font-style:normal;font-size:11px;min-height:14px;color:#5b6472;}'
+    + '.tl-cal .sun{color:#b42318;}.tl-cal td .tod{font-weight:800;text-decoration:underline;text-underline-offset:2px;}.tl-cal td button.on,.tl-cal td button.on:hover{background:#1a1d24;color:#fff;}.tl-cal .on i{color:#fff;}'
+    + '.tl-ml{border-top:2px solid #1a1d24;}.tl-mr{display:grid;grid-template-columns:52px minmax(0,1fr);border-bottom:1px solid #dcdfe4;padding:10px 0;}.tl-mr b{font-size:13px;}.tl-mr .c{white-space:pre-wrap;overflow-wrap:anywhere;}'
+    + '.tl-mr .s{font-size:13px;color:#5b6472;margin-top:2px;}.tl-mr.raw b,.tl-mr.raw .c{color:#8a4b00;}.tl-mr .tl-lnk{text-align:left;white-space:normal;color:inherit;text-decoration-color:#aab1bc;padding:2px 0;}'
+    + 'html.sys-m .tl-tabs{margin:0 14px;padding-top:6px;}html.sys-m .tl-tabs button{min-height:44px;}html.sys-m .tl-day{display:block;padding:12px 14px calc(28px + env(safe-area-inset-bottom));}'
+    + 'html.sys-m .tl-dn{flex-wrap:nowrap;justify-content:space-between;gap:6px;}html.sys-m .tl-dn h2{font-size:17px;margin:0;}html.sys-m .tl-n{min-height:44px;min-width:44px;}html.sys-m .tl-cal{margin:12px 0 4px;}'
+    + 'html.sys-m .tl-cal td button{height:46px;font-size:15px;}html.sys-m .tl-cal .h button{width:44px;height:44px;}'
     + '@media print{.tl-ov,.tl-go{display:none!important;}}';
   function css() {
     if (document.getElementById('tl-css')) return;
@@ -107,7 +126,7 @@
     return out;
   }
 
-  // 대장형. person = 직원 타임라인(담당 대신 용역 칸)
+  // 대장형. person = 직원별(담당 대신 용역 칸)
   function Ledger(p) {
     var h = React.createElement, m = Sysbar.isMobile(), person = p.person;
     var list = p.years === false ? p.list : withYears(p.list);
@@ -280,7 +299,6 @@
     var e = React.useState(null), data = e[0], setData = e[1];
     var f = React.useState(''), err = f[0], setErr = f[1];
     var seq = React.useRef(0);
-    React.useEffect(css, []);
     React.useEffect(function () {
       p.sb.rpc('timeline_staff').then(function (r) {
         if (r.error || !r.data) return;
@@ -304,7 +322,7 @@
     var years = [], y0 = Math.min((data && data.first_year) || thisYear, year, thisYear);
     for (var y = thisYear; y >= y0; y--) years.push(y);
     var name = (staff.filter(function (s) { return s.id === uid; })[0] || {}).name || '';
-    return h('div', { className: 'tl tl-pg' },
+    return h('div', null,
       h('div', { className: 'tl-hd' }, h('div', null, h('h2', null, name), h('div', { className: 'tl-sub' }, year + '년' + (data ? ' · 기록 ' + list.length + '건' : '')))),
       h('div', { className: 'tl-bar' },
         h('select', { className: 'tl-sel', 'aria-label': '직원', value: uid, onChange: function (ev) { setUid(ev.target.value); setPid(''); } },
@@ -320,5 +338,121 @@
           : h(Ledger, { list: list, person: true, years: false, onProject: function (r) { open(p.sb, { id: r.project_id, name: r.project, mgmt_no: r.no }); } })));
   }
 
-  global.TimelineUI = { enabled: enabled, label: LABEL, personLabel: PERSON_LABEL, open: open, css: css, PersonPage: PersonPage };
+  // ── 날짜별: 하루를 고르면 그날 회사 전체에서 있었던 일. 한 달치를 한 번에 받아 달력 숫자와 목록을 같은 자료로 만든다
+  function ymd(t) { return new Date(t).toISOString().slice(0, 10); }
+  function dayMs(d) { return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); }
+  function addDay(d, n) { return ymd(dayMs(d) + n * 864e5); }
+  function addMonth(m, n) { return ymd(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).slice(0, 7); }
+  function dow(d) { return new Date(dayMs(d)).getUTCDay(); }
+  function today() { return Sysbar.dtDate(new Date().toISOString()); }
+  // 여러 날 휴가의 토·일은 쉬는 날이라 뺀다(연차 달력과 같은 규칙)
+  function onDay(x, d) { return x.date <= d && d <= (x.end || x.date) && !(x.kind === 'leave' && x.end && (dow(d) === 0 || dow(d) === 6)); }
+  // 용역끼리 모으고(번호 없는 용역은 뒤), 정리된 줄 → 자동 → 정리 전 글. 출장·외근·휴가는 맨 아래
+  function dayItems(data) {
+    var a = [];
+    [['rows', {}], ['sys', { sys: true }], ['raw', { raw: true }]].forEach(function (g, gi) {
+      (data[g[0]] || []).forEach(function (x) { a.push({ s: (x.no || '~') + ' ' + x.project + ' ' + x.project_id + ' ' + gi, i: a.length, x: Object.assign({}, x, g[1]) }); });
+    });
+    a.sort(function (p, q) { return p.s < q.s ? -1 : p.s > q.s ? 1 : p.i - q.i; });
+    var o = { trip: 0, out: 1, leave: 2 };
+    var w = (data.away || []).map(function (x, i) { return { i: i, x: Object.assign({}, x, { away: true, content: awayText(x) }) }; })
+      .sort(function (p, q) { return (o[p.x.kind] - o[q.x.kind]) || (p.i - q.i); });
+    return a.concat(w).map(function (v) { return v.x; });
+  }
+
+  function Calendar(p) {
+    var h = React.createElement, ym = p.ym, first = ym + '-01', now = today(), last = +addDay(addMonth(ym, 1) + '-01', -1).slice(8);
+    var cells = [], weeks = [], i;
+    for (i = 0; i < dow(first); i++) cells.push(null);
+    for (i = 1; i <= last; i++) cells.push(ym + '-' + (i < 10 ? '0' + i : i));
+    while (cells.length) weeks.push(cells.splice(0, 7));
+    return h('div', { className: 'tl-cal' },
+      h('div', { className: 'h' }, h('button', { 'aria-label': '이전 달', onClick: function () { p.onMonth(addMonth(ym, -1)); } }, '‹'),
+        h('span', { 'aria-live': 'polite' }, +ym.slice(0, 4) + '년 ' + +ym.slice(5) + '월'),
+        h('button', { 'aria-label': '다음 달', disabled: ym >= now.slice(0, 7), onClick: function () { p.onMonth(addMonth(ym, 1)); } }, '›')),
+      h('table', null, h('thead', null, h('tr', null, '일월화수목금토'.split('').map(function (x) { return h('th', { key: x, className: x === '일' ? 'sun' : null }, x); }))),
+        h('tbody', null, weeks.map(function (w, wi) { return h('tr', { key: wi }, [0, 1, 2, 3, 4, 5, 6].map(function (k) {
+          var d = w[k]; if (!d) return h('td', { key: k });
+          var n = p.items ? p.items.filter(function (x) { return onDay(x, d); }).length : 0;
+          return h('td', { key: k }, h('button', { className: (d === p.day ? 'on ' : '') + (k === 0 ? 'sun ' : '') + (d === now ? 'tod' : ''), disabled: d > now, 'aria-pressed': d === p.day,
+            'aria-label': md(d) + (n ? ' 기록 ' + n + '건' : ''), onClick: function () { p.onDay(d); } }, +d.slice(8), h('i', null, n || '')));
+        })); }))));
+  }
+
+  function DayPage(p) {
+    var h = React.createElement, m = Sysbar.isMobile(), day = p.day, now = today();
+    var a = React.useState(day.slice(0, 7)), ym = a[0], setYm = a[1];
+    var b = React.useState({}), cache = b[0], setCache = b[1];   // 달 → 줄 목록 | { err }
+    var c = React.useState(false), calOpen = c[0], setCalOpen = c[1];
+    var asked = React.useRef({});
+    React.useEffect(function () { setYm(day.slice(0, 7)); }, [day]);
+    function load(k) {
+      if (asked.current[k]) return;
+      asked.current[k] = true;
+      function put(v) { setCache(function (o) { var n = Object.assign({}, o); n[k] = v; return n; }); if (v && v.err) asked.current[k] = false; }
+      put(null);
+      p.sb.rpc('timeline_month', { p_month: k + '-01' }).then(function (r) { put(r.error ? { err: Sysbar.describeError(r.error) } : dayItems(r.data || {})); },
+        function (x) { put({ err: Sysbar.describeError(x) }); });
+    }
+    React.useEffect(function () { load(day.slice(0, 7)); load(ym); }, [day, ym]);
+    var cur = cache[day.slice(0, 7)], err = cur && cur.err, list = cur && !err ? cur.filter(function (x) { return onDay(x, day); }) : null;
+    var calItems = cache[ym] && !cache[ym].err ? cache[ym] : null;
+    function go(d) { setCalOpen(false); p.onDay(d); }
+    var cal = h(Calendar, { ym: ym, day: day, items: calItems, onMonth: setYm, onDay: go });
+    function kind(r) { return r.sys ? AUTO : r.raw ? RAW : r.away ? (AWAY[r.kind] || r.kind) : kindLabel(r.kind); }
+    function pj(r) { return r.project_id ? h('button', { className: 'tl-lnk', style: { textAlign: 'left', whiteSpace: 'normal', color: 'inherit', textDecorationColor: '#aab1bc' },
+      onClick: function () { open(p.sb, { id: r.project_id, name: r.project, mgmt_no: r.no }); } }, (r.no ? r.no + ' ' : '') + r.project) : null; }
+    function text(r) { return [r.raw ? rawText(r) : r.content, r.end ? h('span', { key: 'w', className: 'tl-w' }, dateText(r)) : null, r.check ? h('span', { key: 'c', className: 'tl-ck' }, RECHECK) : null]; }
+    function who(r) { return (r.names || []).filter(Boolean).join(', '); }
+    var body;
+    if (err) body = h('div', { className: 'tl-er', role: 'alert' }, err, ' ', h('button', { className: 'tl-lnk', onClick: function () { load(day.slice(0, 7)); } }, '다시 불러오기'));
+    else if (!list) body = h('div', { className: 'tl-em' }, '불러오는 중…');
+    else if (!list.length) body = h('div', { className: 'tl-em' }, '이날은 기록이 없어요.');
+    else if (m) body = h('div', { className: 'tl-ml' }, list.map(function (r) {
+      return h('div', { key: kind(r) + r.id + who(r), className: 'tl-mr' + (r.raw ? ' raw' : '') }, h('b', null, kind(r)),
+        h('div', null, h('div', { className: 'c' }, text(r)), r.project_id ? h('div', { className: 's' }, pj(r)) : null, who(r) ? h('div', { className: 's' }, who(r)) : null));
+    }));
+    else body = h('table', { className: 'tl-t' },
+      h('colgroup', null, [230, 66, null, 120].map(function (w, i) { return h('col', { key: i, style: w ? { width: w } : null }); })),
+      h('thead', null, h('tr', null, ['용역', '구분', '내용', '담당'].map(function (x) { return h('th', { key: x }, x); }))),
+      h('tbody', null, list.map(function (r) {
+        return h('tr', { key: kind(r) + r.id + who(r), className: r.raw ? 'raw' : null }, h('td', null, pj(r)), h('td', null, kind(r)), h('td', { className: 'c' }, text(r)), h('td', null, who(r)));
+      })));
+    var todayBtn = h('button', { className: 'tl-n', disabled: day === now, onClick: function () { setYm(now.slice(0, 7)); go(now); } }, '오늘');
+    return h('div', { className: 'tl-day' }, m ? null : cal, h('div', null,
+      h('div', { className: 'tl-dn' },
+        h('button', { className: 'tl-n', 'aria-label': '전날', onClick: function () { go(addDay(day, -1)); } }, m ? '‹' : '‹ 전날'),
+        h('h2', null, +day.slice(0, 4) + '. ' + md(day) + ' (' + '일월화수목금토'.charAt(dow(day)) + ')'),
+        h('button', { className: 'tl-n', 'aria-label': '다음날', disabled: day >= now, onClick: function () { go(addDay(day, 1)); } }, m ? '›' : '다음날 ›'),
+        m ? h('button', { className: 'tl-n', 'aria-expanded': calOpen, onClick: function () { setYm(day.slice(0, 7)); setCalOpen(!calOpen); } }, calOpen ? '닫기' : '달력') : todayBtn),
+      m && calOpen ? h('div', null, cal, h('div', { style: { textAlign: 'right' } }, todayBtn)) : null,
+      h('div', { className: 'tl-dc' }, list ? '이날 기록 ' + list.length + '건' : ' '), body));
+  }
+
+  // 주소: 없음 = 직원별, #day = 오늘, #day/YYYY-MM-DD = 그날(새로고침·앱 탭 복원 때 그대로)
+  function readHash() {
+    var x = /^day(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(Sysbar.hashTab()), now = today();
+    if (!x) return null;
+    return x[1] && !isNaN(dayMs(x[1])) && ymd(dayMs(x[1])) === x[1] && x[1] <= now ? x[1] : now;
+  }
+  function Page(p) {
+    var h = React.createElement, a = React.useState(readHash), day = a[0], setDay = a[1], kept = React.useRef(day);
+    React.useEffect(css, []);
+    React.useEffect(function () {
+      function on() { setDay(readHash()); }
+      window.addEventListener('hashchange', on); return function () { window.removeEventListener('hashchange', on); };
+    }, []);
+    function go(d) {
+      if (d) kept.current = d;
+      setDay(d);
+      try { history.replaceState(history.state, '', d ? '#day/' + d : location.pathname + location.search); } catch (e) {}
+    }
+    return h('div', { className: 'tl tl-pg' },
+      h('div', { className: 'tl-tabs', role: 'tablist' }, [['직원별', !day, function () { go(null); }], ['날짜별', !!day, function () { if (!day) go(kept.current || today()); }]].map(function (t) {
+        return h('button', { key: t[0], role: 'tab', 'aria-selected': t[1], className: t[1] ? 'on' : '', onClick: t[2] }, t[0]);
+      })),
+      day ? h(DayPage, { sb: p.sb, day: day, onDay: go }) : h(PersonPage, p));
+  }
+
+  global.TimelineUI = { enabled: enabled, label: LABEL, personLabel: PERSON_LABEL, open: open, css: css, Page: Page };
 })(window);

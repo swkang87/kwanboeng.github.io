@@ -246,15 +246,16 @@ var APP_CONFIG = {
     EXTERNAL_COLOR:       '#64748b',                      // PM 배지 색(직원 색이 없을 때 쓰는 회색 기본색)
   },
 
-  // ── 진행현황(용역별) · 직원 타임라인 (timeline-ui.js · timeline.html, 2026-12-31) ──
+  // ── 진행현황(용역별) · 타임라인(직원별 · 날짜별) (timeline-ui.js · timeline.html, 2026-12-31) ──
   //   직원은 「프로젝트 대화」에만 쓰고, 여기서는 그 글과 정리된 기록을 날짜순으로 본다. DB = docs/timeline/sql.
   //   KINDS 의 key 는 DB 저장값이라 바꾸지 말 것(이름 label 만 바꿈, 새 종류는 줄 추가).
   TIMELINE: {
     ENABLED:       true,
     PROJECT_LABEL: '진행현황',
-    PERSON_LABEL:  '직원 타임라인',
+    PERSON_LABEL:  '타임라인',     // 업무관리 메뉴·화면 이름(직원별 · 날짜별 두 탭)
     RAW_LABEL:     '미정리',      // 아직 정리 전인 대화 글
     RECHECK_LABEL: '다시 확인',   // 정리한 뒤 원래 글이 바뀐 줄
+    AUTO_LABEL:    '자동',        // 날짜별에만 — 저절로 남는 소식(상태·계약·서류·주요공정 완료)
     KINDS: [
       { key: 'admin',  label: '행정' },
       { key: 'meet',   label: '협의' },
@@ -262,7 +263,7 @@ var APP_CONFIG = {
       { key: 'design', label: '설계' },
       { key: 'report', label: '보고회' },
     ],
-    AWAY_LABELS: { trip: '출장', out: '외근', leave: '휴가' },   // 직원 타임라인에 저절로 들어오는 줄(「오늘 사무실」 상태 · 승인된 휴가)
+    AWAY_LABELS: { trip: '출장', out: '외근', leave: '휴가' },   // 타임라인에 저절로 들어오는 줄(「오늘 사무실」 상태 · 승인된 휴가)
   },
 
   // ── 프로젝트 대화 (chat.html · 공정관리 프로젝트 상세 「대화」 탭, 2026-12-12) — 용역(공정관리 프로젝트)마다 대화방 하나 ──

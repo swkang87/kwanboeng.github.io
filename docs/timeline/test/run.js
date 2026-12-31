@@ -10,8 +10,9 @@ const REPO = process.env.REPO || path.resolve(__dirname, '../../..');
 const NM = process.env.NM || (process.env.NODE_PATH || '').split(':')[0];
 // 대화 시험의 가짜 DB 에 타임라인 함수만 더한다. 실제 DB 규칙(권한·정리·표시)은 run_db.sh 가 시험한다
 const FAKE = fs.readFileSync(path.join(__dirname, '../../chat/test/fake-sb.js'), 'utf8').replace('var RPC = {', `var RPC = {
-    timeline_project: function (a) { if (window.__TL_FAIL) return Promise.reject(new Error('x')); return clone(SEED.tl[a.p_project] || { can_edit: true, rows: [], raw: [] }); },
+    timeline_project: function (a) { if (window.__TL_FAIL) throw new Error('x'); return clone(SEED.tl[a.p_project] || { can_edit: true, rows: [], raw: [] }); },
     timeline_person: function (a) { return clone((SEED.tlp[a.p_user] || {})[a.p_year] || { first_year: 2026, rows: [], raw: [] }); },
+    timeline_month: function (a) { if (window.__TL_FAIL) throw new Error('x'); return clone((SEED.tlm || {})[a.p_month.slice(0, 7)] || { rows: [], raw: [], sys: [], away: [] }); },
     timeline_staff: function () { return clone(SEED.staff); },
     timeline_update: function (a) { Object.keys(SEED.tl).forEach(function (k) { var d = SEED.tl[k];
       if (a.p_hide) d.rows = d.rows.filter(function (r) { return r.id !== a.p_id; });
@@ -189,7 +190,7 @@ async function person(browser, size) {
   rec(S, '용역 목록에 빈 항목 없음', await page.locator('select[aria-label="용역"] option').count() === 3);
   rec(S, '가로 넘침 없음', await over(page, '.tl-pg') <= 0, await over(page, '.tl-pg'));
   await shot(page, 'person_' + size);
-  if (size === 'pc') rec(S, '업무관리 메뉴에 있음', /직원 타임라인/.test(await page.textContent('.sys-side')));
+  if (size === 'pc') rec(S, '업무관리 메뉴에 있음', /타임라인/.test(await page.textContent('.sys-side')));
   await page.selectOption('select[aria-label="용역"]', P(2)); rec(S, '용역 고르기', await n() === 1, await n());
   await page.selectOption('select[aria-label="용역"]', '');
   await page.locator('.tl-pg .tl-t .tl-lnk').first().click(); await page.waitForSelector('.tl-dr .tl-t');
@@ -203,6 +204,64 @@ async function person(browser, size) {
   rec(S, '오류 0', !errors.length, errors.join(' / ').slice(0, 300));
   await ctx.close();
 }
+async function day(browser, size) {
+  const S = '날짜별 ' + size, m = size === 'mobile', o = seed(U(1));
+  // 요일이 늘 같게 2026년 3월로 고정
+  const at = (r, p) => Object.assign({}, r, p ? { project_id: P(p), no: projects[p - 1].mgmt_no, project: projects[p - 1].name } : {});
+  const x = (id, date, kind, content, names, e) => Object.assign({ id, date, end: null, kind, content, names }, e || {});
+  o.tlm = { '2026-03': {
+    rows: [at(x('r2', '2026-03-25', 'site', '현황측량', ['오하늘', '정바다'], { end: '2026-03-27' }), 2), at(x('r1', '2026-03-26', 'report', '중간보고회. 2번 개소 옹벽 높이 다시 검토하기로 함', ['한가람', '정바다'], { check: true }), 1)],
+    raw: [at(x('c1', '2026-03-26', undefined, '발주처에서 보완요청 옴', ['한가람']), 1)],
+    sys: [at({ id: 's1', date: '2026-03-26', content: '계약 변경 1차' }, 1)],
+    away: [x('l1', '2026-03-26', 'leave', undefined, ['한가람'], { end: '2026-03-30', type: '연차', days: 3 }), x('o1', '2026-03-26', 'out', '○○시청 하천과', ['오하늘'])] },
+    '2026-02': { rows: [], raw: [at(x('c9', '2026-02-28', undefined, '2월 끝 글', ['정바다']), 2)], sys: [], away: [] } };
+  const { ctx, page, errors } = await open(browser, { enabled: true, viewport: SZ[size], seed: o });
+  const items = m ? '.tl-mr' : '.tl-day .tl-t tbody tr';
+  const texts = () => page.$$eval(items, a => a.map(e => e.innerText.replace(/\s+/g, ' ').trim()));
+  const calls = () => page.evaluate(() => window.__FAKE_LOG.filter(v => v.op === 'rpc' && v.name === 'timeline_month').length);
+  const calDay = d => page.locator('.tl-cal td button[aria-label^="3. ' + d + '"]').first();
+  await page.goto(BASE + 'timeline.html'); await page.waitForSelector('.tl-tabs', { timeout: 20000 });
+  await page.click('.tl-tabs button:has-text("날짜별")'); await page.waitForSelector('.tl-em:has-text("이날은 기록이 없어요")');
+  const now = await page.evaluate(() => Sysbar.dtDate(new Date().toISOString()));
+  rec(S, '처음은 오늘, 주소에 날짜', await page.evaluate(() => location.hash) === '#day/' + now, await page.evaluate(() => location.hash));
+  rec(S, '오늘이면 다음날 막힘', await page.locator('button[aria-label="다음날"]').isDisabled());
+  await page.evaluate(() => { location.hash = '#day/2026-03-26'; }); await page.waitForSelector(items);
+  const t = await texts();
+  rec(S, '제목 · 건수', /2026\. 3\. 26 \(목\)/.test(await page.textContent('.tl-dn h2')) && /기록 6건/.test(await page.textContent('.tl-dc')), await page.textContent('.tl-dn'));
+  const kinds = t.map(v => (v.match(/보고회|현장|자동|미정리|외근|휴가/) || [''])[0]).join();
+  rec(S, '용역끼리 모이고 출장·휴가는 아래', kinds === '보고회,자동,미정리,현장,외근,휴가', t.join(' | '));
+  rec(S, '여러 날 표시 · 다시 확인 · 이름', t.some(v => /현황측량 ?3\. 25~27/.test(v) && /오하늘, 정바다/.test(v)) && t.some(v => /다시 확인/.test(v)), t.join(' | '));
+  rec(S, '미정리만 글씨색', await page.locator(m ? '.tl-mr.raw' : '.tl-day tr.raw').count() === 1);
+  rec(S, '가로 넘침 없음', await over(page, '.tl-pg') <= 0, await over(page, '.tl-pg'));
+  await shot(page, 'day_' + size);
+  if (m) { rec(S, '달력은 접혀 있음', await page.locator('.tl-cal').count() === 0); await page.click('.tl-n:has-text("달력")'); await page.waitForSelector('.tl-cal'); await shot(page, 'day_cal_mobile'); rec(S, '달력 펴도 넘침 없음', await over(page, '.tl-pg') <= 0); }
+  const nums = await page.$$eval('.tl-cal td button', a => a.map(b => b.childNodes[0].textContent + ':' + b.querySelector('i').textContent).filter(v => !/:$/.test(v)).join());
+  rec(S, '달력 숫자(토·일 휴가 뺌)', nums === '25:1,26:6,27:2,30:1', nums);
+  await calDay('27').click(); await page.waitForFunction(() => /3\. 27/.test(document.querySelector('.tl-dn h2').textContent));
+  rec(S, '날짜 누르면 그날 · 숫자 = 목록', (await texts()).length === 2 && /기록 2건/.test(await page.textContent('.tl-dc')) && (!m || await page.locator('.tl-cal').count() === 0));
+  await page.click('button[aria-label="다음날"]'); await page.waitForSelector('.tl-em');
+  rec(S, '토요일은 휴가 안 나옴', /3\. 28 \(토\)/.test(await page.textContent('.tl-dn h2')));
+  await page.evaluate(() => { location.hash = '#day/2026-03-01'; }); await page.waitForSelector('.tl-dn h2:has-text("3. 1 ")');
+  const c0 = await calls(); await page.click('button[aria-label="전날"]'); await page.waitForSelector(items);
+  rec(S, '달을 넘겨 전날', /2\. 28 \(토\)/.test(await page.textContent('.tl-dn h2')) && /2월 끝 글/.test((await texts())[0]) && await calls() === c0 + 1, await calls() - c0);
+  if (!m) {
+    await page.click('button[aria-label="이전 달"]'); await page.waitForSelector('.tl-cal .h:has-text("2026년 1월")');
+    rec(S, '달만 넘기면 고른 날은 그대로', /2\. 28/.test(await page.textContent('.tl-dn h2')) && (await texts()).length === 1);
+    await page.click('.tl-day .tl-lnk'); await page.waitForSelector('.tl-dr'); rec(S, '용역 이름 → 진행현황', /하수도/.test(await page.textContent('.tl-dr .tl-sub')));
+    await page.keyboard.press('Escape'); await page.waitForSelector('.tl-ov', { state: 'detached' });
+    rec(S, '창을 닫아도 그 날짜', await page.evaluate(() => location.hash) === '#day/2026-02-28' && /2\. 28/.test(await page.textContent('.tl-dn h2')));
+    await page.reload(); await page.waitForSelector(items); rec(S, '새로고침해도 그 날짜', /2\. 28/.test(await page.textContent('.tl-dn h2')));
+    await page.evaluate(() => { window.__TL_FAIL = 1; location.hash = '#day/2025-05-05'; }); await page.waitForSelector('.tl-er');
+    await page.evaluate(() => { window.__TL_FAIL = 0; }); await page.click('.tl-er .tl-lnk'); await page.waitForSelector('.tl-em:has-text("기록이 없어요")');
+    rec(S, '실패하면 다시 불러오기', true);
+    await page.evaluate(() => { location.hash = '#day/2099-13-45'; }); await page.waitForFunction(n => document.querySelector('.tl-dn h2').textContent.includes(n), String(+now.slice(5, 7)) + '. ' + String(+now.slice(8)));
+    rec(S, '틀린 날짜 = 오늘', true);
+  }
+  await page.click('.tl-tabs button:has-text("직원별")'); await page.waitForSelector('select[aria-label="직원"]');
+  rec(S, '직원별로 돌아감', await page.evaluate(() => location.hash) === '');
+  rec(S, '오류 0', !errors.length, errors.join(' / ').slice(0, 300));
+  await ctx.close();
+}
 async function contractor(browser) {
   const { ctx, page } = await open(browser, { enabled: true, viewport: SZ.pc, seed: seed(U(5)) });
   await page.goto(BASE + 'timeline.html'); await page.waitForSelector('.ch-msg', { timeout: 20000 });
@@ -212,7 +271,7 @@ async function contractor(browser) {
 }
 (async () => {
   const b = await chromium.launch();
-  for (const [f, a] of [[drawer, ['pc']], [drawer, ['pc', true]], [drawer, ['mobile']], [drawer, ['mobile', true]], [person, ['pc']], [person, ['mobile']], [contractor, []]].filter((x, i) => !process.env.ONLY || +process.env.ONLY === i)) {
+  for (const [f, a] of [[drawer, ['pc']], [drawer, ['pc', true]], [drawer, ['mobile']], [drawer, ['mobile', true]], [person, ['pc']], [person, ['mobile']], [contractor, []], [day, ['pc']], [day, ['mobile']]].filter((x, i) => !process.env.ONLY || +process.env.ONLY === i)) {
     try { await f(b, ...a); } catch (e) { rec(f.name + ' ' + a.join(), '끝까지', false, e.message.split('\n').slice(0, 3).join(' ')); }
   }
   await b.close();

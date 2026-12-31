@@ -16,3 +16,6 @@ $Q -c "create database away"; Q="$Q -d away"
 $Q -f 04_local_stub.sql
 $Q -f 02_apply.sql; $Q -f 05_away.sql; $Q -f 07_away_test.sql | grep -v '^$'
 $Q -f 06_away_rollback.sql; $Q -f 05_away.sql && echo "출장·휴가 되돌리기 → 다시 적용 OK"
+$Q -c "create database day"; Q="${Q% -d away} -d day"
+$Q -f 04_local_stub.sql; $Q -f 02_apply.sql; $Q -f 05_away.sql; $Q -f 08_day.sql; $Q -f 10_day_test.sql | grep -v '^$'
+$Q -f 09_day_rollback.sql; $Q -f 08_day.sql && echo "날짜별 되돌리기 → 다시 적용 OK"
