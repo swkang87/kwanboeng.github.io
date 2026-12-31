@@ -204,8 +204,12 @@
 
 <h3>업무관리</h3>
 <ul>
-  <li><b>내 업무일지</b>에 그날 할 일과 한 일을 적고 <b>저장</b>을 누릅니다.</li>
-  <li data-if="timeline"><b data-t="person">타임라인</b>에는 대화에 쓴 글과 외근·출장·휴가가 저절로 모입니다. 「직원별」에서는 한 사람이 한 일을 날짜순으로, 「날짜별」에서는 달력에서 고른 날에 회사 전체에서 있었던 일을 봅니다.</li>
+  <li data-if="wlold" hidden><b>내 업무일지</b>에 그날 할 일과 한 일을 적고 <b>저장</b>을 누릅니다.</li>
+  <li data-if="wlauto"><b>내 업무일지</b>는 따로 쓰지 않습니다. 대화에 쓴 글, 주간보고, 공문, 착수계·준공계, 외근·출장·휴가가 날짜별로 저절로 모입니다.</li>
+  <li data-if="wlauto"><b>전체 업무일지</b>에서 설계·지반 직원의 하루 기록을 봅니다. 직원 한 명을 고르면 그 사람의 한 달이 나옵니다.</li>
+  <li data-if="wlauto">초과근무만 직접 적습니다. 「내 업무일지」의 <b>초과근무 입력</b>을 누르며, PC에서만 됩니다.</li>
+  <li data-if="tlold" hidden><b data-t="person">타임라인</b>에는 대화에 쓴 글과 외근·출장·휴가가 저절로 모입니다. 「직원별」에서는 한 사람이 한 일을 날짜순으로, 「날짜별」에서는 달력에서 고른 날에 회사 전체에서 있었던 일을 봅니다.</li>
+  <li data-if="tlday"><b data-t="person">타임라인</b>에서는 달력에서 고른 날에 회사 전체에서 있었던 일을 봅니다.</li>
 </ul>
 
 <h3>공정관리</h3>
@@ -243,7 +247,9 @@
   var host = P.HOST || location.host, start = P.START_URL || 'home.html';
   var T = { company: c.COMPANY_SHORT || '', app: c.DESKTOP_APP_NAME || 'ERP', icon: P.SHORT_NAME || c.COMPANY_SHORT || 'ERP', chat: chat.MENU_LABEL, admin: c.ADMIN_TEAM_NAME,
     person: tl.PERSON_LABEL, progress: tl.PROJECT_LABEL, label: c.RELEASE_LABEL, host: host + '/' + start };
-  var ON = { chat: chat.ENABLED, noattach: !chat.ATTACH, timeline: tl.ENABLED, office: of.ENABLED && of.STAGE === 'all', cert: c.LEAVE_CERT && c.LEAVE_CERT.ENABLED !== false, label: c.RELEASE_LABEL };
+  // 업무일지가 자동 기록으로 바뀌는 날(config WORKLOG.AUTO_FROM)부터 안내 글도 저절로 바뀐다. 날짜는 한국시간.
+  var wf = (c.WORKLOG || {}).AUTO_FROM, auto = !!wf && new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10) >= wf;
+  var ON = { wlauto: auto, wlold: !auto, tlday: tl.ENABLED && auto, tlold: tl.ENABLED && !auto, chat: chat.ENABLED, noattach: !chat.ATTACH, timeline: tl.ENABLED, office: of.ENABLED && of.STAGE === 'all', cert: c.LEAVE_CERT && c.LEAVE_CERT.ENABLED !== false, label: c.RELEASE_LABEL };
   function each(s, f) { [].forEach.call(d.querySelectorAll(s), f); }
   each('[data-t]', function (e) { var v = T[e.getAttribute('data-t')]; if (v) e.textContent = v; });
   each('[data-if]', function (e) { e.hidden = !ON[e.getAttribute('data-if')]; });
