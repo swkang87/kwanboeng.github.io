@@ -111,14 +111,14 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.7.0';
+  var APP_VERSION = '3.8.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
     { key:'home',    icon:'🏠', svg:'home',    label:'홈', url:'home.html' },
-    { key:'project', icon:'📊', svg:'project', label:'공정관리', url:'project.html' },
     // 프로젝트 대화(2026-12-12): 하위 없음. config CHAT.ENABLED 가 false 면 숨김(관리자가 chat.html 을 주소로 열었을 때만 그 화면에서 보임) — chatShown()
     { key:'chat',    icon:'💬', svg:'chat',    label:((global.APP_CONFIG && global.APP_CONFIG.CHAT && global.APP_CONFIG.CHAT.MENU_LABEL) || '프로젝트 대화'), url:'chat.html', chat:true },
+    { key:'project', icon:'📊', svg:'project', label:'공정관리', url:'project.html' },
     { key:'leave',   icon:'📅', svg:'cal',     label:'연차관리', url:'leave.html'   },
     { key:'worklog', icon:'📝', svg:'note',    label:'업무관리', url:'worklog.html' },
     // 서류작성(2026-11-30): 하위 = SECTION_TABS.docs(서류별 권한 키). 볼 수 있는 하위 탭이 하나도 없으면 메뉴 자체를 숨긴다(hideEmpty)
@@ -322,6 +322,7 @@
     { key:'project_no',      group:'공정관리', label:'관리번호·계약일',    desc:'용역 관리번호(26-101 모양)·계약일 고치기. 번호는 계약일이 있으면 저장할 때 누구에게나 자동으로 붙는다', pages:['project.html#admin'] },
     { key:'project_manage',  group:'공정관리', label:'삭제·수정 로그·계약', desc:'프로젝트·주간보고·주요공정 삭제, 수정 로그 보기, 계약금액·계약서 PDF 저장 (관리 탭 안 기능은 관리 탭 권한도 있어야 함)', pages:['project.html#admin'] },
     { key:'project_archive', group:'공정관리', label:'전체 용역 금액·수정', desc:'전체 용역 탭의 계약금액·연도 요약 보기, 대장(2025년까지)의 확인 메모·추가·수정·삭제·기록. 목록·검색은 내부 직원 누구나', pages:['project.html#archive'] },
+    { key:'chat_limited',    group:'공정관리', label:'제한 분류 대화 쓰기', desc:'「프로젝트 대화」에서 글쓰기를 제한한 분류(' + (((global.APP_CONFIG && global.APP_CONFIG.CHAT && global.APP_CONFIG.CHAT.LIMITED_CATEGORIES) || []).join('·') || '없음') + ')의 용역에 글쓰기. 읽기는 모든 직원', pages:['chat.html', 'project.html'] },
     { key:'leave_approve',   group:'연차',     label:'최종 승인',          desc:'연차 「승인 관리」 탭(최종 승인·반려·취소 승인). 팀장 「팀원 결재」는 직급 규칙 그대로',  pages:['leave.html#admin_approve'] },
     { key:'leave_admin',     group:'연차',     label:'통계·감사 로그',      desc:'연차 통계·감사 로그 탭 (팀 관리·직원 관리 탭은 관리자만 — 부서·계정 변경은 고정 규칙)',  pages:['leave.html#admin_stats', 'leave.html#admin_audit'] },
     { key:'leave_cert',      group:'연차',     label:'확인서 발급(전 직원)', desc:'다른 직원의 연차 사용 확인서 발급·발급 기록 보기 (본인 것은 누구나 「신청 내역」에서)',      pages:['leave.html#admin_certs'] },
@@ -529,6 +530,9 @@
   function _chatCfg() { return (global.APP_CONFIG && global.APP_CONFIG.CHAT) || {}; }
   function chatEnabled() { return _chatCfg().ENABLED === true; }
   function _chatUserOk(u) { return !!(u && u.id && u.role && u.role !== 'contractor'); }
+  // 글쓰기를 제한한 용역 분류(config CHAT.LIMITED_CATEGORIES, 읽기는 누구나) — 권한 키 chat_limited 만 씀. DB chat_can_write 와 같은 판정
+  function chatLimited() { var a = _chatCfg().LIMITED_CATEGORIES; return Array.isArray(a) ? a.slice() : []; }
+  function chatCanWrite(category) { return chatLimited().indexOf(category) < 0 || can('chat_limited'); }
   function chatOn(u) { u = u || _me(); return chatEnabled() && _chatUserOk(u); }
   function chatPreview(u) { u = u || _me(); return !chatEnabled() && _chatUserOk(u) && u.role === 'admin'; }
   // 이 화면에서 대화를 쓸 수 있는가(공개 뒤 직원 · 공개 전에는 관리자 미리보기)
@@ -3786,14 +3790,15 @@
     if (pc.BID_OVER) o.bid_over = pc.BID_OVER;
     return o;
   }
-  // 프로젝트 대화(config CHAT, 2026-12-12) → DB app_settings.chat {enabled, push, preview, due_days}(웹 푸시 트리거·기한 예약 실행이 읽음).
+  // 프로젝트 대화(config CHAT, 2026-12-12) → DB app_settings.chat {enabled, push, preview, due_days, limited}(글쓰기 제한 분류 — DB chat_can_write, 웹 푸시 트리거·기한 예약 실행이 읽음).
   //   알림(push)은 ENABLED 이고 PUSH 일 때만 켠다 — 공개 전(ENABLED false)에는 늘 꺼짐. 설정이 없으면 null(복사 안 함)
   function chatSetting() {
     var c = global.APP_CONFIG && global.APP_CONFIG.CHAT;
     if (!c) return null;
     var days = (Array.isArray(c.DUE_DAYS) ? c.DUE_DAYS : [7, 1]).map(Number)
       .filter(function(n) { return n >= 0 && n <= 60 && Math.floor(n) === n; });
-    return { enabled: c.ENABLED === true, push: c.ENABLED === true && c.PUSH !== false, preview: c.PUSH_PREVIEW !== false, due_days: days };
+    return { enabled: c.ENABLED === true, push: c.ENABLED === true && c.PUSH !== false, preview: c.PUSH_PREVIEW !== false, due_days: days,
+             limited: chatLimited() };
   }
   function canonJson(v) {   // 키 순서와 상관없이 비교(jsonb 는 키 순서를 바꿔 돌려준다)
     if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
@@ -4014,6 +4019,7 @@
     approvalBadges:   approvalBadges,
     letterBadge:      letterBadge,
     chatEnabled:      chatEnabled,
+    chatCanWrite:     chatCanWrite,   // (분류) 그 용역 대화에 글을 쓸 수 있는가
     chatOn:           chatOn,
     chatPreview:      chatPreview,
     chatAccess:       chatAccess,

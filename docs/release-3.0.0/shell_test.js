@@ -121,6 +121,8 @@ const tests = {
     const s = await open(br, {}), n = '셸 · 대화', pid = P(1), top = s.page;
     await (await s.frame('home.html')).waitForSelector('text=공지사항');
     await top.waitForSelector('.et-row:has-text("프로젝트 대화")');
+    { const rows = await top.locator('.et-row').allInnerTexts(), at = k => rows.findIndex(t => t.includes(k));
+      T(n + ': 메뉴 순서 홈 → 프로젝트 대화 → 공정관리', at('홈') >= 0 && at('프로젝트 대화') === at('홈') + 1 && at('공정관리') > at('프로젝트 대화'), rows.slice(0, 4)); }
     T(n + ': 대화방이 없을 때 놓으면 안 받음', await top.evaluate(() => window.__kbDeskDrop({ token: 'x', count: 1, names: ['a'] })) === false);
     await top.evaluate(p => window.__kbErpOpen('chat.html#p=' + p), pid);
     const c = await s.frame('chat.html'); await c.waitForSelector('text=내일 10시 현장 회의입니다');

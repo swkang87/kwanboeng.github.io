@@ -138,6 +138,8 @@ async function scenarioA(browser) {
   rec(S, '안내 확인 → 저장', 'chat_notice_ack 1번', (await rpcs(page, 'chat_notice_ack')).length, (await rpcs(page, 'chat_notice_ack')).length === 1);
   await page.waitForFunction(() => { const b = document.querySelector('.sys-side-b.on .sys-side-badge'); return b && b.textContent.trim() === '6'; }, null, { timeout: 8000 }).catch(() => {});
   rec(S, '왼쪽 메뉴 숫자', '6(안 읽은 5 + 나를 부른 1)', await text(page, '.sys-side-b.on .sys-side-badge'), (await text(page, '.sys-side-b.on .sys-side-badge')) === '6');
+  rec(S, '처음에는 「전체」', '3개', (await page.$$('.cu-r')).length, (await page.$$('.cu-r')).length === 3 && await page.locator('.cu-tab.on').innerText().then(t => t.includes('전체')));
+  await page.click('.cu-tab:nth-child(1)');
   const mine = await page.$$eval('.cu-r', els => els.map(e => e.querySelector('.rn').textContent));
   rec(S, '「내 방」 목록', '참여·PM 방 2개(26-101, □□ 감리)', mine.join(' | '), mine.length === 2 && mine.some(t => t.includes('26-101')) && mine.some(t => t.includes('□□')));
   rec(S, '방 숫자', '26-101 방 5', await text(page, '.cu-r .cu-badge:not(.at)'), (await text(page, '.cu-r .cu-badge:not(.at)')) === '5');
@@ -377,6 +379,28 @@ async function scenarioD(browser) {
   await o.ctx.close();
 }
 
+// 글쓰기 제한 분류(config CHAT.LIMITED_CATEGORIES): 읽기는 누구나, 쓰기는 권한 키 chat_limited
+async function scenarioF(browser) {
+  const S = 'F 제한 분류';
+  for (const [who, uid, perms, can] of [['직원', U(1), {}, false], ['관리팀', U(1), { chat_limited: true }, true]]) {
+    for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 780 }]) {
+      const sd = seed(uid, { perms, chat_prefs: [{ user_id: uid, notice_ack_at: ts(1) }] });
+      sd.projects = sd.projects.map(p => p.id === P(1) ? Object.assign({}, p, { category: '기술지원' }) : p);
+      const o = await open(browser, { enabled: true, seed: sd, viewport: vp }), n = who + ' ' + vp.width;
+      await o.page.goto(BASE + 'chat.html#p=' + P(1));
+      await o.page.waitForSelector('.cu-msg'); await sleep(600);
+      const ro = await o.page.locator('.cu-ro').count(), ta = await o.page.locator('.cu-comp textarea').count();
+      rec(S, n + ' 기술지원 방', can ? '입력칸' : '안내만', '안내 ' + ro + ' 입력칸 ' + ta, can ? !ro && ta === 1 : ro === 1 && !ta);
+      await shot(o.page, 'F_' + (can ? 'manage' : 'staff') + '_' + vp.width);
+      await o.page.goto(BASE + 'chat.html#p=' + P(2)); await o.page.reload();
+      await o.page.waitForSelector('.cu-comp textarea');
+      rec(S, n + ' 다른 분류 방', '입력칸', '있음', !(await o.page.locator('.cu-ro').count()));
+      rec(S, n + ' 자바스크립트 오류', '0', o.errors.join(' / ') || 0, !o.errors.length);
+      await o.ctx.close();
+    }
+  }
+}
+
 async function scenarioE(browser) {
   const S = 'E 공정관리';
   const extra = { chat_prefs: [{ user_id: U(1), notice_ack_at: ts(1) }],
@@ -411,7 +435,7 @@ async function scenarioE(browser) {
 (async () => {
   if (!NM || !fs.existsSync(path.join(NM, 'react'))) { console.error('NM(react 가 있는 node_modules) 경로를 주세요'); process.exit(2); }
   const browser = await chromium.launch();
-  for (const fn of [scenarioA, scenarioB, scenarioC, scenarioD, scenarioE]) {
+  for (const fn of [scenarioA, scenarioB, scenarioC, scenarioD, scenarioE, scenarioF]) {
     try { await fn(browser); } catch (e) { rec(fn.name, '진행', '끝까지', 'ERROR ' + e.message.split('\n')[0], false); }
   }
   await browser.close();

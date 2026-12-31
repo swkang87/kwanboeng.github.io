@@ -20,6 +20,7 @@
     `worklog_history`(업무일지 작성이력) · `supply_admin`(다른 사람 비품 수정·삭제) · `notice`(공지 작성·남의 공지 수정) · `company_events`(회사 일정)
   - 3차: `letter_admin`(서류작성 → 공문: 남의 공문 고치기·취소·대장 비고, 2026-11-13 — 공문 권한 `docs_letter` 도 있어야 함)
   - `perf`(수금관리)는 2026-12-02 부터 **공정관리 프로젝트 상태 「계약취소」 바꾸기·되돌리기**도 정한다(DB 트리거 `projects_cancel_guard_trg`).
+  - 12차(2026-12-31): `chat_limited`(「프로젝트 대화」에서 글쓰기를 제한한 분류 — config `CHAT.LIMITED_CATEGORIES`, `app_settings.chat.limited` 로 복사 — 의 용역에 글쓰기. 기본 admin + 관리팀. DB 트리거 `chat_messages_before_ins` → `chat_can_write()` 와 화면 `Sysbar.chatCanWrite(분류)` 가 같은 판정. 그 밖의 용역은 참여 여부와 상관없이 직원 누구나 씀)
   - 11차(2026-12-31): `leave_cert`(연차관리 「확인서 발급」 — 다른 직원의 연차 사용 확인서 발급·발급 기록 보기. 기본 admin + 관리팀. 본인 것은 키 없이 누구나)
   - 10차(2026-12-10): `bid`(관리포털 「입찰관리」 — 공고 목록·검토·직접 등록·수집 현황·설정·고래 대조, 입찰 알림 받기. 기본 admin + 관리팀. DB bid_* 표 정책·함수와 화면 PORTAL_PAGES `bd` 가 같은 키. 「지금 수집」·출처별 수동 수집은 관리자만 — 함수가 role admin 확인)
   - 10차(2026-12-10): `home_manage`(홈 — 남이 만든 투표 마감·삭제·후보 삭제, 사무실 자리 배치 `office_layouts` 쓰기, 「오늘 사무실」 시험 공개(STAGE manage). 기본 admin + 관리팀. 직원 상태(외근·출장·회의)는 2026-12-24 부터 직원 누구나 서로 바꿈, 본인 투표는 직원 누구나. HomeData `isAdminTeam`·`canEdit`·`canManage` 가 이 키)
@@ -114,6 +115,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 3.8.0 · 2026-12-31 · 「프로젝트 대화」 메뉴를 「홈」 바로 밑으로 · 처음 열면 「전체」(직접 고른 탭은 기억) · 기술지원 용역은 관리팀만 글쓰기, 읽기는 누구나(config CHAT.LIMITED_CATEGORIES · 권한 키 chat_limited) — DB docs/chat/sql/05_limited.sql 먼저 적용 · 되돌리기 06
   - 3.7.0 · 2026-12-31 · 「직원 타임라인」에 출장·외근(「오늘 사무실」 상태 기록, 근무시간 중 바꾼 것 · 10분 안에 되돌린 것은 뺌)과 승인된 휴가(사유 없이, 시작한 날부터)가 저절로 나옴 — DB docs/timeline/sql/05_away.sql 먼저 적용 · 되돌리기 06
   - 3.6.0 · 2026-12-31 · 공정관리 주간보고 「진행현황」(용역별 타임라인 — 대장형 기본 · 공정표형 토글) · 업무관리 「직원 타임라인」(timeline.html) — 프로젝트 대화 글이 바로 「미정리」로 보이고, 정리한 줄은 표 project_timeline · 이름·구분 = config TIMELINE · 화면 부품 timeline-ui.js · DB docs/timeline/sql/02_apply.sql 먼저 적용
   - 3.5.0 · 2026-12-31 · 연차 사용 확인서 — 연차관리 「신청 내역」에서 한 건·한 해 모음 PDF(발급번호·회사 직인·결재 내역·사유), 관리팀 「확인서 발급」 탭 · 발급 기록 leave_certs · config LEAVE_CERT · 권한 키 leave_cert

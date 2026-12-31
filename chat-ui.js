@@ -22,6 +22,7 @@
   function APPNAME() { return (global.APP_CONFIG && global.APP_CONFIG.DESKTOP_APP_NAME) || '데스크탑 앱'; }
   function MAXLEN() { return C().MAX_LEN || 4000; }
   function PAGE() { return Math.max(20, C().PAGE_SIZE || 60); }
+  function LIMIT_MSG() { return ((window.APP_CONFIG && window.APP_CONFIG.ADMIN_TEAM_NAME) || '관리팀') + '만 쓸 수 있어요. 읽기는 누구나 할 수 있어요.'; }
   function ROLE_CHAT() { return C().MEMBER_ROLE_LABEL || '대화 참여'; }
   var PREFIX = (global.APP_CONFIG && global.APP_CONFIG.SESSION_PREFIX) || 'kwanbo';
 
@@ -478,6 +479,14 @@
     var pid = project.id, me = user.id;
     var isAdmin = user.role === 'admin';
     var isMobile = !!(S && S.isMobile && S.isMobile());
+    // 글쓰기 제한 분류(config CHAT.LIMITED_CATEGORIES) — 권한을 읽은 뒤 다시 그린다. 서버(chat_can_write)도 같은 판정
+    var pw = useState(0), setPermTick = pw[1];
+    useEffect(function () {
+      var alive = true;
+      if (S && S.loadPerms) Promise.resolve(S.loadPerms(sb)).then(function () { if (alive) setPermTick(function (n) { return n + 1; }); }, function () {});
+      return function () { alive = false; };
+    }, []);
+    var canWrite = !(S && S.chatCanWrite) || S.chatCanWrite(project.category);
 
     var a1 = useState([]), msgs = a1[0], setMsgs = a1[1];
     var a2 = useState(true), loading = a2[0], setLoading = a2[1];
@@ -780,7 +789,7 @@
     }
     function send() {
       var body = text.replace(/\r\n?/g, '\n').trim();
-      if (!body || sending || !pid) return;
+      if (!body || sending || !pid || !canWrite) return;
       if (body.length > MAXLEN()) { toast('메시지는 ' + MAXLEN() + '자까지 쓸 수 있어요.', true); return; }
       if (newerRef.current) backToLatest();
       setSending(true);
@@ -871,6 +880,7 @@
 
     // ── 파일 ──
     function attachBlocked() {
+      if (!canWrite) return LIMIT_MSG();
       if (C().ATTACH === false) return '파일 첨부는 아직 쓸 수 없어요.';
       if (!desk.on()) return '파일 첨부는 사무실 PC의 ' + APPNAME() + '에서 할 수 있어요.';
       if (!deskOk) return APPNAME() + '를 최신 버전으로 업데이트하면 첨부할 수 있어요.';
@@ -969,7 +979,7 @@
 
     function msgActions(m, mine) {
       var acts = [];
-      if (!m.deleted) acts.push(h('button', { key: 'r', type: 'button', className: 'cu-ib', onClick: function () { setReplyTo(m); setMenuFor(null); if (taRef.current) taRef.current.focus(); } }, '↩ 답장'));
+      if (!m.deleted && canWrite) acts.push(h('button', { key: 'r', type: 'button', className: 'cu-ib', onClick: function () { setReplyTo(m); setMenuFor(null); if (taRef.current) taRef.current.focus(); } }, '↩ 답장'));
       if (!m.deleted && m.kind === 'text') acts.push(h('button', { key: 'c', type: 'button', className: 'cu-ib', onClick: function () { copyText(m.body).then(function (ok) { toast(ok ? '글을 복사했어요.' : '복사하지 못했어요.', !ok); }); setMenuFor(null); } }, '복사'));
       if (mine && !m.deleted && m.kind === 'text') acts.push(h('button', { key: 'e', type: 'button', className: 'cu-ib', onClick: function () { setEditing({ id: m.id, body: m.body }); setMenuFor(null); } }, '수정'));
       if ((mine || isAdmin) && !m.deleted) {
@@ -1096,10 +1106,10 @@
         h('div', { className: 'cu-mute-row' },
           isMember ? h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: toggleMute },
                        muted ? '🔔 이 방 알림 다시 켜기' : '🔕 방 나가기(알림만 끔)')
-                   : h('span', { className: 'cu-hint' }, '참여자가 아니어서 나를 부른 글만 알려 드려요. 글을 쓰면 참여자(' + ROLE_CHAT() + ')로 들어가요.')));
+                   : h('span', { className: 'cu-hint' }, '참여자가 아니어서 나를 부른 글만 알려 드려요.' + (canWrite ? ' 글을 쓰면 참여자(' + ROLE_CHAT() + ')로 들어가요.' : ''))));
     }
 
-    var composer = h('div', { className: 'cu-comp' },
+    var composer = !canWrite ? h('div', { className: 'cu-comp cu-ro', role: 'note' }, LIMIT_MSG()) : h('div', { className: 'cu-comp' },
       mpick && mcands.length ? h('div', { className: 'cu-pop', role: 'listbox', 'aria-label': '부를 사람' }, mcands.map(function (u, i) {
         return h('button', { key: u.id, type: 'button', role: 'option', 'aria-selected': i === mpick.idx ? 'true' : 'false',
           className: i === mpick.idx ? 'on' : '', onMouseDown: function (e) { e.preventDefault(); chooseMention(u); } },
@@ -1221,6 +1231,7 @@
     '.cu-new{position:absolute;left:50%;transform:translateX(-50%);bottom:86px;z-index:4;border:0;background:#1d4ed8;color:#fff;border-radius:16px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(29,78,216,.3);font-family:inherit;}',
     '.cu-comp{border-top:1px solid #e2e8f0;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));flex-shrink:0;background:#fff;position:relative;}',
     '.cu-room.emb .cu-comp{padding-bottom:8px;}',
+    '.cu-comp.cu-ro{text-align:center;color:#64748b;font-size:13px;padding-top:13px;padding-bottom:calc(13px + env(safe-area-inset-bottom,0px));background:#f8fafc;}',
     '.cu-crow{display:flex;align-items:flex-end;gap:8px;}',
     '.cu-ta{flex:1;min-width:0;resize:none;border:1.5px solid #e2e8f0;border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.45;font-family:inherit;max-height:150px;min-height:40px;background:#fff;color:#0f172a;}',
     '.cu-ta:focus{outline:none;border-color:#1d4ed8;}',
