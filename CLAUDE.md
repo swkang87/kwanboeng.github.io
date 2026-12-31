@@ -855,6 +855,11 @@
 - **빌드 도구**(이 PC): JDK 17 = `~/.bubblewrap/jdk/jdk-17.0.21+9`, Android SDK = `~/.bubblewrap/android_sdk`(build-tools 36.1.0·platforms android-36, `tools`→`cmdline-tools/latest` 정션), `~/.bubblewrap/config.json` 지정. 재빌드·다른 회사 납품 순서는 저장소 밖 `android-app/BUILD.md`.
 - **versionCode 규칙**: `android-app/twa-manifest.json` 의 `appVersionCode` 는 **이름·아이콘·도메인·패키지가 바뀔 때만** +1(그 외엔 웹만 배포하면 앱이 따라옴 = 재빌드 불필요). ERP `APP_VERSION`(sysbar)과 별개. 재빌드: `generate-twa-manifest.mjs` → `bubblewrap update --skipVersionUpgrade` → `build`(프로젝트 폴더·JDK bin 을 PATH 에, 비밀번호는 `BUBBLEWRAP_KEYSTORE_PASSWORD`·`_KEY_PASSWORD`).
 
+### 직원용 사용 안내 페이지 `guide/` (2026-12-31)
+- `https://<도메인>/guide/` — 카톡으로 보내는 직원 안내(휴대폰 설정·알림 켜기·PC 설치·메뉴별 사용법). sysbar 를 부르지 않는 한 장짜리(ERP 버전과 무관). 이름·색·켜진 기능은 config.js 를 읽는다.
+- 공개 페이지라 직원 이름·아이디/비밀번호 규칙·내부 주소·실제 용역명 금지, 그림 `guide/img/` 은 가짜 자료. 검색 제외 = noindex 만(**privatePaths·sitemap 에 넣지 말 것**).
+- 안드로이드는 크롬 「홈 화면에 추가 → 설치」로 안내(APK 는 갤럭시 「보안 위험 자동 차단」·출처 허용 단계가 있어 뺌). 메뉴 이름·알림 화면을 바꾸면 이 페이지도 같이 고칠 것.
+
 ### 휴대폰 앱(PWA) — 홈 화면 설치 + 연차 결재 알림 (2026-11-16, v2.11.0, sysbar.js `?v=2026111603`)
 - **값은 config.js `PWA` 한 곳**(이름·짧은 이름·테마색(비우면 COLOR_PRIMARY)·배경색·시작 화면·아이콘 경로·`SW_ENABLED`·`PUSH_PUBLIC_KEY`(공개키)·`PUSH_FUNCTION`·`DESKTOP_APP_URL`).
   `manifest.webmanifest` 와 `assets/pwa/*.png`(192 · 512 · maskable 512 · apple 180)는 **`python tools/build_pwa.py` 가 만든다**(원본 = 저장소 밖 `desktop-app/branding/icon.png`) — 손으로 고치지 말 것.

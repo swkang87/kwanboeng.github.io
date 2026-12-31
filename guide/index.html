@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no">
+<title>ERP 사용 안내</title>
+<meta property="og:title" content="ERP 사용 안내">
+<meta property="og:description" content="아이폰·안드로이드 설정, 알림 켜기, PC 설치, 메뉴별 사용법">
+<!-- 직원용 ERP 사용·휴대폰 설정 안내(2026-12-31). 카톡으로 보내는 링크라 휴대폰 화면이 기준이다.
+     · 누구나 열 수 있는 페이지 — 직원 이름, 아이디·비밀번호 규칙, 내부 주소, 실제 용역명을 넣지 말 것. 그림(img/)은 가짜 자료로 찍은 화면이다.
+     · 검색 제외는 위 noindex 로 한다. robots.txt·site-profile privatePaths 에는 넣지 말 것(막으면 로봇이 noindex 를 못 읽는다).
+     · 회사마다 다른 이름·색은 ../config.js 에서 읽는다(data-t = 이름, data-if = 기능을 끄면 그 항목도 숨김). -->
+<link rel="icon" href="../logo.png" id="ico">
+<script src="../config.js"></script>
+<style>
+  :root{--main:#0f172a;--ink:#0f172a;--sub:#526077;--line:#dfe5ec;--bg:#f4f6f9;}
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:anywhere;}
+  main{max-width:640px;margin:0 auto;padding:0 16px calc(48px + env(safe-area-inset-bottom,0px));}
+  header{background:var(--main);color:#fff;}
+  header>div{max-width:640px;margin:0 auto;padding:28px 16px 24px;}
+  header p{margin:0;color:#cbd5e1;font-size:15px;}
+  h1{font-size:25px;line-height:1.35;margin:2px 0 8px;font-weight:800;letter-spacing:-.4px;}
+  h2{font-size:21px;line-height:1.4;margin:44px 0 6px;font-weight:800;letter-spacing:-.3px;scroll-margin-top:12px;}
+  h3{font-size:17px;margin:28px 0 4px;font-weight:700;}
+  p{margin:6px 0;}
+  a{color:#1d4ed8;}
+  nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 0;}
+  nav a{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:48px;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;}
+  .box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin:14px 0;}
+  .lead{color:var(--sub);}
+  .seg{display:none;gap:0;border:1px solid var(--main);border-radius:10px;overflow:hidden;margin:14px 0;}
+  .js .seg{display:flex;}
+  .seg button{flex:1;min-height:48px;border:0;background:#fff;color:var(--ink);font:inherit;font-weight:700;cursor:pointer;}
+  .seg button[aria-pressed=true]{background:var(--main);color:#fff;}
+  .seg button:focus-visible,.btn:focus-visible,summary:focus-visible{outline:3px solid #60a5fa;outline-offset:2px;}
+  .js[data-os=ios] .os-android,.js[data-os=android] .os-ios{display:none;}
+  ol.s{list-style:none;margin:12px 0 0;padding:0;counter-reset:n;}
+  ol.s>li{counter-increment:n;position:relative;padding:10px 0 10px 40px;border-top:1px solid #edf1f5;}
+  ol.s>li:first-child{border-top:0;}
+  ol.s>li:before{content:counter(n);position:absolute;left:0;top:10px;width:27px;height:27px;border-radius:50%;background:var(--main);color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  small,.sm{font-size:14px;color:var(--sub);}
+  li small{display:block;margin-top:2px;}
+  .ic{display:inline-block;width:22px;height:22px;vertical-align:-5px;margin:0 2px;color:#1d4ed8;}
+  .btn{display:block;text-align:center;background:var(--main);color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:13px 16px;min-height:50px;margin:10px 0 4px;}
+  ul{margin:8px 0;padding-left:20px;} ul li{margin:5px 0;}
+  figure{margin:14px 0 4px;text-align:center;}
+  figure img{display:block;width:100%;height:auto;max-width:340px;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#fff;}
+  figcaption{font-size:14px;color:var(--sub);margin-top:6px;}
+  .key{border:2px solid var(--main);}
+  .warn{border-left:4px solid #b45309;background:#fff8ec;padding:10px 14px;margin:14px 0;border-radius:0 8px 8px 0;}
+  details{background:#fff;border:1px solid var(--line);border-radius:12px;margin:8px 0;}
+  summary{cursor:pointer;font-weight:700;padding:13px 16px;min-height:48px;}
+  details>div{padding:0 16px 14px;}
+  #kakao{display:none;} .kakao #kakao{display:block;}
+  [hidden]{display:none!important;}
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:14px;}
+</style>
+</head>
+<body>
+<header><div>
+  <p data-t="company"></p>
+  <h1><span data-t="app">ERP</span> 사용 안내</h1>
+  <p>휴대폰에서는 앱 아이콘 만들기, 로그인, 알림 켜기까지 처음 한 번만 하면 됩니다.</p>
+</div></header>
+<main>
+
+<nav aria-label="바로 가기">
+  <a href="#phone">1. 휴대폰 설정</a>
+  <a href="#push">2. 알림 켜기</a>
+  <a href="#pc">3. PC에 설치</a>
+  <a href="#use">4. 메뉴별 사용법</a>
+</nav>
+
+<div class="warn" id="kakao" role="note">
+  지금 카카오톡 안에서 보고 있습니다. 여기서는 앱 아이콘을 만들 수 없으니, 아래 설정은 1번 단추로 <b class="os-ios">사파리</b><b class="os-android">크롬</b>을 열어서 진행해 주세요.
+</div>
+
+<h2 id="phone">1. 휴대폰 설정</h2>
+<p class="lead">홈 화면에 아이콘을 만들면 앱처럼 열립니다. 로그인도 계속 유지됩니다.</p>
+
+<div class="seg" role="group" aria-label="휴대폰 종류">
+  <button type="button" data-os="ios" aria-pressed="false">아이폰</button>
+  <button type="button" data-os="android" aria-pressed="false">안드로이드(갤럭시)</button>
+</div>
+
+<section class="box os-ios">
+  <h3 style="margin-top:0">아이폰</h3>
+  <ol class="s">
+    <li>아래 단추로 <b>사파리</b>에서 로그인 화면을 엽니다.
+      <a class="btn go" href="../home.html">로그인 화면 열기</a>
+      <small>카카오톡 안에서 열리면 화면 아래 공유 단추를 누르고 사파리를 고릅니다.</small></li>
+    <li>주소창 옆 <b>페이지 메뉴</b>나 <b>⋯</b> 단추를 누르고 <b>공유</b>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>를 누릅니다.
+      <small>화면 아래에 공유 단추가 바로 보이면 그것을 누릅니다.</small></li>
+    <li>목록을 아래로 내려 <b>홈 화면에 추가</b>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>를 누릅니다.
+      <small>안 보이면 목록 맨 아래 「동작 편집」에서 추가합니다.</small></li>
+    <li><b>웹 앱으로 열기</b>가 있으면 켜고, <b>추가</b>를 누릅니다.</li>
+    <li>홈 화면에 생긴 「<span data-t="icon">회사</span>」 아이콘을 눌러 로그인합니다.
+      <small>지금 쓰는 종합정보시스템 아이디와 비밀번호를 그대로 씁니다.</small></li>
+  </ol>
+  <p class="sm">아이폰은 홈 화면 아이콘으로 열어야만 알림을 켤 수 있습니다(iOS 16.4 이상).</p>
+</section>
+
+<section class="box os-android">
+  <h3 style="margin-top:0">안드로이드(갤럭시)</h3>
+  <p class="sm">홈 화면에 「<span data-t="icon">회사</span>」 아이콘이 이미 있으면 그대로 쓰고, <a href="#push">알림 켜기</a>로 넘어가세요.</p>
+  <ol class="s">
+    <li>아래 단추로 <b>크롬</b>에서 로그인 화면을 엽니다.
+      <a class="btn go" href="../home.html">크롬으로 로그인 화면 열기</a>
+      <small>다른 브라우저로 열리면 크롬 앱을 켜고 주소창에 <b data-t="host"></b> 를 입력합니다.</small></li>
+    <li>오른쪽 위 <b>⋮</b> 단추를 누릅니다.</li>
+    <li><b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 누르고 <b>설치</b>를 누릅니다.</li>
+    <li>홈 화면에 생긴 「<span data-t="icon">회사</span>」 아이콘을 눌러 로그인합니다.
+      <small>안 보이면 앱 목록에서 찾습니다. 지금 쓰는 종합정보시스템 아이디와 비밀번호를 그대로 씁니다.</small></li>
+  </ol>
+</section>
+
+<h2 id="push">2. 알림 켜기</h2>
+<p class="lead">켜지 않으면 휴대폰으로 알림이 오지 않습니다. 꼭 켜 주세요.</p>
+<section class="box key">
+  <ol class="s">
+    <li><b>홈 화면 아이콘</b>으로 앱을 엽니다.</li>
+    <li>왼쪽 위 <b>☰</b>을 누르고 <b>내 정보관리</b> → <b>내 정보</b>로 들어갑니다.</li>
+    <li>「휴대폰 앱 · 알림」에서 <b>알림 켜기</b>를 누릅니다.
+      <figure><img src="img/push_off.webp" width="724" height="390" alt="내 정보 화면의 휴대폰 앱 · 알림 칸. 오른쪽에 알림 켜기 단추가 있다" loading="lazy"></figure></li>
+    <li>휴대폰이 허용할지 물으면 <b>허용</b>을 누릅니다.</li>
+    <li><b>시험 알림</b>을 눌러 알림이 오면 끝입니다.
+      <figure><img src="img/push_on.webp" width="724" height="390" alt="알림을 켠 뒤의 모습. 시험 알림 단추와 알림 끄기 단추가 보인다" loading="lazy"></figure></li>
+  </ol>
+</section>
+<p>화면에는 「연차 결재 알림」이라고 적혀 있지만, 켜 두면 아래 알림이 함께 옵니다.</p>
+<ul>
+  <li data-if="chat">내가 참여한 용역의 「<span data-t="chat">프로젝트 대화</span>」 새 글, 나를 <b>@이름</b>으로 부른 글</li>
+  <li>내가 결재할 연차 신청(결재하는 사람만)</li>
+</ul>
+<p class="sm">내 연차가 승인됐는지는 알림이 오지 않습니다. 연차관리의 「신청 내역」에서 봅니다.</p>
+
+<h2 id="pc">3. PC에 설치</h2>
+<section class="box">
+  <p style="margin-top:0">Windows 10과 11에서 씁니다. PC에서 이 페이지를 열고 진행하세요.</p>
+  <ol class="s">
+    <li><a href="../desktop/"><span data-t="app">ERP</span> 내려받기</a>에서 「설치 파일 내려받기」를 누르고, 받은 파일을 실행합니다.</li>
+    <li>「Windows의 PC 보호」 창이 뜨면 <b>추가 정보</b> → <b>실행</b>을 누릅니다.
+      <small>회사 안에서만 쓰는 앱이라 뜨는 안내입니다.</small></li>
+    <li>바탕 화면의 「<span data-t="app">ERP</span>」를 열고 로그인합니다.</li>
+  </ol>
+  <ul class="sm">
+    <li>창의 X를 눌러도 꺼지지 않고 시계 옆에 남아 알림을 보냅니다.</li>
+    <li>새 버전은 시계 옆 아이콘을 오른쪽 클릭하고 「업데이트 후 다시 시작」을 누르면 적용됩니다.</li>
+  </ul>
+</section>
+
+<h2 id="use">4. 메뉴별 사용법</h2>
+<p class="lead">휴대폰은 왼쪽 위 ☰, PC는 왼쪽에 메뉴가 있습니다.</p>
+<figure><img src="img/drawer.webp" width="640" height="690" alt="휴대폰에서 메뉴를 연 모습. 홈, 프로젝트 대화, 공정관리, 연차관리, 업무관리, 내 정보관리가 있다" loading="lazy"><figcaption>아래 그림의 이름과 용역은 모두 예시입니다.</figcaption></figure>
+
+<div data-if="office">
+<h3>오늘 사무실 (홈)</h3>
+<p>누가 사무실에 있고, 누가 외근·출장·회의·휴가인지 봅니다.</p>
+<ul>
+  <li>외근이나 출장을 갈 때 <b>내 상태 바꾸기</b>를 눌러 상태를 고르고 <b>내 상태 저장</b>을 누릅니다.</li>
+  <li>복귀 시각이 지나면 저절로 「사무실」로 돌아옵니다.</li>
+  <li>휴가는 승인된 연차가 저절로 나옵니다.</li>
+  <li>다른 직원의 상태도 바꿔 줄 수 있습니다. 근무시간에 바꾼 기록은 모든 직원이 봅니다.</li>
+</ul>
+<figure><img src="img/home.webp" width="780" height="1410" alt="휴대폰 홈의 오늘 사무실. 팀별로 직원 상태가 목록으로 보인다" loading="lazy"></figure>
+<figure><img src="img/status.webp" width="708" height="988" alt="상태 바꾸기 창. 외근을 고르면 목적지와 복귀 예정 시각을 넣는 칸이 나온다" loading="lazy"></figure>
+</div>
+
+<h3>통합 달력 (홈)</h3>
+<p>회사 일정, 용역 일정, 연차를 한곳에서 봅니다. 날짜를 누르면 그날 내용이 자세히 나옵니다.</p>
+
+<div data-if="chat">
+<h3 data-t="chat">프로젝트 대화</h3>
+<p>평소 연락은 카톡으로 하고, 이곳에는 용역에서 한 일을 한 줄씩 남깁니다. 사소한 일은 적지 않아도 됩니다.</p>
+<ul>
+  <li>용역명이나 관리번호로 찾아서 엽니다. 내가 참여하지 않은 용역에도 쓸 수 있습니다. 기술지원 용역은 <span data-t="admin">관리팀</span>만 씁니다.</li>
+  <li>적는 예: 「착수계 제출」, 「12~13일 측량 완료」, 「메일로 1차 송부」, 「보완요청 받음」</li>
+  <li>보고회나 주민설명회는 날짜와 함께 간 사람을 적습니다.</li>
+  <li>일한 날과 쓰는 날이 다르면 일한 날짜를 적습니다.</li>
+  <li><b>@이름</b>을 쓰면 그 사람에게 알림이 갑니다.</li>
+  <li>글 옆 <b>⋯</b>에서 답장하고, 내가 쓴 글은 고치거나 지울 수 있습니다.</li>
+  <li data-if="noattach">파일 첨부는 아직 쓸 수 없습니다.</li>
+</ul>
+<div class="warn">회사 업무 기록이라 전 직원이 볼 수 있습니다. 계약금액이나 선금 같은 <b>금액은 적지 않습니다.</b></div>
+<figure><img src="img/chat.webp" width="780" height="660" alt="용역 대화방. 착수계 제출, 측량 완료 같은 글이 한 줄씩 쌓여 있다" loading="lazy"></figure>
+</div>
+
+<h3>연차관리</h3>
+<ul>
+  <li><b>연차 신청</b>에서 날짜나 시간을 고르고 <b>신청하기</b>를 누릅니다.</li>
+  <li><b>신청 내역</b>에서 승인 상태를 보고, 신청을 취소할 수 있습니다.</li>
+  <li><b>휴가 계획</b>에 예정만 먼저 올려 둘 수 있습니다. 결재가 올라가거나 연차가 줄지 않습니다.</li>
+  <li data-if="cert">사용한 연차는 「신청 내역」에서 <b>확인서</b>를 눌러 PDF로 받습니다.</li>
+</ul>
+<figure><img src="img/leave.webp" width="780" height="1560" alt="연차 신청 화면. 종류와 방식을 고르고 달력에서 날짜를 누른다" loading="lazy"></figure>
+
+<h3>업무관리</h3>
+<ul>
+  <li><b>내 업무일지</b>에 그날 할 일과 한 일을 적고 <b>저장</b>을 누릅니다.</li>
+  <li data-if="timeline"><b data-t="person">직원 타임라인</b>에서 내가 한 일을 날짜순으로 봅니다. 대화에 쓴 글과 외근·출장·휴가가 저절로 모입니다. 다른 직원의 기록도 볼 수 있습니다.</li>
+</ul>
+
+<h3>공정관리</h3>
+<ul>
+  <li><b>내 프로젝트</b>에서 내가 맡은 용역을 봅니다.</li>
+  <li><b>주간보고</b>에서 용역별 진행 상황을 봅니다.<span data-if="timeline"> 공정률 아래 <b data-t="progress">진행현황</b>을 누르면 그 용역에서 한 일이 날짜순으로 나옵니다.</span></li>
+</ul>
+
+<h3>자주 쓰는 메뉴 모으기 (PC 앱)</h3>
+<p>「전체메뉴」에서 메뉴에 마우스를 올리고 <b>☆</b>를 누르면 「나의메뉴」에 모입니다.</p>
+
+<h2 id="help">잘 안 될 때</h2>
+<details><summary>알림이 오지 않아요</summary><div>
+  <p>「내 정보」에서 <b>시험 알림</b>을 눌러 봅니다. 그래도 안 오면 휴대폰 설정 → 알림에서 「<span data-t="icon">회사</span>」<span class="os-android">와 크롬</span>의 알림을 허용하고, 방해 금지 모드가 켜져 있는지 봅니다.</p>
+  <p class="os-ios">아이폰에서 「알림 켜기」 단추가 없으면 사파리로 연 화면입니다. 홈 화면 아이콘으로 다시 열어 주세요.</p>
+</div></details>
+<details><summary>메뉴에 「홈 화면에 추가」가 없어요</summary><div>
+  <p>카카오톡 안에서 열린 화면일 수 있습니다. <span class="os-ios">화면 아래 공유 단추를 누르고 사파리를 고릅니다.</span><span class="os-android">화면 아래 ⋮ 단추를 누르고 「다른 브라우저로 열기」를 고릅니다.</span></p>
+</div></details>
+<details><summary>로그인이 안 돼요</summary><div>
+  <p>관리자에게 아이디·비밀번호 초기화를 요청합니다.</p>
+</div></details>
+<details><summary>휴대폰을 바꿨어요</summary><div>
+  <p>새 휴대폰에서 1번과 2번을 다시 합니다. 알림은 기기마다 따로 켭니다.</p>
+</div></details>
+<details><summary>화면이 이상하거나 오류가 나요</summary><div>
+  <p>앱을 껐다가 다시 켭니다. PC 앱은 시계 옆 아이콘을 오른쪽 클릭하고 「종료」를 누른 뒤 다시 엽니다. 계속되면 화면을 캡처해서 무엇을 누르다 생겼는지와 함께 <span data-t="admin">관리팀</span>에 알려 주세요.</p>
+</div></details>
+
+<footer class="sm"><span data-if="label">지금은 <span data-t="label"></span>이라 화면이 조금씩 바뀔 수 있습니다.</span></footer>
+</main>
+<script>
+(function () {
+  var c = window.APP_CONFIG || {}, P = c.PWA || {}, chat = c.CHAT || {}, tl = c.TIMELINE || {}, of = c.OFFICE_VIEW || {}, d = document, root = d.documentElement;
+  var host = P.HOST || location.host, start = P.START_URL || 'home.html';
+  var T = { company: c.COMPANY_SHORT || '', app: c.DESKTOP_APP_NAME || 'ERP', icon: P.SHORT_NAME || c.COMPANY_SHORT || 'ERP', chat: chat.MENU_LABEL, admin: c.ADMIN_TEAM_NAME,
+    person: tl.PERSON_LABEL, progress: tl.PROJECT_LABEL, label: c.RELEASE_LABEL, host: host + '/' + start };
+  var ON = { chat: chat.ENABLED, noattach: !chat.ATTACH, timeline: tl.ENABLED, office: of.ENABLED && of.STAGE === 'all', cert: c.LEAVE_CERT && c.LEAVE_CERT.ENABLED !== false, label: c.RELEASE_LABEL };
+  function each(s, f) { [].forEach.call(d.querySelectorAll(s), f); }
+  each('[data-t]', function (e) { var v = T[e.getAttribute('data-t')]; if (v) e.textContent = v; });
+  each('[data-if]', function (e) { e.hidden = !ON[e.getAttribute('data-if')]; });
+  if (c.COLOR_PRIMARY) root.style.setProperty('--main', c.COLOR_PRIMARY);
+  if (c.LOGO_URL) d.getElementById('ico').href = '../' + c.LOGO_URL;
+  d.title = T.app + ' 사용 안내';
+
+  // 휴대폰 종류: 저절로 고르고, 단추로 바꿀 수 있다. 자바스크립트가 없으면 둘 다 보인다.
+  var ua = navigator.userAgent || '', android = /Android/i.test(ua), kakao = /KAKAOTALK/i.test(ua);
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  function pick(os) {
+    root.setAttribute('data-os', os);
+    each('.seg button', function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-os') === os)); });
+  }
+  root.classList.add('js'); pick(android ? 'android' : 'ios');
+  each('.seg button', function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-os')); }); });
+  if (kakao) root.classList.add('kakao');
+
+  // 로그인 화면 열기: 안드로이드 = 크롬으로, 아이폰 카카오톡 안 = 기본 브라우저로. 나머지는 보통 링크.
+  var url = new URL('../' + start, location.href).href;
+  each('.go', function (a) {
+    a.href = url;
+    if (android && !(/Chrome\//.test(ua) && !/; wv\)|SamsungBrowser|KAKAOTALK|NAVER|Whale|EdgA|OPR\//i.test(ua)))
+      a.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+    else if (ios && kakao) a.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+  });
+})();
+</script>
+</body>
+</html>
