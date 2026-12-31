@@ -39,9 +39,18 @@
       }
     },
     {
+      "key": "safety",
+      "label": "안전점검",
+      "short": "안전점검",
+      "link": {
+        "label": "시설물 안전점검 업무 보기",
+        "url": "/service-design.html#inspection"
+      }
+    },
+    {
       "key": "cm",
-      "label": "감리",
-      "short": "감리",
+      "label": "건설사업관리(감리)",
+      "short": "건설사업관리",
       "link": {
         "label": "건설사업관리(감리) 업무 보기",
         "url": "/service-cm.html"
@@ -549,6 +558,138 @@
       "file": "/videos/file/design-7.mp4",
       "youtube": "",
       "uploaded": "2026-12-26"
+    },
+    {
+      "id": "safety-1",
+      "topic": "safety",
+      "series": "안전점검 1편",
+      "title": "시설물도 건강검진을 받는다",
+      "subject": "보도육교로 보는 안전점검",
+      "description": "멀쩡해 보이는 육교도 정기적으로 살핍니다. A부터 E까지 다섯 등급이 무엇을 뜻하고, 등급에 따라 무엇이 달라지는지 봅니다.",
+      "duration": "1:06",
+      "file": "/videos/file/safety-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "safety-2",
+      "topic": "safety",
+      "series": "안전점검 2편",
+      "title": "배가 나온 옹벽",
+      "subject": "옹벽 점검에서 살피는 곳",
+      "description": "불룩해진 벽, 기울기와 금, 막힌 물구멍. 옹벽이 보내는 신호를 어디서 찾는지 알려 드립니다.",
+      "duration": "1:08",
+      "file": "/videos/file/safety-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "safety-3",
+      "topic": "safety",
+      "series": "안전점검 3편",
+      "title": "콘크리트를 왜 두드릴까",
+      "subject": "강도와 탄산화, 균열 조사",
+      "description": "두드려서 강도를 짐작하고, 약을 뿌려 색을 보고, 금을 지도로 남깁니다. 콘크리트에게 묻는 방법들입니다.",
+      "duration": "1:13",
+      "file": "/videos/file/safety-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "safety-4",
+      "topic": "safety",
+      "series": "안전점검 4편",
+      "title": "장마 전에 둑을 걷는 이유",
+      "subject": "하천 제방과 수문 점검",
+      "description": "둑에 난 작은 구멍이 물길이 될 수 있습니다. 홍수기 전과 중간, 지나간 뒤에 각각 무엇을 보는지 따라갑니다.",
+      "duration": "1:10",
+      "file": "/videos/file/safety-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "safety-5",
+      "topic": "safety",
+      "series": "안전점검 5편",
+      "title": "다리도 무릎이 시큰하다",
+      "subject": "교량의 이음매와 받침, 기초",
+      "description": "다리는 더우면 늘고 추우면 줄어듭니다. 이음매의 틈과 받침, 물속 기초를 살피는 이유를 알아봅니다.",
+      "duration": "1:03",
+      "file": "/videos/file/safety-5.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "safety-6",
+      "topic": "safety",
+      "series": "안전점검 6편",
+      "title": "터널이 흘리는 땀",
+      "subject": "터널 벽과 배수로 점검",
+      "description": "천장에서 떨어지는 물은 땀일까요, 새는 물일까요? 금의 방향과 배수로, 벽 뒤의 빈 곳까지 살펴봅니다.",
+      "duration": "1:02",
+      "file": "/videos/file/safety-6.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "safety-7",
+      "topic": "safety",
+      "series": "안전점검 7편",
+      "title": "다리의 종합검진 날",
+      "subject": "정기점검, 정밀점검, 정밀안전진단의 차이",
+      "description": "눈으로 보는 점검부터 버티는 힘까지 따지는 진단까지. 세 단계가 어떻게 다르고 언제 받는지 비교합니다.",
+      "duration": "1:07",
+      "file": "/videos/file/safety-7.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "cm-1",
+      "topic": "cm",
+      "series": "건설사업관리 1편",
+      "title": "건설사업관리기술인은 누구 편?",
+      "subject": "감리라고도 부르는 사람이 하는 일",
+      "description": "현장에서 구경만 하는 것처럼 보이는 분, 누구일까요? 발주청과 시공사 사이에서 도면대로 짓는지 확인하는 일을 소개합니다.",
+      "duration": "1:12",
+      "file": "/videos/file/cm-1.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "cm-2",
+      "topic": "cm",
+      "series": "건설사업관리 2편",
+      "title": "묻히면 못 봅니다",
+      "subject": "묻기 전에 확인하는 검측",
+      "description": "땅속 관은 덮고 나면 다시 볼 수 없습니다. 묻기 전에 기울기와 다짐을 확인하고 사진으로 남기는 과정입니다.",
+      "duration": "0:56",
+      "file": "/videos/file/cm-2.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "cm-3",
+      "topic": "cm",
+      "series": "건설사업관리 3편",
+      "title": "트럭이 그냥 돌아간 날",
+      "subject": "콘크리트와 아스콘 품질시험",
+      "description": "현장까지 온 트럭이 왜 그냥 돌아갈까요? 콘크리트의 묽기와 강도, 아스콘의 온도를 확인하는 이유입니다.",
+      "duration": "0:52",
+      "file": "/videos/file/cm-3.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
+    },
+    {
+      "id": "cm-4",
+      "topic": "cm",
+      "series": "건설사업관리 4편",
+      "title": "도면에 없는 관이 나왔다",
+      "subject": "설계변경과 준공검사",
+      "description": "땅을 파다 도면에 없는 관을 만나면 어떻게 할까요? 설계를 바꾸는 절차와 공사를 마치는 검사까지 이어서 봅니다.",
+      "duration": "0:56",
+      "file": "/videos/file/cm-4.mp4",
+      "youtube": "",
+      "uploaded": "2026-12-31"
     }
   ]
 }
