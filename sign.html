@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<title>계약서 확인</title>
+<!-- 전자계약 상대방 화면(로그인 없음). 주소의 # 뒤 값이 링크 — 서버 접속 기록에 남지 않는다. 방문 통계·외부 글꼴을 넣지 않는다.
+     판정은 모두 서버(Edge Function esign). 이 화면은 보여 주고 올리기만 한다. 회사 이름·문의처 = config.js -->
+<script src="config.js"></script>
+<script src="esign-doc.js?v=2027010101"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;background:#f1f5f9;color:#0f172a;font-size:16px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+button,input,textarea,select{font:inherit;color:inherit}
+header{background:#0f172a;color:#fff;padding:13px 18px;font-weight:700;font-size:15px}
+main{max-width:640px;margin:0 auto;padding:22px 16px 120px}
+main.wide{max-width:860px}
+h1{font-size:22px;line-height:1.4;margin-bottom:6px}
+h2{font-size:17px;margin:26px 0 8px}
+p{margin-bottom:10px}
+.mut{color:#52627a;font-size:14px}
+.card{background:#fff;border:1px solid #dbe2ea;border-radius:10px;padding:16px;margin:14px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:15px}
+.kv dt{color:#52627a}
+.quote{border-left:3px solid #1d4ed8;background:#fff;padding:10px 14px;margin:14px 0;white-space:pre-wrap}
+.b{display:block;width:100%;min-height:50px;padding:12px 16px;border-radius:8px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-weight:700;text-align:center;cursor:pointer}
+.b.g{background:#fff;color:#1e293b;border-color:#b6c2d1}
+.b:disabled{opacity:.5;cursor:default}
+.b:focus-visible,.opt:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #93b4fd;outline-offset:1px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #dbe2ea;padding:12px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}
+.bar>div{max-width:640px;margin:0 auto;display:flex;gap:10px}
+.pg{position:relative;background:#fff;border:1px solid #cbd5e1;margin-bottom:14px;line-height:0}
+.pg img{width:100%;height:auto;display:block;min-height:200px;-webkit-touch-callout:none}
+.pg .n{position:absolute;right:8px;top:8px;background:rgba(15,23,42,.7);color:#fff;font-size:12px;line-height:1;padding:5px 8px;border-radius:10px}
+.spot{position:absolute;border:2px dashed #1d4ed8;background:rgba(219,234,254,.75);color:#1e3a8a;font-weight:700;font-size:11px;line-height:1.25;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:4px}
+.spot.has{border:0;background:none}
+.spot img{max-width:100%;max-height:100%;min-height:0;width:auto;object-fit:contain}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:1px solid #b6c2d1;border-radius:9px;padding:13px 15px;margin-bottom:9px;cursor:pointer}
+.opt b{display:block}
+.opt.on{border:2px solid #1d4ed8;background:#eff6ff;padding:12px 14px}
+.seal{height:170px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #dbe2ea;border-radius:9px;margin:8px 0}
+.seal img{max-width:150px;max-height:140px}
+.row{display:flex;gap:8px;align-items:center}
+.row .b{min-height:44px;padding:9px 10px;font-size:15px}
+label.f{display:block;font-weight:700;font-size:15px;margin:14px 0 5px}
+input[type=text],input[type=tel],textarea{width:100%;padding:12px;border:1px solid #93a3b8;border-radius:8px;background:#fff;font-size:16px}
+textarea{min-height:130px}
+.ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer;font-size:15px}
+.ck input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#1d4ed8}
+.up{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid #b6c2d1;border-radius:9px;padding:12px 14px;margin-bottom:9px}
+.up .b{width:auto;min-height:42px;padding:8px 16px;font-size:15px;flex:none}
+.up .nm{font-size:14px;color:#52627a}
+.up.ok{border-color:#15803d}
+.up.ok .nm{color:#15803d}
+.err{background:#fee2e2;color:#991b1b;border-radius:8px;padding:12px 14px;margin:12px 0}
+.code{font-size:24px!important;letter-spacing:8px;text-align:center;font-weight:700}
+canvas.draw{width:100%;height:200px;background:#fff;border:1px solid #93a3b8;border-radius:9px;touch-action:none;display:block}
+details{font-size:14px;color:#334155;margin:4px 0 8px 32px}
+details table{border-collapse:collapse;width:100%;margin-top:6px}
+details td,details th{border:1px solid #dbe2ea;padding:6px 8px;text-align:left;vertical-align:top;font-size:13px}
+.step{color:#52627a;font-size:14px;font-weight:700;margin-bottom:4px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header id="co"></header>
+<main id="m" aria-live="polite"><p>여는 중입니다.</p></main>
+<noscript><p style="padding:20px">이 화면은 자바스크립트가 켜진 브라우저에서 열립니다.</p></noscript>
+<script>
+(function () {
+  'use strict';
+  var A = window.APP_CONFIG, C = A.ESIGN || {}, D = window.EsignDoc, T = location.hash.slice(1), M = document.getElementById('m');
+  var URL_ = A.SUPABASE_URL + '/functions/v1/' + (C.FUNCTION || 'esign'), DESK = [A.COMPANY_KO, C.DEPT, C.TEL].filter(Boolean).join(' ').replace(/-/g, '\u2011');
+  var S = { access: '', info: null, method: '', stamp: null, raw: null, deg: 0, scan: null, scanName: '', files: {}, signer: '', title: '', isRep: true, agree: {}, code: '', sent: false };
+  document.getElementById('co').textContent = A.COMPANY_KO; document.title = '계약서 확인 · ' + A.COMPANY_KO;
+
+  // el('div.card', {속성}, 자식...) — 받은 글은 언제나 글자로만 넣는다(innerHTML 안 씀)
+  function el(tag, at) {
+    var p = tag.split('.'), e = document.createElement(p[0]), i; if (p.length > 1) e.className = p.slice(1).join(' ');
+    for (var k in at || {}) { if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), at[k]); else if (k in e && k !== 'list') e[k] = at[k]; else e.setAttribute(k, at[k]); }
+    for (i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c != null && c !== false) e.append(c); });
+    return e;
+  }
+  function show(wide) { M.className = wide ? 'wide' : ''; M.replaceChildren.apply(M, [].slice.call(arguments, 1).reduce(function (a, c) { return a.concat(c); }, []).filter(Boolean)); window.scrollTo(0, 0); }
+  function day(d) { var p = /^(\d+)-(\d+)-(\d+)/.exec(d || ''); return p ? +p[1] + '년 ' + +p[2] + '월 ' + +p[3] + '일' : ''; }
+  function bar() { return el('div.bar', {}, el('div', {}, [].slice.call(arguments))); }
+  function err(t) { var old = document.getElementById('err'); if (old) old.remove(); if (!t) return; var e = el('div.err', { id: 'err', role: 'alert' }, t); M.append(e); e.scrollIntoView({ block: 'center' }); }
+  var NEED = { biz: '사업자등록증', bank: '통장사본', proxy: '위임장' };
+  var END = {
+    old: ['이 링크는 열리지 않습니다', '다시 보낸 메일이 있으면 가장 마지막 메일의 단추를 눌러 주세요. 메일에서 주소가 잘렸을 수도 있습니다.'],
+    recalled: ['보낸 쪽에서 거둔 계약서입니다', '궁금한 점은 담당자에게 물어봐 주세요.'],
+    expired: ['회신 기한이 지났습니다', '계속 진행하려면 담당자에게 다시 보내 달라고 해 주세요.'],
+    locked: ['링크가 잠겼습니다', '번호를 여러 번 틀려 안전을 위해 잠갔습니다. 담당자에게 다시 보내 달라고 해 주세요.'],
+    replied: ['회신하셨습니다', '담당자가 확인하면 완료된 계약서를 메일로 보내 드립니다.'],
+    done: ['계약이 완료되었습니다', '완료된 계약서는 메일로 보내 드렸습니다.'],
+    off: ['지금은 열 수 없습니다', '잠시 뒤 다시 열어 주세요.']
+  };
+  var SAY = {
+    code_old: '번호의 시간이 지났습니다. 번호를 다시 받아 주세요.', wait: '방금 번호를 보냈습니다. 메일함을 보시고, 안 왔으면 1분 뒤 다시 눌러 주세요.', many: '번호를 너무 여러 번 받았습니다. 담당자에게 연락해 주세요.',
+    mail: '메일을 보내지 못했습니다. 잠시 뒤 다시 눌러 주세요.', big: '파일이 너무 큽니다. 더 작은 파일로 올려 주세요.', file: '받을 수 없는 파일입니다. PDF, JPG, PNG로 올려 주세요.', again: '이미 의견을 보내셨습니다. 담당자의 답을 기다려 주세요.',
+    bad: '빠진 것이 있습니다. 적은 내용과 파일을 다시 확인해 주세요.'
+  };
+  function end(st) { var e = END[st]; if (!e) return false; show(false, el('h1', {}, e[0]), S.info && S.info.title ? el('p', {}, '「' + S.info.title + '」') : null, el('p', {}, e[1]), el('p.mut', {}, '문의: ' + DESK)); return true; }
+  function say(r) { if (!end(r.state)) err(r.state === 'code_wrong' ? '번호가 다릅니다. ' + r.left + '번 더 틀리면 링크가 잠깁니다.' : SAY[r.state] || '처리하지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }
+  function call(action, more, form) {
+    var body = Object.assign({ action: action, t: T, access: S.access }, more || {}), o = { method: 'POST', referrerPolicy: 'no-referrer' };
+    if (form) { form.append('data', JSON.stringify(body)); o.body = form; } else { o.headers = { 'Content-Type': 'application/json' }; o.body = JSON.stringify(body); }
+    return fetch(URL_, o).then(function (r) { return r.json(); }, function () { return { state: 'net' }; }).then(function (r) { if (r.state === 'net') return { state: 'error' }; return r; }, function () { return { state: 'error' }; });
+  }
+  // 누르는 동안 잠그고 글을 바꾼다
+  function busy(b, text, p) { var t = b.textContent; b.disabled = true; b.textContent = text; return p.then(function (r) { b.disabled = false; b.textContent = t; return r; }, function (e) { b.disabled = false; b.textContent = t; err((e && e.message) || '처리하지 못했습니다. 다시 눌러 주세요.'); return null; }); }
+
+  /* 1. 처음 */
+  function start() {
+    call('open').then(function (r) {
+      S.info = r;
+      if (end(r.state)) return;
+      if (r.state !== 'ok' && r.state !== 'access') { show(false, el('h1', {}, '열지 못했습니다'), el('p', {}, '인터넷 연결을 확인하고 다시 열어 주세요.'), el('button.b', { onclick: start }, '다시 열기')); return; }
+      var need = r.state === 'access', inp = el('input.code', { type: 'tel', id: 'ac', autocomplete: 'off', maxLength: 8, inputMode: 'numeric' });
+      var go = el('button.b', { onclick: function () {
+        if (need && !inp.value.trim()) { err('확인번호를 넣어 주세요.'); return; }
+        if (need) S.access = inp.value.trim();
+        busy(go, '여는 중', call('open', { view: true })).then(function (v) { if (!v) return; if (v.state === 'ok') { S.info = v; read(); } else if (v.state === 'access_wrong') err('확인번호가 다릅니다. 5번 틀리면 링크가 잠깁니다.'); else say(v); });
+      } }, '계약서 보기');
+      show(false, el('p.step', {}, A.COMPANY_KO + '에서 보낸 계약서'), el('h1', {}, r.title), el('p', {}, r.party + (r.rep ? ' ' + r.rep : '') + ' 님, 계약서를 읽어 보시고 도장을 찍어 회신해 주세요.'),
+        r.message ? el('div.quote', {}, r.message) : null,
+        el('div.card', {}, el('dl.kv', {}, el('dt', {}, '계약 번호'), el('dd', {}, r.doc_no), el('dt', {}, '회신 기한'), el('dd', {}, day(r.deadline)), r.need && r.need.length ? [el('dt', {}, '준비할 서류'), el('dd', {}, r.need.map(function (k) { return NEED[k]; }).join(', '))] : [], el('dt', {}, '문의'), el('dd', {}, DESK))),
+        need ? el('div', {}, el('label.f', { htmlFor: 'ac' }, '담당자가 알려 준 확인번호'), inp, el('div', { style: 'height:12px' })) : null, go, el('p.mut', { style: 'margin-top:12px' }, '회원 가입이나 로그인은 필요 없습니다.'));
+    });
+  }
+  function pages(withStamp) {
+    return S.info.pages.map(function (u, i) {
+      return el('div.pg', {}, el('img', { src: u, alt: (i + 1) + '쪽', loading: i > 1 ? 'lazy' : 'eager', draggable: false }), el('span.n', {}, (i + 1) + ' / ' + S.info.pages.length),
+        S.info.spots.filter(function (s) { return s.page === i + 1; }).map(function (s) {
+          var b = el('div.spot' + (withStamp ? '.has' : ''), {}, withStamp ? el('img', { src: withStamp, alt: '찍은 도장' }) : '도장');
+          b.style.left = s.x * 100 + '%'; b.style.top = s.y * 100 + '%'; b.style.width = s.w * 100 + '%'; b.style.aspectRatio = '1'; return b;
+        }));
+    });
+  }
+  function read() {
+    show(true, el('p.step', {}, '1. 계약서 읽기'), el('h1', {}, S.info.title), el('p.mut', {}, '내용이 다르면 도장을 찍지 말고 「고쳐 달라고 하기」를 눌러 주세요.'), pages(),
+      bar(el('button.b.g', { onclick: change }, '고쳐 달라고 하기'), el('button.b', { onclick: stamp }, '도장 찍기')));
+  }
+  function change() {
+    if (S.info.change_note) { show(false, el('h1', {}, '의견을 보내셨습니다'), el('div.quote', {}, S.info.change_note), el('p', {}, '담당자가 확인하고 연락드립니다. 생각이 바뀌었으면 지금 계약서에 그대로 도장을 찍을 수도 있습니다.'), el('button.b.g', { onclick: read }, '계약서로 돌아가기')); return; }
+    var t = el('textarea', { id: 'note', maxLength: 2000, placeholder: '예: 2쪽 계약기간을 2월 15일까지로 고쳐 주세요.' });
+    var go = el('button.b', { onclick: function () {
+      if (!t.value.trim()) { err('고칠 내용을 적어 주세요.'); return; }
+      busy(go, '보내는 중', call('change', { note: t.value.trim() })).then(function (r) { if (!r) return; if (r.state !== 'ok') { say(r); return; } S.info.change_note = t.value.trim(); show(false, el('h1', {}, '의견을 보냈습니다'), el('p', {}, '담당자가 확인하고 고친 계약서를 다시 보내 드리거나 연락드립니다.')); });
+    } }, '보내기');
+    show(false, el('h1', {}, '고쳐 달라고 하기'), el('label.f', { htmlFor: 'note' }, '어디를 어떻게 고치면 될까요?'), t, bar(el('button.b.g', { onclick: read }, '돌아가기'), go));
+  }
+
+  /* 2. 도장 */
+  function stamp() {
+    var area = el('div'), next = el('button.b', { onclick: function () { if (S.method === 'paper' ? !S.scan : !S.stamp) { err(S.method ? '도장을 먼저 넣어 주세요.' : '방법을 하나 골라 주세요.'); return; } docs(); } }, '다음');
+    var file = el('input', { type: 'file', hidden: true, onchange: function () { var fs = [].slice.call(file.files); file.value = ''; if (fs.length) got(fs); } });
+    var opts = [['photo', '종이에 찍어 사진 올리기', '흰 종이에 도장을 찍고 휴대폰으로 찍어 주세요. 바탕은 저절로 지워집니다.'], ['image', '도장 그림 파일 올리기', 'PNG, JPG'], ['none', '도장이 없어요', '회사 이름으로 만들거나 손으로 서명합니다.'], ['paper', '출력해서 종이에 찍기', '계약서를 출력해 도장을 찍고 스캔하거나 사진 찍어 올립니다.']];
+    var list = opts.map(function (o) { return el('button.opt', { type: 'button', onclick: function () { pick(o[0]); } }, el('b', {}, o[1]), el('span.mut', {}, o[2])); });
+    function light(k) { list.forEach(function (b, i) { var on = opts[i][0] === k || (opts[i][0] === 'none' && (k === 'made' || k === 'drawn')); b.className = 'opt' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on); }); }
+    function pick(k) {
+      err(); light(k);
+      if (k === 'photo' || k === 'image') { S.want = k; file.accept = 'image/*'; file.multiple = false; file.click(); if (S.method !== k) area.replaceChildren(); }
+      else if (k === 'none') { area.replaceChildren(el('div.row', {}, el('button.b.g', { onclick: make }, '회사 이름으로 만들기'), el('button.b.g', { onclick: draw }, '손으로 서명하기'))); area.scrollIntoView({ block: 'nearest' }); }
+      else paper();
+    }
+    function use(method, png) { S.method = method; S.raw = png; S.deg = 0; S.scan = null; return put(png); }
+    function put(png) { S.stamp = png; light(S.method); preview(); return Promise.resolve(); }
+    function preview() {
+      var u = URL.createObjectURL(new Blob([S.stamp], { type: 'image/png' })), turn = function (d) { return function () { S.deg += d; D.rotate(S.raw, S.deg).then(put); }; };
+      area.replaceChildren(el('label.f', {}, '이렇게 찍힙니다'), el('div.seal', {}, el('img', { src: u, alt: '넣을 도장' })), el('div.row', {}, el('button.b.g', { onclick: turn(-3) }, '왼쪽으로 조금'), el('button.b.g', { onclick: turn(3) }, '오른쪽으로 조금'), el('button.b.g', { onclick: turn(90) }, '90도 돌리기')));
+      area.scrollIntoView({ block: 'nearest' });
+    }
+    function got(fs) {
+      if (S.want === 'paper') { S.scanFiles = fs; area.append(el('p', { id: 'wk' }, '파일을 읽는 중입니다.')); D.toPdf(fs).then(function (b) { S.method = 'paper'; S.stamp = null; S.scan = b; S.scanName = fs.length > 1 ? fs[0].name + ' 외 ' + (fs.length - 1) + '개' : fs[0].name; paper(); }).catch(function (e) { paper(); err(e.message); }); return; }
+      area.replaceChildren(el('p', {}, '도장을 오려 내는 중입니다.'));
+      (S.want === 'photo' ? D.stampPhoto(fs[0]) : D.lib('SealPrep').then(function (P) { return D.blobBytes(fs[0]).then(function (b) { return P.toPng(b, { clean: true }); }); }).then(function (r) { if (r.empty) throw new Error('그림에서 도장을 찾지 못했습니다. 다른 그림을 골라 주세요.'); return r.bytes; }))
+        .then(function (png) { return shrink(png); }).then(function (png) { return use(S.want, png); }).catch(function (e) { area.replaceChildren(); err(e.message || '사진을 읽지 못했습니다. JPG나 PNG로 올려 주세요.'); });
+    }
+    function shrink(png) { return D.image(new Blob([png], { type: 'image/png' })).then(function (im) { var k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)); if (k === 1) return png; var c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return D.toBlob(c, 'image/png').then(D.blobBytes); }); }
+    function make() { D.nameStamp(S.info.party).then(function (p) { return use('made', p); }); }
+    function draw() {
+      var c = el('canvas.draw', { 'aria-label': '서명하는 칸' }), g, last = null, box = [1e9, 1e9, 0, 0], r = Math.min(3, window.devicePixelRatio || 1);
+      area.replaceChildren(el('label.f', {}, '칸 안에 손가락이나 마우스로 서명해 주세요'), c, el('div', { style: 'height:8px' }), el('div.row', {}, el('button.b.g', { onclick: draw }, '다시 쓰기'), el('button.b', { onclick: function () {
+        if (box[2] - box[0] < 20 * r) { err('서명을 적어 주세요.'); return; }
+        var p = 8 * r, x = Math.max(0, box[0] - p), y = Math.max(0, box[1] - p), o = document.createElement('canvas'); o.width = box[2] - x + p; o.height = box[3] - y + p; o.getContext('2d').drawImage(c, -x, -y);
+        D.toBlob(o, 'image/png').then(D.blobBytes).then(function (b) { return use('drawn', b); });
+      } }, '이 서명 쓰기')));
+      c.width = c.clientWidth * r; c.height = c.clientHeight * r; g = c.getContext('2d'); g.lineWidth = 3.2 * r; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0f172a';
+      function at(e) { var q = c.getBoundingClientRect(); return [(e.clientX - q.left) * r, (e.clientY - q.top) * r]; }
+      c.onpointerdown = function (e) { c.setPointerCapture(e.pointerId); last = at(e); };
+      c.onpointermove = function (e) { if (!last) return; var p = at(e); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke(); [last, p].forEach(function (q) { box = [Math.min(box[0], q[0]), Math.min(box[1], q[1]), Math.max(box[2], q[0]), Math.max(box[3], q[1])]; }); last = p; };
+      c.onpointerup = c.onpointercancel = function () { last = null; };
+      area.scrollIntoView({ block: 'nearest' });
+    }
+    function paper() {
+      light('paper');
+      var dl = el('button.b.g', { onclick: function () { busy(dl, '준비하는 중', call('print')).then(function (r) { if (!r) return; if (r.state === 'ok') location.href = r.url; else say(r); }); } }, '출력용 계약서 받기');
+      area.replaceChildren(el('div.card', {}, el('p', {}, '1. 계약서를 받아 모두 출력하고 도장을 찍어 주세요.'), dl, el('p', { style: 'margin-top:16px' }, '2. 모든 쪽을 스캔하거나 차례대로 사진 찍어 올려 주세요.'),
+        el('button.b.g', { onclick: function () { S.want = 'paper'; file.accept = 'application/pdf,image/*'; file.multiple = true; file.click(); } }, S.scan ? '다시 올리기' : '찍은 계약서 올리기'), S.scan ? el('p', { style: 'margin:10px 0 0;color:#15803d;font-weight:700' }, '올렸습니다: ' + S.scanName) : null,
+        el('p.mut', { style: 'margin:12px 0 0' }, '종이 원본은 버리지 말고 담당자에게 보내 주세요.')));
+      area.scrollIntoView({ block: 'nearest' });
+    }
+    show(false, el('p.step', {}, '2. 도장 넣기'), el('h1', {}, '도장을 어떻게 넣을까요?'), list, file, area, bar(el('button.b.g', { onclick: read }, '이전'), next));
+    if (S.method === 'paper') paper(); else if (S.stamp) { light(S.method); preview(); }
+  }
+
+  /* 3. 서류·번호 */
+  function docs() {
+    var up = el('div'), need = function () { return S.info.need.concat(S.isRep ? [] : ['proxy']); };
+    function files() {
+      up.replaceChildren.apply(up, need().map(function (k) {
+        var f = S.files[k], i = el('input', { type: 'file', hidden: true, accept: 'application/pdf,image/*', id: 'f-' + k, onchange: function () {
+          var x = i.files[0]; if (!x) return; err();
+          (x.type === 'application/pdf' || /\.pdf$/i.test(x.name) ? Promise.resolve(x) : D.photo(x, 2000)).then(function (b) { if (b.size > 10 * 1048576) throw new Error('10MB보다 작은 파일로 올려 주세요.'); S.files[k] = { blob: b, name: b === x ? x.name : x.name.replace(/\.[^.]+$/, '') + '.jpg' }; files(); }).catch(function (e) { err(e.message); });
+        } });
+        return el('div.up' + (f ? '.ok' : ''), {}, el('div', {}, el('b', {}, NEED[k]), el('div.nm', {}, f ? f.name : 'PDF나 사진')), i, el('button.b.g', { onclick: function () { i.click(); } }, f ? '바꾸기' : '올리기'));
+      }));
+    }
+    files();
+    function field(id, label, key, ph) { return [el('label.f', { htmlFor: id }, label), el('input', { type: 'text', id: id, value: S[key], maxLength: 60, placeholder: ph || '', oninput: function (e) { S[key] = e.target.value; } })]; }
+    if (!S.signer) S.signer = S.info.rep || '';
+    function radio(v, t) { return el('label.ck', {}, el('input', { type: 'radio', name: 'rep', checked: S.isRep === v, onchange: function () { S.isRep = v; files(); } }), el('span', {}, t)); }
+    var overseas = el('table', {}, el('tr', {}, ['받는 곳', '나라', '하는 일'].map(function (x) { return el('th', {}, x); })), (C.OVERSEAS || []).map(function (o) { return el('tr', {}, el('td', {}, o.name + ' (' + o.contact + ')'), el('td', {}, o.country), el('td', {}, o.what)); }));
+    var items = [['read', '계약 내용을 모두 읽었습니다.'], ['esign', '이 계약을 전자문서로 작성하고 전자서명으로 날인하는 데 동의합니다.'], ['power', '회사를 대표해 날인할 권한이 있습니다.'],
+      ['privacy', '개인정보 수집과 이용에 동의합니다.', el('details', {}, el('summary', {}, '내용 보기'), el('p', {}, '모으는 것: 이름, 직책, 이메일, 접속 주소와 기기 정보, 도장이나 서명, 올린 서류에 적힌 정보(계좌번호 포함)'), el('p', {}, '쓰는 곳: 계약을 맺고 이행하며 그 사실을 증명하는 데 씁니다.'), el('p', {}, '보관: 거래가 끝난 뒤 3년 이상, 계약 관계를 증명할 필요가 있는 동안. 맺지 않은 계약은 90일 뒤 지웁니다.'), el('p', {}, '동의하지 않으셔도 되지만, 그러면 전자계약 대신 종이로 계약해야 합니다.'))],
+      ['abroad', '위 정보를 국외 서버에 보관하는 데 동의합니다.', el('details', {}, el('summary', {}, '내용 보기'), overseas, el('p', { style: 'margin-top:6px' }, '옮기는 때와 방법: 회신할 때 암호화된 통신으로 보냅니다. 보관 기간은 위와 같습니다. 원하지 않으시면 담당자에게 종이 계약을 요청해 주세요.'))]];
+    var checks = items.map(function (x) { return [el('label.ck', {}, el('input', { type: 'checkbox', checked: !!S.agree[x[0]], onchange: function (e) { S.agree[x[0]] = e.target.checked; } }), el('span', {}, x[1])), x[2] || null]; }).reduce(function (a, b) { return a.concat(b); }, []).filter(Boolean);
+    var code = el('input.code', { type: 'tel', id: 'code', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, value: S.code, oninput: function () { S.code = code.value = code.value.replace(/\D/g, ''); } });
+    var ask = el('button.b.g', { onclick: function () { err(); busy(ask, '보내는 중', call('code')).then(function (r) { if (!r) return; if (r.state === 'ok') { S.sent = true; note.textContent = S.info.mail + ' 로 번호를 보냈습니다. 10분 안에 넣어 주세요. 안 보이면 스팸함도 봐 주세요.'; ask.textContent = '번호 다시 받기'; code.focus(); } else say(r); }); } }, S.sent ? '번호 다시 받기' : '이메일로 번호 받기');
+    var note = el('p.mut', { style: 'margin:8px 0' }, S.sent ? '메일로 받은 번호를 넣어 주세요.' : '계약서를 받은 메일(' + S.info.mail + ')로 6자리 번호를 보냅니다.');
+    var go = el('button.b', { onclick: function () {
+      err();
+      var miss = need().filter(function (k) { return !S.files[k]; }).map(function (k) { return NEED[k]; });
+      if (miss.length) { err(miss.join(', ') + '을(를) 올려 주세요.'); return; }
+      if (!S.signer.trim() || !S.title.trim()) { err('이름과 직책을 적어 주세요.'); return; }
+      if (items.some(function (x) { return !S.agree[x[0]]; })) { err('확인과 동의 항목을 모두 눌러 주세요.'); return; }
+      if (S.code.length !== 6) { err('이메일로 받은 6자리 번호를 넣어 주세요.'); return; }
+      var f = new FormData();
+      if (S.method === 'paper') f.append('scan', new Blob([S.scan], { type: 'application/pdf' }), 'scan.pdf'); else f.append('stamp', new Blob([S.stamp], { type: 'image/png' }), 'stamp.png');
+      need().forEach(function (k) { f.append(k, S.files[k].blob, S.files[k].name); });
+      busy(go, '보내는 중', call('reply', { code: S.code, method: S.method, signer: S.signer.trim(), title: S.title.trim(), is_rep: S.isRep, agree: true, consent: items.map(function (x) { return x[1]; }) }, f)).then(function (r) {
+        if (!r) return;
+        if (r.state !== 'ok') { say(r); return; }
+        show(false, el('h1', {}, '회신했습니다'), el('p', {}, '담당자가 도장과 서류를 확인하고 전화드립니다. 확인이 끝나면 완료된 계약서를 메일로 보내 드립니다.'), S.method === 'paper' ? el('p', {}, '종이 원본은 담당자에게 우편으로 보내 주세요.') : null, el('p.mut', {}, '문의: ' + DESK));
+      });
+    } }, '회신하기');
+    show(false, el('p.step', {}, '3. 서류 붙이고 회신'), el('h1', {}, '거의 끝났습니다'),
+      need().length || !S.isRep ? el('h2', {}, '서류 붙이기') : null, el('p.mut', { hidden: !S.info.need.length }, '주민등록번호가 보이면 가리고 올려 주세요.'), up,
+      el('h2', {}, '도장을 찍은 분'), field('sn', '이름', 'signer'), field('st', '직책', 'title', '예: 대표이사'), radio(true, '대표자입니다.'), radio(false, '대표자에게 위임받았습니다. (위임장이 필요합니다)'),
+      el('h2', {}, '확인과 동의'), checks, el('h2', {}, '이메일 번호'), note, ask, el('label.f', { htmlFor: 'code' }, '6자리 번호'), code, bar(el('button.b.g', { onclick: stamp }, '이전'), go));
+  }
+  window.addEventListener('hashchange', function () { location.reload(); });
+  start();
+})();
+</script>
+</body>
+</html>

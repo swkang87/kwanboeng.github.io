@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<title>계약서 확인</title>
+<!-- 전자계약 원본 확인(로그인 없음). 파일은 올리지 않고 이 브라우저에서 확인값만 계산해 보낸다 -->
+<script src="config.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;background:#f1f5f9;color:#0f172a;font-size:16px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+header{background:#0f172a;color:#fff;padding:13px 18px;font-weight:700;font-size:15px}
+main{max-width:600px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:22px;margin-bottom:6px}
+.mut{color:#52627a;font-size:14px}
+#drop{display:block;width:100%;margin:18px 0;padding:44px 16px;background:#fff;border:2px dashed #93a3b8;border-radius:10px;font:inherit;font-weight:700;color:#1e293b;cursor:pointer;text-align:center}
+#drop.on,#drop:focus-visible{border-color:#1d4ed8;background:#eff6ff;outline:none}
+#r{background:#fff;border:1px solid #dbe2ea;border-left:5px solid #64748b;border-radius:8px;padding:16px 18px}
+#r.ok{border-left-color:#15803d}#r.no{border-left-color:#b91c1c}#r.w{border-left-color:#b45309}
+#r b{display:block;font-size:18px;margin-bottom:4px}
+code{display:block;font-size:12px;color:#52627a;margin-top:10px;word-break:break-all}
+</style>
+</head>
+<body>
+<header id="co"></header>
+<main>
+  <h1>계약서 확인</h1>
+  <p>전자계약으로 받은 PDF가 완료된 원본과 같은지 확인합니다.</p>
+  <button id="drop" type="button">PDF를 끌어다 놓거나 눌러서 고르세요</button>
+  <input id="f" type="file" accept="application/pdf,.pdf" hidden/>
+  <div id="r" role="status" hidden></div>
+  <p class="mut" style="margin-top:16px">파일은 어디에도 올라가지 않습니다. 이 기기에서 계산한 확인값만 맞춰 봅니다.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var A = window.APP_CONFIG, C = A.ESIGN || {}, drop = document.getElementById('drop'), f = document.getElementById('f'), box = document.getElementById('r');
+  document.getElementById('co').textContent = A.COMPANY_KO; document.title = '계약서 확인 · ' + A.COMPANY_KO;
+  function show(cls, t, x, sha) { box.hidden = false; box.className = cls; box.replaceChildren(Object.assign(document.createElement('b'), { textContent: t }), document.createTextNode(x)); if (sha) box.append(Object.assign(document.createElement('code'), { textContent: '확인값 ' + sha })); }
+  function check(file) {
+    show('', '확인하는 중입니다', file.name);
+    file.arrayBuffer().then(function (b) { return crypto.subtle.digest('SHA-256', b); }).then(function (h) {
+      var sha = Array.from(new Uint8Array(h)).map(function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('');
+      return fetch(A.SUPABASE_URL + '/functions/v1/' + (C.FUNCTION || 'esign'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', sha: sha }) }).then(function (r) { return r.json(); }).then(function (r) {
+        var d = r.done_at ? new Intl.DateTimeFormat('ko-KR', { timeZone: A.TIME_ZONE || 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' }).format(new Date(r.done_at)) : '';
+        if (r.state === 'final') show('ok', '원본이 맞습니다', r.doc_no + ' · ' + d + ' 완료', sha);
+        else if (r.state === 'sent') show('w', '회신 전에 보낸 계약서입니다', r.doc_no + ' · 이 파일만으로는 계약이 완료된 것이 아닙니다.', sha);
+        else if (r.state === 'none') show('no', '보관된 원본과 다른 파일입니다', '내용이 바뀌었거나, 인쇄·스캔·다른 이름으로 다시 저장한 파일일 수 있습니다. 메일로 받은 파일 그대로 넣어 주세요.', sha);
+        else throw new Error('state');
+      });
+    }).catch(function () { show('no', '확인하지 못했습니다', '잠시 뒤 다시 해 주세요.'); });
+  }
+  drop.onclick = function () { f.click(); };
+  f.onchange = function () { var x = f.files[0]; f.value = ''; if (x) check(x); };
+  ['dragover', 'dragleave', 'drop'].forEach(function (k) { document.addEventListener(k, function (e) { e.preventDefault(); drop.className = k === 'dragover' ? 'on' : ''; if (k === 'drop' && e.dataTransfer.files[0]) check(e.dataTransfer.files[0]); }); });
+})();
+</script>
+</body>
+</html>

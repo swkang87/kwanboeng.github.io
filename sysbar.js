@@ -111,7 +111,7 @@
 
   // ── ERP 제품 버전 (2026-10-23~) — 회사별 값이 아니라 제품 값이다. 다른 회사에 납품해도 같은 코드 = 같은 버전.
   //   config.js 에 두지 않는다. sysbar.js?v= (브라우저 캐시 값)와 섞지 않는다. 올리는 규칙·기록은 CLAUDE.md 「버전」.
-  var APP_VERSION = '3.10.0';
+  var APP_VERSION = '3.11.0';
 
   // icon = 휴대폰 상단 막대(이모지), svg = PC 왼쪽 메뉴(선 아이콘, SIDE_ICONS 키)
   var SYS_MENUS = [
@@ -180,6 +180,7 @@
   //   icon = 화면 탭 줄·휴대폰 하단 바(이모지, 함수면 c 로 계산), short = 휴대폰 하단 바 짧은 이름(없으면 label)
   //   url = 같은 화면 안 탭이 아니라 다른 화면으로 가는 하위 항목(예: 업무관리 → 서류작성 = docs.html). 그 화면은 activeSub 로 탭 키를 넘긴다
   //   guest:false = 비회원 둘러보기(guest.html) 메뉴에서 뺀다
+  function esignOn() { var c = global.APP_CONFIG && global.APP_CONFIG.ESIGN; return !!(c && c.ENABLED); }
   var SECTION_TABS = {
     project: [
       { key:'mine',     label:'내 프로젝트',   icon:'📁', svg:'folder' },
@@ -222,12 +223,13 @@
         url:'timeline.html', show:function(c) { return !c.contractor && !!(global.APP_CONFIG && global.APP_CONFIG.TIMELINE && global.APP_CONFIG.TIMELINE.ENABLED); } },
     ],
     // 서류작성(2026-11-30 상위 메뉴): 탭 키 = docs.html#키. 서류별 권한 키(DB has_perm 과 같은 키). 협력업체는 has_perm 이 늘 false.
-    //   순서 = 공문 → 준공사진 → 착수계 → (계약서류 — 화면이 생기면 여기 추가, 권한 키 docs_contract 는 이미 있음)
+    //   순서 = 공문 → 준공사진 → 착수계 → 준공계 → 전자계약(권한 키 docs_contract)
     docs: [
       { key:'letter',  label:'공문',     icon:'✉️', svg:'doc',    show:function(c) { return c.can('docs_letter'); } },
       { key:'jungong', label:'준공사진', icon:'📷', svg:'folder', show:function(c) { return c.can('docs_photo'); } },
       { key:'chaksu',  label:'착수계',   icon:'📑', svg:'list',   show:function(c) { return c.can('docs_chaksu'); } },
       { key:'jungonggye', label:'준공계', icon:'📋', svg:'doc', show:function(c) { return c.can('docs_chaksu'); } },
+      { key:'esign',   label:'전자계약', icon:'🖋️', svg:'pencil', show:function(c) { return esignOn() && c.can('docs_contract'); } },   // 2027-01-01 — 계약서 보내고 상대 도장·서류 받기
     ],
   };
   // section = 'project' | 'leave' | 'worklog', user = 로그인 사용자(없으면 이 창 세션)
@@ -337,7 +339,7 @@
     { key:'letter_delete',   group:'서류작성', label:'공문 대장 삭제',      desc:'서류작성 → 공문 대장: 줄 삭제(되돌릴 수 없음 — 지운 줄 전체 값은 감사 로그에 남음, 마지막 번호를 지우면 그 번호가 다시 나옴)', pages:['docs.html#letter'] },
     { key:'docs_photo',      group:'서류작성', label:'준공사진',           desc:'서류작성 → 준공사진 생성기',                                                           pages:['docs.html#jungong'] },
     { key:'docs_chaksu',     group:'서류작성', label:'착수계·준공계',       desc:'서류작성 → 착수계·준공계: 착수계·준공계 만들기, 기술자 명부·회사 도장·장비 관리, 서식 올리기', pages:['docs.html#chaksu', 'docs.html#jungonggye'] },
-    { key:'docs_contract',   group:'서류작성', label:'계약서류',           desc:'서류작성 → 계약서류 (화면 준비 중 — 권한만 미리 둠)',                                    pages:[] },
+    { key:'docs_contract',   group:'서류작성', label:'전자계약',           desc:'서류작성 → 전자계약: 계약서 보내기·회신 확인·완료본과 상대 서류(사업자등록증·통장사본) 보기. 직인을 찍어 보내는 것은 관리자만',  pages:['docs.html#esign'] },
     { key:'notice',          group:'홈', label:'공지 작성',          desc:'홈 공지 작성, 다른 사람 공지 수정·삭제 (본인 공지는 작성자도 가능)',               pages:['home.html'] },
     { key:'company_events',  group:'홈', label:'회사 일정',          desc:'홈 회사 일정 등록·수정·삭제',                                                    pages:['home.html'] },
     { key:'home_manage',     group:'홈', label:'홈 투표·자리 배치 관리',   desc:'홈: 남이 만든 투표 마감·삭제·후보 삭제, 사무실 자리 배치 고치기 (직원 상태 바꾸기·본인이 만든 투표는 누구나)', pages:['home.html'] },
@@ -466,7 +468,7 @@
   function approvalBadges() {
     var a = approvalCounts();
     if (!a) return {};
-    return { team_approve: a.team || 0, admin_approve: (a.final || 0) + (a.cancel || 0), letter: letterBadge(a) };
+    return { team_approve: a.team || 0, admin_approve: (a.final || 0) + (a.cancel || 0), letter: letterBadge(a), esign: a.esign || 0 };
   }
   // 서류작성 → 공문 숫자(2026-12-03) = 확정 대기(letter_confirm 권한자) + 내 공문 확정·반려 알림. 연차 total 에는 넣지 않는다
   function letterBadge(a) { return a ? (a.letter || 0) + (a.letter_mine || 0) : 0; }
@@ -476,8 +478,12 @@
     var c = _ssGet(APPR_KEY);
     if (!force && c && c.uid === u.id && (Date.now() - c.at) < APPR_TTL) return Promise.resolve(c.data);
     if (_apprInflight && _apprInflight.uid === u.id && !force) return _apprInflight.p;
-    var p = sbClient.rpc('my_pending_approvals').then(function(r) {
+    // 전자계약 할 일(회신 확인 차례 등) 수는 권한이 있는 사람만 따로 묻는다. 못 읽어도 결재 숫자는 그대로
+    var es = (esignOn() && can('docs_contract')) ? sbClient.rpc('esign_todo').then(function(r) { return r.error ? 0 : (r.data || 0); }, function() { return 0; }) : Promise.resolve(0);
+    var p = Promise.all([sbClient.rpc('my_pending_approvals'), es]).then(function(two) {
+      var r = two[0];
       if (r.error || !r.data) { logError(r.error, '결재 대기 건수 조회'); return getApprovals(); }
+      r.data.esign = two[1];
       var now = _me();
       if (!now || now.id !== u.id) return getApprovals();   // 응답 사이 로그아웃·만료 — 쓰지 않는다
       _ssSet(APPR_KEY, { uid: u.id, at: Date.now(), data: r.data });
@@ -3057,7 +3063,7 @@
       var chatTotal = chatCnt && chatCnt.total > 0 ? chatCnt.total : 0;
       function menuBadge(key) {
         if (key === 'leave') return (appr && appr.total > 0) ? appr.total : 0;
-        if (key === 'docs') return letterBadge(appr);   // 공문 확정 대기 + 내 공문 알림(2026-12-03)
+        if (key === 'docs') return letterBadge(appr) + ((appr && appr.esign) || 0);   // 공문 확정 대기 + 내 공문 알림(2026-12-03)
         if (key === 'chat') return chatTotal;
         return 0;
       }
@@ -3810,6 +3816,11 @@
     var c = global.APP_CONFIG && global.APP_CONFIG.LEAVE_CERT;
     return c ? { prefix: c.NO_PREFIX || '', pad: c.NO_PAD || 3 } : null;
   }
+  // 전자계약 번호 모양·메일에 쓰는 회사 값(config ESIGN) → app_settings.esign (DB esign_save · Edge Function esign 이 읽음)
+  function esignSetting() {
+    var a = global.APP_CONFIG || {}, c = a.ESIGN;
+    return c ? { prefix: c.NO_PREFIX || '전자', pad: c.NO_PAD || 3, company: a.COMPANY_KO || '', dept: c.DEPT || '', tel: c.TEL || a.TEL || '' } : null;
+  }
   function syncAppSettings(sbClient, userId) {
     var name = (global.APP_CONFIG && global.APP_CONFIG.ADMIN_TEAM_NAME) || null;
     var row = { id: 1, admin_team_name: name, doc_writer_teams: docWriterTeams(), synced_at: new Date().toISOString(), synced_by: userId || null };
@@ -3823,6 +3834,8 @@
     if (pfd) row.project_folder = pfd;
     var lct = leaveCertSetting();
     if (lct) row.leave_cert = lct;
+    var esg = esignSetting();
+    if (esg) row.esign = esg;
     return sbClient.from('app_settings').select('*').eq('id', 1).maybeSingle().then(function(r) {
       if (r.error) return { synced: false, changed: false, error: r.error };
       var cur = r.data;
@@ -3832,7 +3845,8 @@
           && (!g2b || canonJson(cur.g2b) === canonJson(g2b))
           && (!chat || canonJson(cur.chat) === canonJson(chat))
           && (!pfd || canonJson(cur.project_folder) === canonJson(pfd))
-          && (!lct || canonJson(cur.leave_cert) === canonJson(lct))) return { synced: true, changed: false, error: null };
+          && (!lct || canonJson(cur.leave_cert) === canonJson(lct))
+          && (!esg || canonJson(cur.esign) === canonJson(esg))) return { synced: true, changed: false, error: null };
       var q = cur ? sbClient.from('app_settings').update(row).eq('id', 1).select('id')
                   : sbClient.from('app_settings').insert(row).select('id');
       return q.then(function(w) {

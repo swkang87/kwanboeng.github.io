@@ -11,7 +11,7 @@
 html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
 </style>
 <script src="config.js"></script>
-<script src="sysbar.js?v=2026123114"></script>
+<script src="sysbar.js?v=2027010101"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js" integrity="sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
@@ -28,6 +28,7 @@ html, body, #root, button, input, select, textarea { font-family: 'Pretendard', 
 <script src="hwpx-engine.js?v=2026113005"></script>
 <script src="doc-defs.js?v=2026113005"></script>
 <script src="doc-letters.js?v=2026120301"></script>
+<script src="esign-doc.js?v=2027010101"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#f1f5f9;color:#0f172a;font-size:14px;overflow-x:hidden;}
@@ -246,10 +247,507 @@ a.lt-badge.d:hover{background:#ddd6fe;}
 .ck .page{padding:0;margin:0;max-width:1100px;}
 .ck .modal p{font-size:inherit;color:inherit;line-height:normal;white-space:normal;}
 @media(max-width:768px){.ck .page{padding:0;}}
+/* ── 전자계약(2027-01-01) ── */
+.es-mt{margin-top:12px;}
+.es-two{display:grid;grid-template-columns:400px minmax(0,1fr);gap:14px;align-items:start;}
+.es-two.r{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+.es-f{margin:10px 0;}
+.es-f label,.es-lb{display:block;font-size:12px;font-weight:700;color:#334155;margin:0 0 4px;}
+.es-lb{margin-top:14px;}
+.es-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.es-pair .es-f{margin-top:0;}
+.es-in{border-left:2px solid #cbd5e1;padding:2px 0 2px 12px;margin:4px 0 10px;}
+.es-days{display:flex;align-items:center;gap:8px;font-size:13px;}
+.es-days input{width:80px;}
+.es-off{color:#94a3b8;cursor:default;}
+.es-clause{margin-top:6px;padding:8px 10px;background:#fff;border-radius:6px;color:#0f172a;user-select:all;}
+.es-go{padding:11px;font-size:14px;}
+.es-new{padding:9px 16px;font-size:13px;}
+.es-drop{display:block;padding:22px 14px;border:2px dashed #cbd5e1;border-radius:8px;text-align:center;font-size:13px;font-weight:700;color:#334155;cursor:pointer;background:#f8fafc;}
+.es-drop.s{display:inline-block;padding:6px 12px;border:1px solid #cbd5e1;font-size:12px;font-weight:600;}
+.es-drop:hover,.es-drop:focus-visible{border-color:#18637d;outline:none;}
+.es-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+.es-view{background:#e4e9ed;border:1px solid #cbd5e1;border-radius:8px;padding:12px;max-height:calc(100vh - 150px);overflow:auto;}
+.es-view.s{max-height:560px;padding:8px;}
+.es-pg{position:relative;background:#fff;margin:0 auto 12px;max-width:860px;box-shadow:0 1px 5px rgba(0,0,0,.12);}
+.es-pg img{display:block;width:100%;height:100%;user-select:none;}
+.es-spot{position:absolute;aspect-ratio:1;border:2px dashed #b91c1c;background:rgba(254,226,226,.6);color:#991b1b;font-size:11px;font-weight:700;line-height:1.2;display:flex;align-items:center;justify-content:center;text-align:center;cursor:move;touch-action:none;border-radius:3px;}
+.es-spot.them{border-color:#1d4ed8;background:rgba(219,234,254,.65);color:#1e3a8a;}
+.es-spot .ctl{position:absolute;top:100%;left:50%;transform:translateX(-50%);display:none;background:#fff;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;}
+.es-spot:hover .ctl,.es-spot:focus .ctl,.es-spot:focus-within .ctl{display:flex;}
+.es-spot .ctl:before{content:'';position:absolute;left:0;right:0;top:-6px;height:6px;}
+.es-spot .ctl button{border:0;background:none;width:28px;height:28px;font-size:15px;cursor:pointer;color:#0f172a;}
+.es-empty{padding:60px 20px;text-align:center;color:#64748b;font-size:13px;line-height:1.7;}
+.es-two>div>.es-empty{border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;padding:120px 20px;}
+.es-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;}
+.es-bar .jg-in{width:280px;max-width:100%;}
+.es-list{padding:0;overflow:hidden;}
+.es-list table{width:100%;border-collapse:collapse;font-size:13.5px;}
+.es-list th{text-align:left;font-size:12px;color:#64748b;font-weight:700;padding:10px 14px;border-bottom:1px solid #e2e8f0;white-space:nowrap;}
+.es-list td{padding:12px 14px;border-bottom:1px solid #f1f5f9;vertical-align:top;}
+.es-list tr:last-child td{border-bottom:0;}
+.es-list tbody tr{cursor:pointer;}
+.es-list tbody tr:hover{background:#f8fafc;}
+.es-list .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.es-list .no{white-space:nowrap;color:#64748b;}
+.es-list td.t button{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#0f172a;text-align:left;cursor:pointer;}
+.es-list td.t span,.es-list td.s span{display:block;font-size:12px;color:#64748b;margin-top:2px;}
+.es-list td.s{white-space:nowrap;}
+.es-list .act,.es-now .act{color:#b45309;}
+.es-now{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
+.es-now b{font-size:17px;}
+.es-now span{margin-left:10px;color:#64748b;font-size:13px;}
+.es-acts{display:flex;gap:6px;flex-wrap:wrap;}
+.es-acts .jg-b{padding:8px 14px;font-size:13px;}
+.es-q{white-space:pre-wrap;font-size:14px;line-height:1.7;margin:4px 0 8px;}
+.es-dl{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px 12px;font-size:13px;line-height:1.55;}
+.es-dl dt{color:#64748b;}
+.es-dl dd{overflow-wrap:anywhere;}
+.es-sha{font-size:11px;color:#64748b;}
+.es-files{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;}
+.es-log{list-style:none;font-size:13px;}
+.es-log li{display:flex;gap:14px;padding:7px 0;border-top:1px solid #f1f5f9;}
+.es-log li:first-child{border-top:0;}
+.es-log time{color:#64748b;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.es-log span{color:#64748b;}
+.es-log p{color:#64748b;font-size:12px;line-height:1.5;overflow-wrap:anywhere;}
+.es-who{font-size:13px;color:#334155;}
+.es-atts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px;}
+.es-thumb{height:200px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:12px;color:#64748b;}
+.es-thumb a{display:contents;}
+.es-thumb img{max-width:94%;max-height:94%;object-fit:contain;}
+.es-cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.es-up{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px;}
+.es-up span{display:block;font-size:12px;color:#64748b;overflow-wrap:anywhere;}
+.es-up .es-drop{flex:none;}
+@media(max-width:1000px){.es-two,.es-two.r{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:768px){
+.es-cmp{grid-template-columns:minmax(0,1fr);}
+.es-bar .jg-in{width:100%;}
+.es-list thead{display:none;}
+.es-list tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:12px 14px;border-bottom:1px solid #e2e8f0;gap:2px 10px;}
+.es-list td{padding:0;border:0;}
+.es-list td.no{grid-column:1;font-size:12px;}.es-list td.s{grid-column:2;grid-row:1/3;text-align:right;}.es-list td.t{grid-column:1;}.es-list td.p{grid-column:1;font-size:12.5px;color:#475569;}.es-list td.r{grid-column:2;font-size:12.5px;}
+.es-acts .jg-b,.es-go,.es-new{min-height:42px;}
+.jg-in,.jg-ta{font-size:16px;}
+}
 </style>
 </head>
 <body>
 <div id="root"></div>
+<script type="text/babel">
+// ═════════════════════════════════════════════════════════════════════
+//  전자계약 (2027-01-01, v3.11.0) — 계약서 PDF 에 직인을 찍어 메일 링크로 보내고, 상대의 도장·서류를 받아 확인한 뒤 완료한다.
+//  권한 = docs_contract(기본 관리팀). 직인 찍어 보내기는 관리자만(DB esign_send). 상태를 바꾸는 일은 모두 DB 함수 esign_*.
+//  PDF 만들기 = esign-doc.js, 상대방 화면 = sign.html, 메일 = Edge Function esign. 값 = config ESIGN.
+// ═════════════════════════════════════════════════════════════════════
+window.makeEsignDoc = function(React, sb) {
+const { useState, useEffect, useRef } = React;
+const C = APP_CONFIG.ESIGN || {}, D = window.EsignDoc, BUCKET = 'esign';
+const COLS = 'id,year,seq,doc_no,title,party_name,party_biz_no,party_rep,party_email,party_tel,project_id,vendor_id,amount,start_date,end_date,outsourcing,base_date,terms_ok,need,grade,days,deadline,status,locked,link_ver,spots,src_path,sent_path,sent_sha,pages,message,change_note,reply,stamp_path,scan_path,files,original,checks,final_path,final_sha,files_state,created_by,created_at,sent_by,sent_at,opened_at,replied_at,done_by,done_at,closed_at,updated_at';
+const won = (n) => (n === null || n === undefined || n === '') ? '' : Number(n).toLocaleString();
+const today = () => Sysbar.dtDate(new Date().toISOString());
+const md = (d) => { var m = /^\d{4}-(\d\d)-(\d\d)/.exec(d || ''); return m ? Number(m[1]) + '월 ' + Number(m[2]) + '일' : ''; };
+const plusDays = (n) => { var p = today().split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const late = (r) => (r.status === 'sent' || r.status === 'change') && r.deadline < today();
+const NEED = { biz: '사업자등록증', bank: '통장사본' };
+
+// 지금 상태 → {t: 이름, sub: 설명, act: 우리가 할 일이 있음, g: 묶음}
+function stateOf(r) {
+  if (r.status === 'draft') return { t: r.src_path ? '직인 찍을 차례' : '작성 중', sub: '아직 보내지 않음', act: !!r.src_path, g: 'go' };
+  if (r.status === 'replied') return { t: '회신 확인 차례', sub: r.scan_path ? '종이 스캔본' : '상대 도장 찍음', act: true, g: 'go' };
+  if (r.status === 'done') return { t: '계약 완료', sub: r.original === 'wait' ? '종이 원본 미도착' : Sysbar.dtDate(r.done_at), g: 'done' };
+  if (r.status === 'recalled') return { t: '회수함', sub: '', g: 'end' };
+  if (r.locked) return { t: '링크 잠김', sub: '번호를 5번 틀림', act: true, g: 'go' };
+  if (late(r)) return { t: '기한 지남', sub: md(r.deadline) + '까지였음', act: true, g: 'go' };
+  if (r.status === 'change') return { t: '수정 요청', sub: '상대 의견 있음', act: true, g: 'go' };
+  return { t: '상대 회신 기다림', sub: md(r.deadline) + '까지', g: 'go' };
+}
+function ok(r) { if (r.error) throw r.error; return r.data; }
+function rpc(fn, args) { return sb.rpc(fn, args).then(ok); }
+function signed(bucket, path) { return sb.storage.from(bucket).createSignedUrl(path, 120).then(ok).then(function(d) { return d.signedUrl; }); }
+function getBytes(path, bucket) {
+  return signed(bucket || BUCKET, path).then(function(u) { return fetch(u, { cache: 'no-store' }); }).then(function(r) { if (!r.ok) throw new Error('파일을 받지 못했습니다 (' + r.status + ')'); return r.arrayBuffer(); }).then(function(b) { return new Uint8Array(b); });
+}
+function put(path, bytes, type) { return sb.storage.from(BUCKET).upload(path, bytes, { contentType: type, upsert: false }).then(ok).then(function() { return path; }); }
+function save(bytes, name) { var u = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function() { URL.revokeObjectURL(u); }, 60000); }
+const fileName = (r, tail) => (r.doc_no + '_' + r.title + (tail ? '_' + tail : '')).replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
+const say = (e) => Sysbar.showError(e, '전자계약');
+
+// 공통 창: 제목 + 내용 + 단추
+function Box({ title, children, go, goText, onClose, busy }) {
+  return <div className="modal-bg" role="dialog" aria-modal="true" aria-label={title}><div className="modal" style={{ maxWidth: 520 }}>
+    <h3>{title}</h3>{children}
+    <div className="acts"><button className="jg-b p" disabled={busy} onClick={go}>{busy ? '처리하는 중' : goText}</button><button className="jg-b" disabled={busy} onClick={onClose}>닫기</button></div>
+  </div></div>;
+}
+// PDF 를 쪽마다 그림으로(보기만)
+function Pages({ path, overlay, width, onText }) {
+  const [list, setList] = useState(null), [msg, setMsg] = useState('계약서를 여는 중입니다.');
+  useEffect(function() {
+    var live = true; setList(null); setMsg('계약서를 여는 중입니다.');
+    (typeof path === 'string' ? getBytes(path) : Promise.resolve(path)).then(D.render).then(function(d) {
+      var out = [], p = Promise.resolve();
+      for (var i = 1; i <= Math.min(d.n, D.MAX_PAGES); i++) (function(i) { p = p.then(function() { return live ? d.page(i, width || 1100) : null; }).then(function(c) { if (!live || !c) return; out = out.concat([{ u: c.toDataURL('image/jpeg', 0.85), r: c.width / c.height }]); setList(out); }); })(i);
+      return p;
+    }).catch(function(e) { if (live) setMsg(e.message || '열지 못했습니다.'); });
+    return function() { live = false; };
+  }, [path]);
+  if (!list) return <div className="es-empty">{msg}</div>;
+  return <div>{list.map(function(p, i) { return <div key={i} className="es-pg" data-page={i + 1} style={{ aspectRatio: String(p.r) }}><img src={p.u} alt={(i + 1) + '쪽'} draggable={false} />{overlay ? overlay(i + 1, p.r) : null}</div>; })}</div>;
+}
+
+// ── 도장 자리 놓기 ──
+function Spots({ src, spots, onChange }) {
+  const box = useRef(null), drag = useRef(null);
+  function here() {   // 지금 화면에 가장 많이 보이는 쪽
+    var b = box.current.getBoundingClientRect(), best = 1, top = -1;
+    [].forEach.call(box.current.querySelectorAll('.es-pg'), function(p) { var q = p.getBoundingClientRect(), v = Math.min(q.bottom, b.bottom) - Math.max(q.top, b.top); if (v > top) { top = v; best = Number(p.dataset.page); } });
+    return best;
+  }
+  function add(who) { onChange(spots.concat([{ who: who, page: here(), x: who === 'us' ? 0.72 : 0.3, y: 0.5, w: 0.1 }])); }
+  function patch(i, o) { onChange(spots.map(function(s, k) { return k === i ? Object.assign({}, s, o) : s; })); }
+  function down(e, i) {
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus();
+    var pg = e.currentTarget.parentNode.getBoundingClientRect(); drag.current = { i: i, dx: e.clientX - pg.left - spots[i].x * pg.width, dy: e.clientY - pg.top - spots[i].y * pg.height, pg: pg };
+  }
+  function clamp(s, x, y, r) { return { x: Math.round(Math.max(0, Math.min(1 - s.w, x)) * 10000) / 10000, y: Math.round(Math.max(0, Math.min(1 - s.w * r, y)) * 10000) / 10000 }; }
+  function move(e) { var d = drag.current; if (!d) return; patch(d.i, clamp(spots[d.i], (e.clientX - d.pg.left - d.dx) / d.pg.width, (e.clientY - d.pg.top - d.dy) / d.pg.height, d.pg.width / d.pg.height)); }
+  function key(e, i, r) {
+    var s = spots[i], k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (k) { e.preventDefault(); patch(i, clamp(s, s.x + k[0] * 0.004, s.y + k[1] * 0.004, r)); } else if (e.key === 'Delete') onChange(spots.filter(function(_, n) { return n !== i; }));
+  }
+  function size(i, d) { patch(i, { w: Math.max(0.05, Math.min(0.25, Math.round((spots[i].w + d) * 1000) / 1000)) }); }
+  return <div>
+    <div className="es-tools"><button className="jg-b" onClick={function() { add('us'); }}>우리 직인 자리 추가</button><button className="jg-b" onClick={function() { add('them'); }}>상대 도장 자리 추가</button><span className="dc-note">끌어서 옮기고, 누른 뒤 화살표로 조금씩 옮길 수 있습니다.</span></div>
+    <div className="es-view" ref={box}><Pages path={src} overlay={function(n, r) {
+      return spots.map(function(s, i) {
+        if (s.page !== n) return null;
+        return <div key={i} tabIndex={0} role="button" aria-label={s.who === 'us' ? '우리 직인 자리' : '상대 도장 자리'} className={'es-spot ' + s.who} style={{ left: s.x * 100 + '%', top: s.y * 100 + '%', width: s.w * 100 + '%' }}
+          onPointerDown={function(e) { down(e, i); }} onPointerMove={move} onPointerUp={function() { drag.current = null; }} onPointerCancel={function() { drag.current = null; }} onKeyDown={function(e) { key(e, i, r); }}>
+          <span>{s.who === 'us' ? '우리 직인' : '상대 도장'}</span>
+          <span className="ctl" onPointerDown={function(e) { e.stopPropagation(); }}><button onClick={function() { size(i, -0.01); }} aria-label="작게">−</button><button onClick={function() { size(i, 0.01); }} aria-label="크게">＋</button><button onClick={function() { onChange(spots.filter(function(_, n) { return n !== i; })); }} aria-label="지우기">×</button></span>
+        </div>;
+      });
+    }} /></div>
+  </div>;
+}
+// 계약서 글에서 「(인)」 자리를 찾아 도장 자리를 미리 놓는다. 회사 이름과 가까운 쪽이 우리. 못 찾으면 마지막 쪽 아래
+function guess(bytes) {
+  return D.lib('pdfjsLib').then(function(J) { return J.getDocument({ data: bytes.slice() }).promise; }).then(function(doc) {
+    var all = [], seals = [], us = [], jobs = [], name = String(APP_CONFIG.COMPANY_KO_EM || APP_CONFIG.COMPANY_KO || '').replace(/\s/g, '');
+    for (var i = 1; i <= doc.numPages; i++) (function(i) { jobs.push(doc.getPage(i).then(function(pg) { var v = pg.getViewport({ scale: 1 }); return pg.getTextContent().then(function(tc) { tc.items.forEach(function(t) {
+      var p = v.convertToViewportPoint(t.transform[4], t.transform[5]), s = t.str.replace(/\s/g, ''), q = { page: i, x: p[0] / v.width, y: p[1] / v.height, w: t.width / v.width, r: v.width / v.height };
+      all.push(s); if (/\(인\)|\(직인\)|\[인\]/.test(s)) seals.push(q); if (name && s.indexOf(name) >= 0) us.push(q);
+    }); }); })); })(i);
+    return Promise.all(jobs).then(function() {
+      var text = all.join(''), W = 0.1, far = function(q) { return us.reduce(function(m, u) { return u.page === q.page ? Math.min(m, Math.hypot(u.x - q.x, (u.y - q.y) * 1.4)) : m; }, 9); }, out;
+      var last = seals.filter(function(q) { return q.page === (seals.length ? seals[seals.length - 1].page : 0); });
+      if (last.length >= 2) {
+        last.sort(function(a, b) { return far(a) - far(b); });
+        out = last.slice(0, 2).map(function(q, k) { return { who: k ? 'them' : 'us', page: q.page, x: Math.max(0, Math.min(1 - W, q.x + q.w - W * 0.75)), y: Math.max(0, Math.min(1 - W * q.r, q.y - W * q.r * 0.62)), w: W }; });
+      } else out = [{ who: 'us', page: doc.numPages, x: 0.72, y: 0.78, w: W }, { who: 'them', page: doc.numPages, x: 0.3, y: 0.78, w: W }];
+      return { spots: out, found: last.length >= 2, clause: !text || /전자서명/.test(text), n: doc.numPages };
+    });
+  });
+}
+
+// ── 새 계약 / 고쳐 쓰기 ──
+const EMPTY = { title: '', party_name: '', party_biz_no: '', party_rep: '', party_email: '', party_tel: '', project_id: null, vendor_id: null, amount: '', start_date: '', end_date: '', outsourcing: false, base_date: '', terms_ok: false, need: ['biz', 'bank'], grade: 'basic', days: C.DAYS || 14, message: '', spots: [] };
+function Editor({ user, row, from, onDone, onBack }) {
+  const base = row || from;
+  const [v, setV] = useState(function() { var o = Object.assign({}, EMPTY); if (base) Object.keys(EMPTY).forEach(function(k) { if (base[k] !== null && base[k] !== undefined) o[k] = base[k]; }); if (!row) o.spots = []; if (!row) o.message = ''; return o; });
+  const [file, setFile] = useState(null), [src, setSrc] = useState(row && row.src_path ? row.src_path : null), [info, setInfo] = useState(null);
+  const [vendors, setVendors] = useState([]), [projects, setProjects] = useState([]), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [useCode, setUseCode] = useState(false), [code, setCode] = useState('');
+  const [pj, setPj] = useState(''), id = useRef(row ? row.id : null);
+  const admin = user.role === 'admin', inp = useRef(null);
+  const pjLabel = (p) => [p.mgmt_no, p.name].filter(Boolean).join(' ');
+  useEffect(function() {
+    sb.from('vendors').select('id,name,biz_no').eq('active', true).order('name').then(function(r) { setVendors(r.data || []); });
+    sb.from('projects').select('id,name,mgmt_no').order('created_at', { ascending: false }).then(function(r) { var l = r.data || []; setProjects(l); var p = base && l.filter(function(x) { return x.id === base.project_id; })[0]; if (p) setPj(pjLabel(p)); });
+  }, []);
+  function set(k, x) { setErr(''); setV(function(o) { var n = Object.assign({}, o); n[k] = x; return n; }); }
+  function party(name) { setErr(''); var m = vendors.filter(function(x) { return x.name === name.trim(); })[0]; setV(function(o) { return Object.assign({}, o, { party_name: name, vendor_id: m ? m.id : null, party_biz_no: m && m.biz_no ? m.biz_no : o.party_biz_no }); }); }
+  function project(t) { setPj(t); var p = projects.filter(function(x) { return pjLabel(x) === t; })[0]; set('project_id', p ? p.id : null); }
+  function pick(list) {
+    var c = list[0]; setErr('');
+    guess(c.body).then(function(g) { if (g.n > D.MAX_PAGES) { setErr('계약서는 ' + D.MAX_PAGES + '쪽까지 보낼 수 있습니다.'); return; } setFile(c); setSrc(c.body); setInfo(g); setV(function(o) { return Object.assign({}, o, { spots: g.spots, title: o.title || c.file.name.replace(/\.pdf$/i, '') }); }); })
+      .catch(function(e) { setErr(/password/i.test(String(e && e.name)) ? '암호가 걸린 PDF는 쓸 수 없습니다. 암호 없이 다시 저장해 주세요.' : 'PDF를 읽지 못했습니다. 다시 저장한 파일로 올려 주세요.'); });
+  }
+  function lack(send) {
+    if (!v.title.trim()) return '계약 이름을 적어 주세요.';
+    if (!v.party_name.trim()) return '상대 회사를 적어 주세요.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.party_email.trim())) return '받는 이메일을 확인해 주세요.';
+    if (!send) return '';
+    if (!src) return '계약서 PDF를 올려 주세요.';
+    if (!v.party_rep.trim()) return '받는 사람을 적어 주세요.';
+    if (!v.spots.some(function(s) { return s.who === 'us'; }) || !v.spots.some(function(s) { return s.who === 'them'; })) return '우리 직인 자리와 상대 도장 자리를 하나씩 놓아 주세요.';
+    if (v.outsourcing && !v.terms_ok) return '외주계약에 꼭 들어갈 내용이 있는지 확인해 주세요.';
+    if (useCode && !/^\d{4,8}$/.test(code)) return '확인번호는 숫자 4~8자리로 적어 주세요.';
+    return '';
+  }
+  function body(more) { return Object.assign({}, v, { amount: v.amount === '' ? null : Number(String(v.amount).replace(/\D/g, '')) || null, start_date: v.start_date || null, end_date: v.end_date || null, base_date: v.outsourcing ? v.base_date || null : null }, more || {}); }
+  function store() {
+    return rpc('esign_save', { p_id: id.current, p: body() }).then(function(x) {
+      id.current = x;
+      if (!file) return x;
+      return put(x + '/src-' + Date.now() + '.pdf', file.body, 'application/pdf').then(function(path) { return rpc('esign_save', { p_id: x, p: body({ src_path: path }) }); }).then(function() { setFile(null); return x; });
+    });
+  }
+  function keep() {
+    var m = lack(false); if (m) { setErr(m); return; }
+    setErr(''); setBusy('저장하는 중'); store().then(function(x) { setBusy(''); onDone(x); }, function(e) { setBusy(''); say(e); });
+  }
+  function send() {
+    var m = lack(true); if (m) { setErr(m); return; }
+    setErr(''); setBusy('저장하는 중');
+    var cur, out, sha, t = Date.now();
+    store().then(function(x) { return sb.from('esign_contracts').select(COLS).eq('id', x).single().then(ok); }).then(function(r) {
+      cur = r; setBusy('직인을 찍는 중');
+      return rpc('esign_seal_path').then(function(p) { if (!p) throw new Error('등록된 회사 직인이 없습니다. 서류작성 → 착수계 → 회사 도장에서 먼저 올려 주세요.'); return getBytes(p, (APP_CONFIG.DOCS && APP_CONFIG.DOCS.SEAL_BUCKET) || 'seals'); });
+    }).then(function(b) { return SealPrep.toPng(b, { clean: true }); }).then(function(s) { return getBytes(cur.src_path).then(function(b) { return D.sent({ src: b, seal: s.bytes, spots: cur.spots, docNo: cur.doc_no }); }); })
+      .then(function(pdf) { out = pdf; return D.sha256(pdf); }).then(function(h) { sha = h; setBusy('미리보기를 만드는 중'); return D.previews(out); })
+      .then(function(imgs) { setBusy('올리는 중'); return Promise.all([put(cur.id + '/sent-' + t + '.pdf', out, 'application/pdf')].concat(imgs.map(function(b, i) { return put(cur.id + '/p' + t + '-' + (i + 1) + '.jpg', b, 'image/jpeg'); }))); })
+      .then(function(paths) { return rpc('esign_send', { p_id: cur.id, p_sent: paths[0], p_sha: sha, p_pages: paths.slice(1), p_access: useCode ? code : null }); })
+      .then(function() { setBusy(''); Sysbar.refreshApprovals(sb); onDone(cur.id); }, function(e) { setBusy(''); say(e); });
+  }
+  const amount = Number(String(v.amount).replace(/\D/g, '')) || 0;
+  function text(k, label, o) { return <div className="es-f"><label htmlFor={'es-' + k}>{label}</label><input id={'es-' + k} className="jg-in" value={v[k] || ''} onChange={function(e) { set(k, e.target.value); }} {...(o || {})} /></div>; }
+  return <div>
+    <div className="jg-head"><h2>{row ? row.doc_no + ' 고쳐 쓰기' : '새 계약 보내기'}</h2><div className="r"><button className="jg-b" onClick={onBack} disabled={!!busy}>목록으로</button></div></div>
+    <div className="es-two">
+      <div className="jg-left">
+        <div className="jg-sec"><h3>계약서</h3>
+          <DropFile inp={inp} onPick={pick} onErr={setErr} text={src ? '다른 PDF로 바꾸기' : 'PDF를 끌어다 놓거나 눌러서 고르세요'} small={!!src} />
+          {file ? <p className="jg-small">{file.file.name}</p> : null}
+          {info && !info.clause ? <div className="dc-al w" style={{ marginTop: 8 }}>계약서에 전자서명 조항이 보이지 않습니다. 아래 조항을 넣어 다시 저장한 PDF를 권합니다.<div className="es-clause">양 당사자는 이 계약을 전자문서로 작성하고 전자서명으로 날인한다. 계약은 계약서를 보낸 회사가 회신을 확인한 때 성립한다.</div></div> : null}
+          {text('title', '계약 이름', { maxLength: 200 })}
+          <div className="es-f"><label htmlFor="es-pj">연결할 용역 (선택)</label><input id="es-pj" className="jg-in" list="es-pjs" value={pj} placeholder="번호나 이름으로 찾기" onChange={function(e) { project(e.target.value); }} /><datalist id="es-pjs">{projects.map(function(p) { return <option key={p.id} value={pjLabel(p)} />; })}</datalist>{pj && !v.project_id ? <p className="jg-small">목록에서 골라야 연결됩니다.</p> : null}</div>
+          <div className="es-f"><label htmlFor="es-amount">계약금액 (원, 없으면 비워 둠)</label><input id="es-amount" className="jg-in" inputMode="numeric" value={won(String(v.amount).replace(/\D/g, ''))} onChange={function(e) { set('amount', e.target.value.replace(/\D/g, '')); }} /></div>
+          {C.STAMP_TAX && amount > C.STAMP_TAX ? <div className="dc-al w">1천만 원이 넘는 계약은 인지세 대상일 수 있습니다. 전자계약도 종이와 똑같이 냅니다.</div> : null}
+          <div className="es-pair">{text('start_date', '일 시작일', { type: 'date' })}{text('end_date', '일 끝나는 날', { type: 'date' })}</div>
+        </div>
+        <div className="jg-sec"><h3>상대 회사</h3>
+          <div className="es-f"><label htmlFor="es-party">회사 이름</label><input id="es-party" className="jg-in" list="es-vs" value={v.party_name} maxLength={100} onChange={function(e) { party(e.target.value); }} /><datalist id="es-vs">{vendors.map(function(x) { return <option key={x.id} value={x.name} />; })}</datalist></div>
+          <div className="es-pair">{text('party_biz_no', '사업자번호', { maxLength: 20 })}{text('party_rep', '받는 사람', { maxLength: 60, placeholder: '홍길동 대표' })}</div>
+          {text('party_email', '받는 이메일', { type: 'email', maxLength: 200 })}
+          {text('party_tel', '확인 전화를 걸 번호', { type: 'tel', maxLength: 40, placeholder: '원래 알던 번호' })}
+        </div>
+        <div className="jg-sec"><h3>보내는 방법</h3>
+          <label className="jg-ck"><input type="checkbox" checked={v.outsourcing} onChange={function(e) { set('outsourcing', e.target.checked); }} /><span>우리가 일을 맡기는 외주계약입니다.</span></label>
+          {v.outsourcing ? <div className="es-in">
+            <label className="jg-ck"><input type="checkbox" checked={v.terms_ok} onChange={function(e) { set('terms_ok', e.target.checked); }} /><span>계약서에 일의 내용과 맡긴 날, 납품 시기와 장소, 검사 방법과 시기, 대금과 지급 방법·날짜가 적혀 있습니다.</span></label>
+            {text('base_date', '종이 기본계약서를 맺은 날 (없으면 비워 둠)', { type: 'date' })}
+            {!v.base_date ? <div className="dc-al w">이 업체와 맺은 종이 기본계약서가 없으면, 하도급법이 적용되는 외주에서 간편 서명이 인정되지 않을 수 있습니다. 보낼 수는 있지만 기본계약서를 먼저 한 번 맺는 것을 권합니다.</div> : null}
+          </div> : null}
+          <div className="es-lb">상대에게 받을 서류</div>
+          {['biz', 'bank'].map(function(k) { return <label key={k} className="jg-ck"><input type="checkbox" checked={v.need.indexOf(k) >= 0} onChange={function(e) { set('need', e.target.checked ? v.need.concat([k]) : v.need.filter(function(x) { return x !== k; })); }} /><span>{NEED[k]}</span></label>; })}
+          <div className="es-lb">서명 등급</div>
+          {(C.GRADES || []).map(function(g) { return <label key={g.key} className={'jg-ck' + (g.ON ? '' : ' es-off')}><input type="radio" name="es-grade" disabled={!g.ON} checked={v.grade === g.key} onChange={function() { set('grade', g.key); }} /><span><b>{g.label}</b> {g.desc}{g.ON ? '' : ' (나중에)'}</span></label>; })}
+          <div className="es-f"><label htmlFor="es-days">회신 기한</label><div className="es-days"><input id="es-days" className="jg-in" type="number" min="1" max="90" value={v.days} onChange={function(e) { set('days', Math.max(1, Math.min(90, Number(e.target.value) || 1))); }} /><span>일 ({md(plusDays(v.days))}까지)</span></div></div>
+          <div className="es-f"><label htmlFor="es-msg">메일에 덧붙일 말 (선택)</label><textarea id="es-msg" className="jg-ta" maxLength={1000} value={v.message} onChange={function(e) { set('message', e.target.value); }} /></div>
+          {admin ? <label className="jg-ck"><input type="checkbox" checked={useCode} onChange={function(e) { setUseCode(e.target.checked); }} /><span>확인번호도 받기 (내용이 새면 안 되는 계약)</span></label> : null}
+          {useCode ? <div className="es-in"><input className="jg-in" aria-label="확인번호" inputMode="numeric" maxLength={8} placeholder="숫자 4~8자리" value={code} onChange={function(e) { setCode(e.target.value.replace(/\D/g, '')); }} /><p className="jg-small">이 번호는 저장되지 않아 다시 볼 수 없습니다. 적어 두었다가 전화나 카톡으로 상대에게 알려 주세요.</p></div> : null}
+        </div>
+        {err ? <div className="dc-al e" role="alert">{err}</div> : null}
+        {admin ? <button className="jg-b p es-go" disabled={!!busy} onClick={send}>{busy || '직인 찍고 보내기'}</button> : null}
+        <button className={'jg-b es-go' + (admin ? '' : ' p')} disabled={!!busy} onClick={keep}>{admin ? '저장만 하기' : busy || '저장하기'}</button>
+        {admin ? null : <p className="jg-small">직인은 관리자만 찍습니다. 저장하면 관리자 메뉴에 할 일로 표시됩니다.</p>}
+      </div>
+      <div>{src ? <Spots src={src} spots={v.spots} onChange={function(s) { set('spots', s); }} /> : <div className="es-empty">계약서 PDF를 올리면 여기에 보입니다. 한글 파일은 PDF로 저장해서 올려 주세요.</div>}</div>
+    </div>
+  </div>;
+}
+function DropFile({ inp, onPick, onErr, text, small, kinds, multiple }) {
+  const box = useRef(null), cb = useRef({}); cb.current = { p: onPick, e: onErr };
+  const opt = { kinds: kinds || ['pdf'], multiple: !!multiple, maxMB: kinds ? 15 : 10 };
+  useEffect(function() { var z = Sysbar.dropZone(box.current, Object.assign({ onFiles: function(l) { cb.current.p(l); }, onError: function(m) { cb.current.e(m); } }, opt)); return function() { z.destroy(); }; }, []);
+  function change(e) { Sysbar.checkFiles(Sysbar.pickedFiles(e), opt).then(function(r) { if (r.errors.length) cb.current.e(r.errors[0].message); if (r.ok.length) cb.current.p(r.ok); }); }
+  return <div ref={box} role="button" tabIndex={0} className={'es-drop' + (small ? ' s' : '')} onClick={function() { inp.current.click(); }} onKeyDown={function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.current.click(); } }}>{text}<input ref={inp} type="file" hidden multiple={!!multiple} accept={kinds ? 'application/pdf,image/png,image/jpeg' : 'application/pdf'} onClick={function(e) { e.stopPropagation(); }} onChange={change} /></div>;
+}
+
+// ── 한 건 보기 ──
+const MAILS = { invite: '계약서 메일 보냄', again: '계약서 메일 다시 보냄', remind: '기한 안내 메일 보냄', done_them: '완료본을 상대에게 보냄', done_us: '완료본을 담당자에게 보냄' };
+const LOGS = { create: '계약 만듦', recall: '회수함', code_sent: '상대가 이메일 번호를 받음', original: '종이 원본 받음', purge: '개인정보와 파일 지움', drop_files: '첨부 서류 지우기', lock: '번호를 5번 틀려 잠김' };
+function logText(e, r) {
+  if (e.kind === 'mail') return MAILS[e.detail.kind] ? [MAILS[e.detail.kind], ''] : null;
+  if (e.kind === 'view_file') return [(D.DOCS[e.detail.kind] || '첨부') + ' 열어 봄', ''];
+  if (LOGS[e.kind]) return [LOGS[e.kind], e.detail.reason || ''];
+  return D.eventText(e, r);
+}
+function Detail({ user, id, names, onBack, onEdit, onCopy, onChanged }) {
+  const [r, setR] = useState(null), [ev, setEv] = useState([]), [mails, setMails] = useState([]), [pj, setPj] = useState(null), [dlg, setDlg] = useState(''), [busy, setBusy] = useState('');
+  function load() {
+    return Promise.all([sb.from('esign_contracts').select(COLS).eq('id', id).maybeSingle().then(ok), sb.from('esign_events').select('id,at,kind,actor,user_id,ip,detail').eq('contract_id', id).order('id').then(ok), sb.from('esign_mails').select('kind,status,created_at,last_error').eq('contract_id', id).eq('status', 'failed').then(ok)])
+      .then(function(x) { setR(x[0] || false); setEv(x[1]); setMails(x[2]); if (x[0] && x[0].project_id) sb.from('projects').select('id,name,mgmt_no').eq('id', x[0].project_id).maybeSingle().then(function(p) { setPj(p.data); }); }, say);
+  }
+  useEffect(function() { setR(null); load(); }, [id]);
+  function act(p) { setBusy('1'); return p.then(function() { setBusy(''); setDlg(''); Sysbar.refreshApprovals(sb); onChanged(); return load(); }, function(e) { setBusy(''); say(e); }); }
+  function down(path, tail) { setBusy('1'); getBytes(path).then(function(b) { save(b, fileName(r, tail)); setBusy(''); }, function(e) { setBusy(''); say(e); }); }
+  if (r === null) return <div className="dc-card dc-note">불러오는 중입니다.</div>;
+  if (!r) return <div className="dc-card"><p>계약을 찾을 수 없습니다.</p><button className="jg-b" onClick={onBack}>목록으로</button></div>;
+  const st = stateOf(r), open = r.status === 'sent' || r.status === 'change', admin = user.role === 'admin';
+  const dropOk = r.status === 'done' && admin && r.files_state === 'keep' && r.files.length > 0 && (r.end_date || Sysbar.dtDate(r.done_at)) < String(Number(today().slice(0, 4)) - 3) + today().slice(4);
+  return <div>
+    <div className="jg-head"><h2>{r.title}</h2><span className="sub">{r.doc_no} · {r.party_name}</span><div className="r"><button className="jg-b" onClick={onBack}>목록으로</button></div></div>
+    <div className="dc-card es-now"><div><b className={st.act ? 'act' : ''}>{st.t}</b>{st.sub ? <span>{st.sub}</span> : null}</div>
+      <div className="es-acts">
+        {r.status === 'draft' ? <button className="jg-b p" onClick={onEdit}>{admin ? '열어서 보내기' : '고쳐 쓰기'}</button> : null}
+        {open ? <button className={'jg-b' + (st.act ? ' p' : '')} onClick={function() { setDlg('resend'); }}>다시 보내기</button> : null}
+        {open ? <button className="jg-b" onClick={function() { setDlg('upload'); }}>받은 파일 올리기</button> : null}
+        {r.status === 'change' || r.status === 'recalled' ? <button className="jg-b" onClick={onCopy}>고친 계약서로 새로 보내기</button> : null}
+        {r.status === 'done' ? <button className="jg-b p" disabled={!!busy} onClick={function() { down(r.final_path); }}>완료본 받기</button> : null}
+        {r.original === 'wait' ? <button className="jg-b" disabled={!!busy} onClick={function() { act(rpc('esign_original_got', { p_id: id })); }}>종이 원본 받음</button> : null}
+        {r.status !== 'done' && r.status !== 'recalled' ? <button className="jg-b del" onClick={function() { setDlg('recall'); }}>{r.status === 'draft' ? '그만두기' : '회수하기'}</button> : null}
+      </div>
+    </div>
+    {r.status === 'change' ? <div className="dc-card es-mt"><div className="es-lb" style={{ marginTop: 0 }}>상대가 고쳐 달라고 한 내용</div><p className="es-q">{r.change_note}</p><p className="dc-note">고쳐 줄 내용이면 이 계약을 회수하고 고친 PDF로 새로 보내세요. 그대로 진행하기로 했으면 「다시 보내기」를 누르거나 상대가 지금 링크에서 도장을 찍어도 됩니다.</p></div> : null}
+    {mails.length ? <div className="dc-al w es-mt">메일을 아직 보내지 못했습니다. 저절로 다시 보내며, 계속 안 되면 받는 주소를 확인해 주세요.</div> : null}
+    {r.status === 'replied' ? <Confirm user={user} r={r} ev={ev} onAgain={function() { setDlg('resend'); }} onDone={function() { Sysbar.refreshApprovals(sb); onChanged(); load(); }} /> : null}
+    {dropOk ? <div className="dc-al i es-mt">거래가 끝나고 3년이 지났습니다. 사업자등록증과 통장사본을 지울 수 있습니다. 계약서와 기록은 남습니다. <button className="jg-b" disabled={!!busy} onClick={function() { act(rpc('esign_drop_files', { p_id: id })); }}>첨부 서류 지우기</button></div> : null}
+    <div className="es-two r es-mt">
+      <div className="dc-card"><dl className="es-dl">
+        <dt>상대</dt><dd>{r.party_name}{r.party_biz_no ? ' (' + r.party_biz_no + ')' : ''}<br />{[r.party_rep, r.party_email].filter(Boolean).join(' · ')}</dd>
+        {r.party_tel ? [<dt key="a">확인 전화</dt>, <dd key="b">{r.party_tel}</dd>] : null}
+        {r.amount ? [<dt key="a">금액</dt>, <dd key="b">{won(r.amount)}원{C.STAMP_TAX && r.amount > C.STAMP_TAX ? ' (인지세 확인)' : ''}</dd>] : null}
+        {r.start_date || r.end_date ? [<dt key="a">기간</dt>, <dd key="b">{r.start_date || ''} ~ {r.end_date || ''}</dd>] : null}
+        {r.project_id ? [<dt key="a">용역</dt>, <dd key="b">{pj ? [pj.mgmt_no, pj.name].filter(Boolean).join(' ') : '-'}</dd>] : null}
+        {r.outsourcing ? [<dt key="a">외주</dt>, <dd key="b">{r.base_date ? '종이 기본계약서 ' + r.base_date : '종이 기본계약서 없음'}</dd>] : null}
+        <dt>서명 등급</dt><dd>{(D.GRADE[r.grade] || r.grade)}{r.reply && r.reply.by_staff ? ', 담당자가 올림' : ''}</dd>
+        <dt>만든 사람</dt><dd>{names[r.created_by] || '-'}</dd>
+        {r.checks ? [<dt key="a">확인 방법</dt>, <dd key="b">{r.checks.how}</dd>] : null}
+        {r.final_sha ? [<dt key="a">확인값</dt>, <dd key="b" className="es-sha">{r.final_sha}</dd>] : null}
+      </dl>
+      <div className="es-files">
+        {r.sent_path ? <button className="jg-b" disabled={!!busy} onClick={function() { down(r.sent_path, '보낸계약서'); }}>보낸 계약서</button> : null}
+        {r.scan_path && r.status === 'done' ? <button className="jg-b" disabled={!!busy} onClick={function() { down(r.scan_path, '스캔본'); }}>받은 스캔본</button> : null}
+        {r.status === 'done' && r.files_state === 'keep' ? r.files.map(function(f) { return <Att key={f.path} id={id} f={f} small onSeen={load} />; }) : null}
+      </div></div>
+      <div className="dc-card"><div className="es-lb" style={{ marginTop: 0 }}>지나온 과정</div><ol className="es-log">{ev.map(function(e) { var t = logText(e, r); return t ? <li key={e.id}><time>{Sysbar.dtText(e.at)}</time><div><b>{t[0]}</b>{e.user_id ? <span> {names[e.user_id] || ''}</span> : null}{t[1] ? <p>{t[1]}</p> : null}</div></li> : null; })}</ol></div>
+    </div>
+    {dlg === 'resend' ? <Resend r={r} busy={!!busy} onClose={function() { setDlg(''); }} go={function(a) { act(rpc('esign_resend', Object.assign({ p_id: id }, a))); }} /> : null}
+    {dlg === 'recall' ? <Recall r={r} busy={!!busy} onClose={function() { setDlg(''); }} go={function(t) { act(rpc('esign_recall', { p_id: id, p_reason: t })); }} /> : null}
+    {dlg === 'upload' ? <Upload r={r} busy={!!busy} onClose={function() { setDlg(''); }} go={function(p) { act(p); }} /> : null}
+  </div>;
+}
+function Resend({ r, go, onClose, busy }) {
+  const back = r.status === 'replied', [days, setDays] = useState(back ? 7 : C.DAYS || 14), [mail, setMail] = useState(r.party_email || ''), [msg, setMsg] = useState('');
+  return <Box title={back ? '다시 요청하기' : '다시 보내기'} busy={busy} goText={back ? '다시 요청하기' : '다시 보내기'} onClose={onClose} go={function() { go({ p_days: Number(days) || 0, p_message: msg, p_email: mail }); }}>
+    <p>새 링크를 메일로 보내고, 먼저 보낸 링크는 막습니다.{back ? ' 받은 도장과 서류는 쓰지 않고, 계약이 완료되면 지웁니다.' : ''}</p>
+    <div className="es-f"><label htmlFor="rs-m">받는 이메일</label><input id="rs-m" className="jg-in" type="email" value={mail} onChange={function(e) { setMail(e.target.value); }} /></div>
+    <div className="es-f"><label htmlFor="rs-d">회신 기한 (일)</label><input id="rs-d" className="jg-in" type="number" min="1" max="90" value={days} onChange={function(e) { setDays(e.target.value); }} /></div>
+    <div className="es-f"><label htmlFor="rs-t">상대에게 할 말</label><textarea id="rs-t" className="jg-ta" maxLength={1000} placeholder={back ? '예: 통장사본이 흐려서 다시 부탁드립니다.' : ''} value={msg} onChange={function(e) { setMsg(e.target.value); }} /></div>
+  </Box>;
+}
+function Recall({ r, go, onClose, busy }) {
+  const [t, setT] = useState(''), sent = r.status !== 'draft';
+  return <Box title={sent ? '계약 회수하기' : '이 계약 그만두기'} busy={busy} goText={sent ? '회수하기' : '그만두기'} onClose={onClose} go={function() { go(t); }}>
+    <p>{sent ? '링크가 바로 막힙니다. 상대에게 메일은 가지 않으니 직접 알려 주세요.' : '목록에 「회수함」으로 남습니다.'} 90일 뒤 상대의 개인정보와 파일을 지웁니다.</p>
+    <div className="es-f"><label htmlFor="rc">까닭 (선택)</label><input id="rc" className="jg-in" maxLength={500} value={t} onChange={function(e) { setT(e.target.value); }} /></div>
+  </Box>;
+}
+// 메일 답장으로 받은 파일
+function Upload({ r, go, onClose, busy }) {
+  const KIND = [['scan', '도장이 찍힌 계약서', true], ['biz', '사업자등록증'], ['bank', '통장사본'], ['proxy', '위임장 (대표가 아닌 사람이 찍었을 때)'], ['mail', '받은 메일 화면 (PDF로 저장하거나 캡처)']];
+  const [f, setF] = useState({}), [name, setName] = useState(r.party_rep || ''), [note, setNote] = useState(''), [err, setErr] = useState('');
+  function send() {
+    if (!f.scan) { setErr('도장이 찍힌 계약서를 올려 주세요.'); return; }
+    var t = Date.now(), list = KIND.slice(1).filter(function(k) { return f[k[0]]; });
+    go(D.toPdf(f.scan.map(function(c) { return c.file; })).then(function(b) { return put(r.id + '/scan-' + t + '.pdf', b, 'application/pdf'); }).then(function(scan) {
+      return Promise.all(list.map(function(k) { var c = f[k[0]][0]; return put(r.id + '/att/' + k[0] + '-' + t + '.' + c.ext, c.body, c.mime).then(function(p) { return { kind: k[0], path: p, name: c.file.name }; }); })).then(function(files) { return rpc('esign_staff_reply', { p_id: r.id, p_scan: scan, p_files: files, p_signer: name, p_note: note }); });
+    }));
+  }
+  return <Box title="받은 파일 올리기" busy={busy} goText="올리기" onClose={onClose} go={send}>
+    <p>상대가 링크 대신 메일로 보낸 파일을 넣습니다. 이메일 번호 확인을 거치지 않아 「담당자가 올림」으로 표시됩니다.</p>
+    {KIND.map(function(k) { return <UpRow key={k[0]} label={k[1]} many={k[2]} list={f[k[0]]} onPick={function(l) { setErr(''); setF(function(o) { var n = Object.assign({}, o); n[k[0]] = l; return n; }); }} onErr={setErr} />; })}
+    <div className="es-f"><label htmlFor="up-n">도장을 찍은 사람</label><input id="up-n" className="jg-in" maxLength={60} value={name} onChange={function(e) { setName(e.target.value); }} /></div>
+    <div className="es-f"><label htmlFor="up-t">메모</label><input id="up-t" className="jg-in" maxLength={500} placeholder="예: 1월 20일 메일 답장으로 받음" value={note} onChange={function(e) { setNote(e.target.value); }} /></div>
+    {err ? <div className="dc-al e" role="alert">{err}</div> : null}
+  </Box>;
+}
+function UpRow({ label, many, list, onPick, onErr }) { const i = useRef(null); return <div className="es-up"><div><b>{label}</b><span>{list ? list.map(function(c) { return c.file.name; }).join(', ') : ''}</span></div><DropFile inp={i} small kinds={['pdf', 'png', 'jpg']} multiple={many} text={list ? '바꾸기' : '고르기'} onPick={onPick} onErr={onErr} /></div>; }
+
+// 첨부 서류: 누르면 기록을 남기고 연다
+function Att({ id, f, small, onSeen }) {
+  const [u, setU] = useState(''), [busy, setBusy] = useState(false), pdf = /\.pdf$/i.test(f.path), name = D.DOCS[f.kind] || '첨부';
+  function open() {
+    setBusy(true); var w = pdf || small ? window.open('', '_blank') : null;
+    rpc('esign_view', { p_id: id, p_path: f.path }).then(function() { return getBytes(f.path); }).then(function(b) {
+      var x = URL.createObjectURL(new Blob([b], { type: pdf ? 'application/pdf' : /\.png$/i.test(f.path) ? 'image/png' : 'image/jpeg' }));
+      setBusy(false); if (w) { w.location.href = x; setTimeout(function() { URL.revokeObjectURL(x); }, 60000); } else setU(x); if (onSeen) onSeen();
+    }, function(e) { setBusy(false); if (w) w.close(); say(e); });
+  }
+  if (small) return <button className="jg-b" disabled={busy} onClick={open}>{name}</button>;
+  return <div className="es-att"><div className="es-lb">{name}</div><div className="es-thumb">{u ? <a href={u} target="_blank" rel="noopener"><img src={u} alt={name} /></a> : <button className="jg-b" disabled={busy} onClick={open}>{busy ? '여는 중' : '열어 보기'}</button>}</div></div>;
+}
+// ── 회신 확인 ──
+function Confirm({ user, r, ev, onAgain, onDone }) {
+  const paper = !!r.scan_path, [stamp, setStamp] = useState(''), [ck, setCk] = useState({}), [how, setHow] = useState(''), [busy, setBusy] = useState(''), [err, setErr] = useState('');
+  useEffect(function() { if (r.stamp_path) signed(BUCKET, r.stamp_path).then(setStamp, say); }, [r.stamp_path]);
+  const items = [['name', '회사 이름과 사업자번호가 계약서와 같습니다.']].concat(r.need.indexOf('bank') >= 0 ? [['account', '통장의 예금주가 상대 회사와 같습니다.']] : [])
+    .concat(paper ? [['paper', '보낸 계약서와 스캔본을 대조했고 쪽수, 계약 번호, 금액, 기간이 같으며 손으로 고친 곳이 없습니다.']] : [])
+    .concat([['phone', '원래 알던 번호로 전화해 도장과 계좌가 맞는지 확인했습니다.']]);
+  function done() {
+    if (items.some(function(x) { return !ck[x[0]]; })) { setErr('확인할 것을 모두 확인해 주세요.'); return; }
+    if (!how.trim()) { setErr('누구와 어떻게 확인했는지 적어 주세요.'); return; }
+    setErr(''); setBusy('완료본을 만드는 중');
+    var pdf, evs = ev.concat([{ at: new Date().toISOString(), kind: 'done', detail: { how: how.trim() } }]), t = Date.now();
+    Promise.all([getBytes(paper ? r.scan_path : r.sent_path), paper ? null : getBytes(r.stamp_path)]).then(function(x) { return D.final(paper ? { scan: x[0], row: r, events: evs, kst: Sysbar.dtText } : { sent: x[0], stamp: x[1], spots: r.spots, row: r, events: evs, kst: Sysbar.dtText }); })
+      .then(function(b) { pdf = b; setBusy('올리는 중'); return put(r.id + '/final-' + t + '.pdf', b, 'application/pdf'); })
+      .then(function(path) { return D.sha256(pdf).then(function(h) { return rpc('esign_complete', { p_id: r.id, p_final: path, p_sha: h, p_checks: Object.assign({}, ck, { how: how.trim() }) }); }); })
+      .then(function() { setBusy(''); onDone(); }, function(e) { setBusy(''); say(e); });
+  }
+  const rp = r.reply || {};
+  return <div className="dc-card es-mt">
+    <p className="es-who">{[rp.signer, rp.title].filter(Boolean).join(' ') || '서명한 사람 모름'} · {rp.by_staff ? '메일로 받아 담당자가 올림' : rp.is_rep === false ? '위임받은 사람' : '대표자'} · {D.METHOD[rp.method]} · {Sysbar.dtText(r.replied_at)}</p>
+    {paper ? <div className="es-cmp"><div><div className="es-lb">보낸 계약서</div><div className="es-view s"><Pages path={r.sent_path} width={800} /></div></div><div><div className="es-lb">받은 스캔본</div><div className="es-view s"><Pages path={r.scan_path} width={800} /></div></div></div> : null}
+    <div className="es-atts">{paper ? null : <div className="es-att"><div className="es-lb">상대가 찍은 도장</div><div className="es-thumb">{stamp ? <img src={stamp} alt="상대 도장" /> : '불러오는 중'}</div></div>}{r.files.map(function(f) { return <Att key={f.path} id={r.id} f={f} />; })}</div>
+    {items.map(function(x) { return <label key={x[0]} className="jg-ck"><input type="checkbox" checked={!!ck[x[0]]} onChange={function(e) { var n = Object.assign({}, ck); n[x[0]] = e.target.checked; setCk(n); setErr(''); }} /><span>{x[1]}</span></label>; })}
+    {r.party_tel ? <p className="jg-small">적어 둔 번호: {r.party_tel}</p> : null}
+    <div className="es-f" style={{ maxWidth: 460 }}><label htmlFor="cf-how">누구와 어떻게 확인했나요? (서명 확인서에 적힙니다)</label><input id="cf-how" className="jg-in" maxLength={100} placeholder="예: 홍길동 대표와 전화로 확인" value={how} onChange={function(e) { setErr(''); setHow(e.target.value); }} /></div>
+    {err ? <div className="dc-al e" role="alert">{err}</div> : null}
+    <div className="es-acts" style={{ justifyContent: 'flex-end', marginTop: 12 }}><button className="jg-b" disabled={!!busy} onClick={onAgain}>다시 요청하기</button><button className="jg-b p" disabled={!!busy} onClick={done}>{busy || '확인하고 계약 완료'}</button></div>
+    <p className="jg-small">첨부 서류는 이 권한이 있는 사람만 볼 수 있고, 열어 본 기록이 남습니다.</p>
+  </div>;
+}
+
+// ── 목록 ──
+const VIEWS = [['act', '할 일'], ['go', '진행 중'], ['done', '완료'], ['all', '전체']];
+function subOf() { return (Sysbar.hashTab() || '').split('/')[1] || ''; }
+function EsignView({ user }) {
+  const [rows, setRows] = useState(null), [names, setNames] = useState({}), [pjs, setPjs] = useState({}), [view, setView] = useState(''), [q, setQ] = useState(''), [sub, setSub] = useState(subOf()), [from, setFrom] = useState(null);
+  function load() { return sb.from('esign_contracts').select(COLS).order('created_at', { ascending: false }).limit(1000).then(ok).then(function(l) { setRows(l); }, say); }
+  useEffect(function() {
+    load();
+    sb.from('users').select('id,name').then(function(r) { var o = {}; (r.data || []).forEach(function(u) { o[u.id] = u.name; }); setNames(o); });
+    sb.from('projects').select('id,name,mgmt_no').then(function(r) { var o = {}; (r.data || []).forEach(function(p) { o[p.id] = [p.mgmt_no, p.name].filter(Boolean).join(' '); }); setPjs(o); });
+    function pop() { setSub(subOf()); }
+    window.addEventListener('popstate', pop); window.addEventListener('hashchange', pop);
+    return function() { window.removeEventListener('popstate', pop); window.removeEventListener('hashchange', pop); };
+  }, []);
+  function go(s, copy) { setFrom(copy || null); history.pushState(Object.assign({}, history.state, { doc: 'esign' }), '', '#esign' + (s ? '/' + s : '')); setSub(s); window.scrollTo(0, 0); }
+  if (!rows) return <div className="dc-card dc-note">불러오는 중입니다.</div>;
+  if (sub === 'new') return <Editor key="new" user={user} from={from} onBack={function() { go(''); }} onDone={function(x) { load().then(function() { go(x); }); }} />;
+  var edit = /^edit-/.test(sub), cur = sub.replace(/^edit-/, '');
+  if (edit) { var er = rows.filter(function(r) { return r.id === cur; })[0]; if (er && er.status === 'draft') return <Editor key={er.id + er.updated_at} user={user} row={er} onBack={function() { go(er.id); }} onDone={function(x) { load().then(function() { go(x); }); }} />; }
+  if (cur) return <Detail key={cur} user={user} id={cur} names={names} onBack={function() { go(''); }} onEdit={function() { go('edit-' + cur); }} onCopy={function() { go('new', rows.filter(function(r) { return r.id === cur; })[0]); }} onChanged={load} />;
+  var hit = function(r, v) { var s = stateOf(r); return v === 'all' || (v === 'act' ? !!s.act : s.g === v); };
+  var n = {}; VIEWS.forEach(function(v) { n[v[0]] = rows.filter(function(r) { return hit(r, v[0]); }).length; });
+  var vw = view || (n.act ? 'act' : n.go ? 'go' : 'all'), word = q.trim().toLowerCase();
+  var list = rows.filter(function(r) { return word ? [r.doc_no, r.title, r.party_name, r.party_biz_no, pjs[r.project_id]].join(' ').toLowerCase().indexOf(word) >= 0 : hit(r, vw); });
+  return <div>
+    <div className="jg-head"><h2>전자계약</h2><div className="r"><button className="jg-b p es-new" onClick={function() { go('new'); }}>새 계약 보내기</button></div></div>
+    {rows.length ? <div className="es-bar"><div className="lt-views">{VIEWS.map(function(v) { return <button key={v[0]} className={!word && vw === v[0] ? 'on' : ''} onClick={function() { setQ(''); setView(v[0]); }}>{v[1]} {n[v[0]]}</button>; })}</div><input className="jg-in" type="search" aria-label="계약 찾기" placeholder="계약, 상대 회사, 용역으로 찾기" value={q} onChange={function(e) { setQ(e.target.value); }} /></div> : null}
+    {!rows.length ? <div className="dc-card es-empty">아직 보낸 계약이 없습니다.<br />계약서 PDF를 준비한 뒤 「새 계약 보내기」를 눌러 주세요.</div> : !list.length ? <div className="dc-card es-empty">{word ? '찾는 계약이 없습니다.' : '해당하는 계약이 없습니다.'}</div> :
+      <div className="dc-card es-list"><table><thead><tr><th>번호</th><th>계약</th><th>상대 회사</th><th className="r">금액(원)</th><th>상태</th></tr></thead><tbody>{list.map(function(r) {
+        var s = stateOf(r);
+        return <tr key={r.id} onClick={function() { go(r.id); }}><td className="no">{r.doc_no}</td><td className="t"><button onClick={function(e) { e.stopPropagation(); go(r.id); }}>{r.title}</button>{r.project_id && pjs[r.project_id] ? <span>{pjs[r.project_id]}</span> : null}</td><td className="p">{r.party_name}</td><td className="r">{won(r.amount)}</td><td className="s"><b className={s.act ? 'act' : ''}>{s.t}</b><span>{s.sub}</span></td></tr>;
+      })}</tbody></table></div>}
+  </div>;
+}
+return EsignView;
+};
+</script>
 <script type="text/babel">
 // ═════════════════════════════════════════════════════════════════════
 //  착수계 (2026-11-30 관리포털 admin-docs.html 에서 옮김 — 동작은 그대로)
@@ -2829,6 +3327,7 @@ const sb = supabase.createClient(APP_CONFIG.SUPABASE_URL, APP_CONFIG.SUPABASE_KE
 const SysBar = Sysbar.createComponent(React);
 const LoginScreen = Sysbar.createLoginComponent(React, { subtitle: '서류작성', blockedRoles: ['contractor'] });
 const ChaksuDoc = window.makeChaksuDoc(React, sb);
+const EsignDocView = window.makeEsignDoc(React, sb);
 const PREFIX = (window.APP_CONFIG && APP_CONFIG.SESSION_PREFIX) || 'kwanbo';
 const MOBILE_MAX = (window.APP_CONFIG && APP_CONFIG.MOBILE_MAX_WIDTH) || 768;
 const JG_CFG = (window.APP_CONFIG && APP_CONFIG.JUNGONG) || {};
@@ -4718,6 +5217,7 @@ const DOC_TYPES = [
     mobileWhy: '바인더를 끌어 옮기고 큰 미리보기를 봐야 해서 PC 화면이 필요합니다.' },
   { key: 'chaksu', label: '착수계', icon: '📑', View: ChaksuDoc },
   { key: 'jungonggye', label: '준공계', icon: '📋', View: ChaksuDoc.Jungong },
+  { key: 'esign', label: '전자계약', icon: '🖋️', View: EsignDocView },
 ];
 // 이 사람이 볼 수 있는 서류(SECTION_TABS.docs 권한 판정 → DOC_TYPES 화면). 순서는 SECTION_TABS 순서
 function allowedDocs(user) {

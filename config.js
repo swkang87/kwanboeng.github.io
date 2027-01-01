@@ -441,6 +441,33 @@ var APP_CONFIG = {
     FINAL_NAME: '관리부',                // 최종 승인 결재자 표시(누가 승인했든 이 이름). '' = 승인한 사람 이름·직급
   },
 
+  // ── 전자계약 (서류작성 → 전자계약, sign.html · verify.html, 2027-01-01) ──────
+  //   {번호}{쪽}{전체}{회사} 는 자동으로 바뀐다. 보내는 메일 주소·허용 홈페이지·하루 상한은 DB 표 esign_settings.
+  //   NO_PREFIX ~ TEL 은 관리자가 직원관리 화면을 열면 DB(app_settings.esign)로 복사되어 번호와 메일에 쓰인다.
+  ESIGN: {
+    ENABLED:    true,                    // false = 메뉴를 숨김
+    FUNCTION:   'esign',
+    NO_PREFIX:  '전자',                  // 계약 번호 앞 글자 → 전자-2027-001
+    NO_PAD:     3,
+    DEPT:       '관리부',                // 메일과 서명 화면의 문의처
+    TEL:        '051) 853-2633',
+    DAYS:       14,                      // 회신 기한 기본값(일)
+    STAMP_TAX:  10000000,                // 이 금액을 넘으면 인지세 확인 안내
+    GRADES: [                            // 서명 등급. ON 을 켜려면 서버(Edge Function esign · DB esign_save)도 함께 만들어야 한다
+      { key: 'basic',    label: '기본',       desc: '이메일 번호로 확인',           ON: true },
+      { key: 'identity', label: '본인인증',   desc: '카카오·네이버·토스 인증서',    ON: false },
+      { key: 'corp',     label: '법인 인증서', desc: '회사 명의 공동인증서',         ON: false },
+    ],
+    FOOTER:     '{번호} · {쪽}/{전체} · 이 계약은 보낸 회사가 회신을 확인한 때 성립합니다.',
+    DRAFT_MARK: '회신 전 · 효력 없음',
+    VERIFY_TEXT: '홈페이지의 「계약서 확인」(kwanboeng.com/verify.html)에 파일을 넣으면 원본인지 알 수 있습니다.',
+    // 개인정보 국외 보관 안내(업체를 바꾸면 여기와 privacy.html 을 같이)
+    OVERSEAS: [
+      { name: 'Supabase Pte. Ltd.', country: '호주(시드니)', what: '계약서와 서류, 기록 보관', contact: 'privacy@supabase.com' },
+      { name: 'Plus Five Five, Inc. (Resend)', country: '미국', what: '안내 메일 전달', contact: 'support@resend.com' },
+    ],
+  },
+
   // ── 비품관리 결제수단 ─────────────────────────────────────────
   // worklog.html 비품관리 탭의 결제수단 드롭다운 (식대카드 역산 집계용)
   PAYMENT_METHODS: ['식대카드(유현수)','식대카드(이규민)','식대카드(이다빈)','식대카드(이창환)','법인카드','현금'],

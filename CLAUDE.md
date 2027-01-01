@@ -115,6 +115,7 @@
   셸 파일·셸 동작이 바뀌면 셸 버전을, 화면(sysbar·각 화면)이 바뀌면 웹 버전을 올린다(둘 다면 둘 다). 셸도 제품 값이라 config.js 에 두지 않는다. 기록은 아래 한 목록에 「셸 3.x」로 구분해 남긴다.
   ⚠ 「release/3.0.0-home」의 3.0.0 은 홈 대시보드 브랜치 이름이다(셸 버전과 다름).
 - **버전 기록** (버전 · 날짜 · 한 줄 요약, 새 것이 위)
+  - 3.11.0 · (배포 전 — 브랜치 claude/esign, 승우 확인 대기) · 서류작성 「전자계약」 — 직인 찍은 계약서를 메일로 보내고, 상대가 링크(sign.html, 로그인 없음)에서 도장·서류를 넣어 회신 → 관리팀 확인 → 완료본 PDF · 원본 확인 verify.html · config ESIGN — DB docs/esign/db/02_apply.sql → Edge Function esign → 웹 순서 · 되돌리기 03
   - 3.10.0 · 2026-12-31 · 업무일지를 자동 기록으로(2027-01-01부터, config WORKLOG.AUTO_FROM) — 내 업무일지·전체 업무일지·관리팀 업무일지 · 직접 쓰는 칸은 초과근무만 · 2026년 일지는 보기만 · 타임라인 「직원별」은 업무일지로 옮김 — DB docs/worklog-auto/sql/02_apply.sql 먼저 적용 · 되돌리기 03
   - 3.9.1 · 2026-12-31 · 연차 사용 확인서 — 최종 승인 결재자 = 「관리부」(config LEAVE_CERT.FINAL_NAME) · 1차 승인을 거치지 않은 건(팀장 등)은 1차 승인 줄·칸 없음 · 입사일 뺌(이미 발급한 것도 다시 받으면 새 모양) · DB 변경 없음
   - 3.9.0 · 2026-12-31 · 업무관리 「직원 타임라인」 → 「타임라인」(직원별 · 날짜별 두 탭) — 날짜별 = 달력에서 하루를 고르면 그날 회사 전체에서 있었던 일(대화 글·정리한 기록·출장·외근·휴가·자동 소식) — DB docs/timeline/sql/08_day.sql 먼저 적용 · 되돌리기 09
@@ -296,6 +297,15 @@
 ---
 
 ## ✅ 완료된 작업
+
+### 전자계약 (2027-01-01, v3.11.0 — 운영 반영 전)
+- 흐름: 관리팀이 저장 → **직인 발송은 관리자만** → 상대가 메일 링크에서 도장·첨부·6자리 번호로 회신 → 관리팀(docs_contract)이 전화 확인 뒤 완료 → 완료본 메일. 상태 = draft·sent·change·replied·done·recalled
+- 상대는 **Edge Function `esign` 으로만** 들어온다(표·버킷 직접 접근 없음, `esign_x_*` 는 service_role 만). 링크 = 계약 id·link_ver 를 HMAC 으로 서명한 값, 다시 보내면 옛 링크는 죽는다. 서비스 키를 바꾸면 진행 중인 링크가 모두 죽으니 다시 보내기.
+- 직원은 DB 함수 `esign_*` + 버킷 `esign`. 첨부(`<id>/att/`)는 `esign_view` 로 기록을 남긴 뒤 10분만 열린다.
+- 메일은 `esign_mails` 에 쌓고 cron `esign-tick`(10분)이 다시 보냄·기한 3일 전 안내·만료·90일 지난 미완료 정리. 정리는 esign_contracts 의 미완료 건만.
+- 배포 순서: ① 01_snapshot → 02_apply ② Edge Function esign(verify_jwt=false) ③ 웹. ②보다 ③이 먼저면 보내기가 실패한다.
+- PDF 처리 = `esign-doc.js`(화면·시험 공용). 개인정보 문구는 sign.html 동의 · privacy.html 10번 · config ESIGN.OVERSEAS 를 같이 고친다.
+- 시험(가짜 회사, 로컬 PostgreSQL): docs/esign/db/04_test.sql · docs/esign/test/fn_test.mjs · ui_test.mjs
 
 ### 업무일지 = 자동 기록 (2026-12-31, v3.10.0 — 2027-01-01부터 바뀜)
 - **바뀌는 날 = config `WORKLOG.AUTO_FROM` 하나**, 판정 = `Sysbar.worklogAuto()`(한국 날짜). 그 전날까지는 예전 쓰는 화면. 비우면 다시 직접 쓰기(되돌리기). 바뀐 뒤 문제가 없으면 worklog.html 의 예전 쓰기 화면은 지워도 된다(admin-worklog.html 의 예전 화면은 2026년 보기로 쓴다).
